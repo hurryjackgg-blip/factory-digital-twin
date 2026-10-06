@@ -1,0 +1,112 @@
+/* Production monitoring uses full-width work areas so controls remain scannable. */
+.monitor-grid {
+  display: block !important;
+  margin-top: 16px !important;
+}
+
+.monitor-panel,
+.control-panel {
+  width: 100%;
+  min-width: 0;
+}
+
+.monitor-summary {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(180px, 1fr)) !important;
+  gap: 12px !important;
+  padding: 18px 20px 12px !important;
+}
+
+.monitor-summary > div {
+  min-height: 68px;
+  padding: 14px 16px !important;
+}
+
+.response {
+  margin: 0 20px 14px !important;
+  padding: 13px 15px !important;
+}
+
+.watch-list {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  padding: 0 20px 20px !important;
+}
+
+.watch-list button {
+  min-width: 0;
+  min-height: 58px;
+  padding: 11px 12px !important;
+}
+
+.control-panel {
+  display: grid;
+  grid-template-columns: minmax(250px, .8fr) minmax(280px, 1fr) minmax(380px, 1.25fr);
+  gap: 0;
+  margin-top: 16px;
+}
+
+.control-panel > .panel-head,
+.control-panel > .feedback {
+  grid-column: 1 / -1;
+}
+
+.control-panel > .mode-note {
+  margin: 18px 12px 18px 20px !important;
+  min-height: 112px;
+}
+
+.control-panel > .control-block {
+  margin: 18px 0;
+  padding: 4px 20px !important;
+  border-left: 1px solid var(--line);
+}
+
+.control-panel > .device-control {
+  border-top: 0 !important;
+}
+
+.control-panel > .feedback {
+  margin: 0 20px 20px !important;
+}
+
+.telemetry-mini {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 0 16px;
+  padding: 12px 20px 20px !important;
+}
+
+.telemetry-mini > div {
+  min-width: 0;
+  padding: 13px 4px !important;
+}
+
+@media (max-width: 1200px) {
+  .control-panel {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .control-panel > .mode-note {
+    grid-column: 1 / -1;
+    margin: 16px 20px 4px !important;
+    min-height: auto;
+  }
+}
+
+@media (max-width: 800px) {
+  .monitor-summary,
+  .watch-list,
+  .telemetry-mini,
+  .control-panel {
+    grid-template-columns: 1fr !important;
+  }
+
+  .control-panel > .mode-note,
+  .control-panel > .control-block {
+    grid-column: 1;
+    margin: 12px 14px !important;
+    padding: 0 !important;
+    border-left: 0;
+  }
+}

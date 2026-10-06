@@ -1,0 +1,26 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: digital-twin-backend
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:digital_twin}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: ${MYSQL_USER:twin}
+    password: ${MYSQL_PASSWORD:twin}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+app:
+  auth:
+    username: ${APP_USERNAME:admin}
+    password: ${APP_PASSWORD:admin123}
+  mqtt:
+    broker: ${MQTT_BROKER:tcp://localhost:1883}
+    client-id: ${MQTT_CLIENT_ID:digital-twin-backend}
+    telemetry-topic: factory/+/+/telemetry
+    command-topic-prefix: factory
+  cors-origin-patterns: ${CORS_ORIGIN_PATTERNS:http://localhost:*,http://127.0.0.1:*}

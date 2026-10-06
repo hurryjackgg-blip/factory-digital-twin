@@ -1,0 +1,8 @@
+.git
+.idea
+**/node_modules
+**/target
+**/__pycache__
+**/.venv
+*.pyc
+models/**/*.blend

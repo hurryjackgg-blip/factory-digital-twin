@@ -1,0 +1,87 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: digital-twin-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: digital_twin
+      MYSQL_USER: twin
+      MYSQL_PASSWORD: twin
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: digital-twin-mosquitto
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./deploy/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -h localhost -t health -C 1 -W 2 || true"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+    container_name: digital-twin-backend
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mosquitto:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: mysql
+      MQTT_BROKER: tcp://mosquitto:1883
+    ports:
+      - "8080:8080"
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    container_name: digital-twin-web
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+
+  device-simulator:
+    build:
+      context: .
+      dockerfile: deploy/simulator.Dockerfile
+    container_name: digital-twin-device-simulator
+    depends_on:
+      - mosquitto
+    environment:
+      MQTT_BROKER_HOST: mosquitto
+      MQTT_BROKER_PORT: 1883
+
+  protocol-gateway:
+    build:
+      context: .
+      dockerfile: deploy/protocol-gateway.Dockerfile
+    container_name: digital-twin-protocol-gateway
+    depends_on:
+      - mosquitto
+    environment:
+      MQTT_BROKER: mqtt://mosquitto:1883
+      MQTT_TOPIC: factory/+/+/telemetry
+
+volumes:
+  mysql_data:

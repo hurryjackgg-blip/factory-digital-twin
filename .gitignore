@@ -1,0 +1,13 @@
+node_modules/
+.npm-cache/
+dist/
+.idea/
+*.iml
+target/
+.venv/
+__pycache__/
+*.pyc
+*.tsbuildinfo
+.env
+*.log
+models/**/*.blend1
