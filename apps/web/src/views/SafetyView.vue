@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { Flame, LockKeyhole, Power, RotateCcw, ShieldAlert, Siren, UserRound, Zap } from '@lucide/vue'
 import LineSelector from '../components/LineSelector.vue'
+import { commandErrorMessage } from '../services/api'
 import { metricName, metricUnit, statusLabel, useFactoryStore } from '../stores/factory'
 const store = useFactoryStore()
 const pending = ref(''), feedback = ref('')
@@ -16,7 +17,7 @@ const modeDetail = computed(() => ({
 }[mode.value] || { title:mode.value, speed:'--', operation:'--', interlock:'--', note:'' }))
 const eventLabel: Record<string,string> = { NONE:'安全系统正常', FOREIGN_OBJECT:'异物侵入', HUMAN_INTRUSION:'人员进入危险区', FIRE:'火灾联锁', POWER_LOSS:'市电失电', VOLTAGE_SAG:'电压骤降', LEAKAGE:'漏电保护' }
 const sensorLabel: Record<string,string> = { PHOTOELECTRIC:'异物光电', PRESSURE:'皮带压力', METAL_DETECTOR:'金属探测', LIGHT_CURTAIN:'安全光栅', SMOKE:'烟感', HEAT:'温感', GAS:'可燃气体', POWER_MONITOR:'供电质量', LEAKAGE:'漏电保护', SAFETY_PLC:'安全PLC' }
-async function command(name:string){ pending.value=name; feedback.value='正在下发安全控制指令'; try { await store.command(store.selectedLine, name); feedback.value = name==='SAFETY_RESET'?'安全联锁已复位，等待人工启动':'控制指令已发送' } catch { feedback.value='指令发送失败，请检查连接或权限' } finally { pending.value='' } }
+async function command(name:string){ pending.value=name; feedback.value='正在下发安全控制指令'; try { await store.command(store.selectedLine, name); feedback.value = name==='SAFETY_RESET'?'安全联锁已复位，等待人工启动':'控制指令已发送' } catch (error) { feedback.value=commandErrorMessage(error, '安全指令发送失败，请检查安全联锁状态') } finally { pending.value='' } }
 const enumLabels: Record<string,string> = { AUTO:'自动模式', MANUAL:'手动模式', MAINTENANCE:'检修模式', NONE:'无异常', P1:'P1·最高', P2:'P2·高', P3:'P3·中', P4:'P4·低', 'Type 4':'4级安全光栅' }
 const readable = (value:any, key:string, type:string) => typeof value === 'boolean' ? (value ? '是' : '否') : enumLabels[String(value)] || `${value}${metricUnit(key,type) ? ` ${metricUnit(key,type)}` : ''}`
 </script>

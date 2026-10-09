@@ -33,18 +33,47 @@ public class MqttSubscriber {
     public synchronized void connect() {
         try {
             if (client != null && client.isConnected()) return;
-            if (client == null) client = new MqttClient(broker, clientId, new MemoryPersistence());
+            if (client == null) {
+                client = new MqttClient(broker, clientId, new MemoryPersistence());
+                client.setCallback(new MqttCallbackExtended() {
+                    @Override
+                    public void connectComplete(boolean reconnect, String serverURI) {
+                        subscribeTelemetry(reconnect);
+                    }
+
+                    @Override
+                    public void connectionLost(Throwable cause) {
+                        log.warn("MQTT connection lost; automatic reconnect is enabled: {}",
+                            cause == null ? "unknown cause" : cause.getMessage());
+                    }
+
+                    @Override
+                    public void messageArrived(String topic, MqttMessage message) {
+                        try { telemetryService.handle(objectMapper.readValue(message.getPayload(), TelemetryMessage.class)); }
+                        catch (Exception ex) { log.warn("Invalid telemetry on topic {}", topic, ex); }
+                    }
+
+                    @Override
+                    public void deliveryComplete(IMqttDeliveryToken token) { }
+                });
+            }
             MqttConnectOptions options = new MqttConnectOptions();
             options.setAutomaticReconnect(true); options.setCleanSession(true);
             client.connect(options);
-            client.subscribe(telemetryTopic, (topic, message) -> {
-                try { telemetryService.handle(objectMapper.readValue(message.getPayload(), TelemetryMessage.class)); }
-                catch (Exception ex) { log.warn("Invalid telemetry on topic {}", topic, ex); }
-            });
-            log.info("MQTT connected to {} and subscribed to {}", broker, telemetryTopic);
         } catch (MqttException ex) {
             log.warn("MQTT connection to {} failed; retrying in 5 seconds: {}", broker, ex.getMessage());
             retryExecutor.schedule(this::connect, 5, TimeUnit.SECONDS);
+        }
+    }
+
+    private synchronized void subscribeTelemetry(boolean reconnect) {
+        try {
+            if (client == null || !client.isConnected()) return;
+            client.subscribe(telemetryTopic, 1);
+            log.info("MQTT {} to {} and subscribed to {}",
+                reconnect ? "reconnected" : "connected", broker, telemetryTopic);
+        } catch (MqttException ex) {
+            log.warn("MQTT subscription to {} failed: {}", telemetryTopic, ex.getMessage());
         }
     }
 
