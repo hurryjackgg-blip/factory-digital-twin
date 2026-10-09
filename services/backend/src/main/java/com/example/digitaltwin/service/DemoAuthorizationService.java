@@ -27,6 +27,9 @@ public class DemoAuthorizationService {
 
     public void requireCommand(String authorization, String command) {
         String role = role(authorization);
+        if ("ANONYMOUS".equals(role)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "登录已过期，请重新登录");
+        }
         String normalized = command == null ? "" : command.toUpperCase();
         boolean allowed = "ADMIN".equals(role) || ("MAINTAINER".equals(role) && MAINTAINER_COMMANDS.contains(normalized))
             || ("OPERATOR".equals(role) && OPERATOR_COMMANDS.contains(normalized));

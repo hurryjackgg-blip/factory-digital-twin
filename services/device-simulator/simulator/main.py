@@ -142,6 +142,16 @@ def main():
                      "fire_exhaust": False, "sprinkler": False, "cause": "安全系统正常"}
               for index, code in enumerate(LINE_CONFIGS)}
 
+    def on_connect(connected_client, _userdata, _flags, reason_code, _properties):
+        if reason_code == 0:
+            result, _message_id = connected_client.subscribe("factory/+/+/command", qos=1)
+            if result == mqtt.MQTT_ERR_SUCCESS:
+                print("MQTT command subscription active: factory/+/+/command")
+            else:
+                print(f"MQTT command subscription failed with code {result}")
+        else:
+            print(f"MQTT connection failed with reason code {reason_code}")
+
     def on_command(_client, _userdata, message):
         try:
             parts = message.topic.split("/")
@@ -195,10 +205,10 @@ def main():
         except (ValueError, UnicodeDecodeError, KeyError, IndexError):
             print(f"Invalid command payload: {message.payload!r}")
 
+    client.on_connect = on_connect
     client.on_message = on_command
     client.connect(BROKER, PORT, 60)
     client.loop_start()
-    client.subscribe("factory/+/+/command", qos=1)
     print(f"Connected to MQTT {BROKER}:{PORT}; simulating {len(LINE_CONFIGS)} production lines")
     started_at = previous_tick = time.time()
     try:

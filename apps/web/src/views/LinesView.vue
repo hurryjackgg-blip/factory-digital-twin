@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Activity, CircleStop, Gauge, Play, RotateCcw, ShieldCheck, TriangleAlert, Wrench } from '@lucide/vue'
 import LineSelector from '../components/LineSelector.vue'
+import { commandErrorMessage } from '../services/api'
 import { deviceNames, metricName, metricUnit, statusLabel, useFactoryStore } from '../stores/factory'
 import './LinesView.layout.css'
 
@@ -30,7 +31,7 @@ async function lineControl(command: string) {
   try {
     await store.command(store.selectedLine, command)
     feedback.value = ({ START: '自动联动启动指令已发送', STOP: '整线停止指令已发送', RESET: '全部设备故障已复位，产线保持停止' }[command] || '指令已发送')
-  } catch { feedback.value = '指令发送失败，请检查服务连接或当前权限' }
+  } catch (error) { feedback.value = commandErrorMessage(error, '整线指令发送失败，请检查当前运行模式和设备状态') }
   finally { pending.value = '' }
 }
 
@@ -43,7 +44,7 @@ async function deviceControl(command: string) {
       ? `${selectedDevice.value.deviceName} 故障已注入，监控规则将自动停线并生成告警`
       : command === 'CLEAR_FAULT' ? `${selectedDevice.value.deviceName} 故障已复位，请确认后重新启动`
       : `${selectedDevice.value.deviceName} 已进入${mode.value === 'MAINTENANCE' ? '限速检修（可单机排障）' : '按工艺顺序手动'}点动`
-  } catch { feedback.value = '设备指令发送失败，请检查权限或安全联锁' }
+  } catch (error) { feedback.value = commandErrorMessage(error, '设备指令发送失败，请检查当前权限或安全联锁') }
   finally { pending.value = '' }
 }
 
