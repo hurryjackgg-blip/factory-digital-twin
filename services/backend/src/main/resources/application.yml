@@ -22,5 +22,6 @@ app:
     broker: ${MQTT_BROKER:tcp://localhost:1883}
     client-id: ${MQTT_CLIENT_ID:digital-twin-backend}
     telemetry-topic: factory/+/+/telemetry
+    command-ack-topic: ${MQTT_COMMAND_ACK_TOPIC:factory/+/+/command-ack}
     command-topic-prefix: factory
   cors-origin-patterns: ${CORS_ORIGIN_PATTERNS:http://localhost:*,http://127.0.0.1:*}

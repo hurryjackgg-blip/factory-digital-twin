@@ -1,0 +1,4 @@
+-r requirements.txt
+
+# 单元测试与链路冒烟检查
+pytest==8.3.3

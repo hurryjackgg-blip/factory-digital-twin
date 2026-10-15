@@ -75,6 +75,8 @@ docker compose up -d --build
 
 - 遥测：`factory/{lineCode}/{deviceCode}/telemetry`
 - 控制：`factory/{lineCode}/{deviceCode}/command`
+- 指令回执：`factory/{lineCode}/{deviceCode}/command-ack`
+- 模拟器心跳（retain，含离线遗嘱）：`factory/system/simulator/status`
 
 遥测消息示例：
 
@@ -88,6 +90,38 @@ docker compose up -d --build
 }
 ```
 
+指令回执示例（每条控制指令都会有一条，前端据此提示"已执行"或"被拒绝及原因"）：
+
+```json
+{
+  "lineCode": "LINE_001",
+  "deviceCode": "CONVEYOR_001",
+  "command": "START",
+  "accepted": false,
+  "code": "FAULT_PRESENT",
+  "reason": "存在未复位故障：MOTOR_001",
+  "mode": "AUTO",
+  "timestamp": "2026-10-15T02:00:00+00:00"
+}
+```
+
+## 设备控制命令
+
+| 分类 | 指令 | 说明 |
+| --- | --- | --- |
+| 整线 | `START` / `STOP` | 自动模式下启动或停止整线 |
+| 整线 | `RESET` / `RESET_ALL` | 清除整线全部设备故障，产线保持停止 |
+| 单机 | `INJECT_FAULT`（`FAULT`） / `CLEAR_FAULT` | 注入或清除单台设备故障 |
+| 单机 | `JOG` | 手动/检修模式限速点动，默认 3 秒后自动结束，可传 `durationMs` |
+| 单机 | `OVERHEAT` / `COOL_DOWN` | 复现电机高温告警（8 秒爬升 30 ℃，稳定跨过 75 ℃ 阈值） |
+| 模式 | `MODE_AUTO` / `MODE_MANUAL` / `MODE_MAINTENANCE` | 自动 100%、手动 8% 顺序点动、检修 20% 单机点动 |
+| 安全 | `FOREIGN_OBJECT`、`HUMAN_INTRUSION`、`FIRE`、`POWER_LOSS`、`VOLTAGE_SAG`、`LEAKAGE` | 触发对应安全联锁事件 |
+| 安全 | `SAFETY_RESET` | 人工复位安全联锁，之后需重新启动 |
+
+手动模式只能按"上料 → 输送 → 检测 → 装配 → 包装"的顺序逐段点动，走完一轮后自动回到首道
+工序；安全联锁动作期间禁止启动、点动和切换模式。指令与环境变量明细见
+`services/device-simulator/README.md`。
+
 ## 当前目录
 
 ```text
@@ -95,10 +129,25 @@ apps/web                 Vue3 + Three.js 前端
 services/backend         Spring Boot + MyBatis 后端
 services/device-simulator Python 设备模拟器
 services/protocol-gateway MQTT/OPC UA/Modbus TCP 协议适配层
+catalog                  产线与设备清单（模拟器、后端、前端共享的唯一权威定义）
 database                 MySQL 表结构和种子数据
 models                   三维模型资源约定
 deploy                   Dockerfile、Nginx、Mosquitto 配置
+tools                    设备清单一致性校验与链路冒烟脚本
 docs                     架构、接口、部署和验收文档
+```
+
+## 自检
+
+```powershell
+# 设备清单在清单文件、seed.sql、前端之间的三方一致性（CI 中强制执行）
+python tools/check_device_contract.py
+
+# 设备模拟器单元测试（不需要 MQTT 与数据库）
+python -m pytest services/device-simulator/tests
+
+# 链路冒烟：需要 mosquitto 与模拟器已启动
+python tools/smoke_test.py --api http://localhost:8080
 ```
 
 ## 开发约定

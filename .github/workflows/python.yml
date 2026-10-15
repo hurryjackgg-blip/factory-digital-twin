@@ -12,5 +12,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install pytest paho-mqtt
+      - run: pip install -r services/device-simulator/requirements-dev.txt
+      - name: 校验设备清单与后端/前端副本是否一致
+        run: python tools/check_device_contract.py
       - run: python -m pytest services/device-simulator/tests services/protocol-gateway/tests

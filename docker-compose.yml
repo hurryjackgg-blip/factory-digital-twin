@@ -66,11 +66,18 @@ services:
       context: .
       dockerfile: deploy/simulator.Dockerfile
     container_name: digital-twin-device-simulator
+    restart: unless-stopped
     depends_on:
-      - mosquitto
+      mosquitto:
+        condition: service_healthy
     environment:
       MQTT_BROKER_HOST: mosquitto
       MQTT_BROKER_PORT: 1883
+      SIM_CATALOG_PATH: /app/catalog/device-catalog.json
+      # 固定客户端编号，避免多个副本互相踢下线；留空则默认带进程号
+      SIM_CLIENT_ID: device-simulator
+      SIM_HEARTBEAT_SECONDS: "10"
+      SIM_TICK_SECONDS: "1"
 
   protocol-gateway:
     build:

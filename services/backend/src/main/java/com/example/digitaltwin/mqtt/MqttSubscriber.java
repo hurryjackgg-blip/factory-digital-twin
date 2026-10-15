@@ -1,6 +1,8 @@
 package com.example.digitaltwin.mqtt;
 
 import com.example.digitaltwin.model.TelemetryMessage;
+import com.example.digitaltwin.model.CommandAck;
+import com.example.digitaltwin.service.CommandAckService;
 import com.example.digitaltwin.service.TelemetryService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
@@ -21,9 +23,11 @@ import java.util.concurrent.TimeUnit;
 public class MqttSubscriber {
     private final ObjectMapper objectMapper;
     private final TelemetryService telemetryService;
+    private final CommandAckService commandAckService;
     @Value("${app.mqtt.broker}") private String broker;
     @Value("${app.mqtt.client-id}") private String clientId;
     @Value("${app.mqtt.telemetry-topic}") private String telemetryTopic;
+    @Value("${app.mqtt.command-ack-topic:factory/+/+/command-ack}") private String commandAckTopic;
     private MqttClient client;
     private final ScheduledExecutorService retryExecutor = Executors.newSingleThreadScheduledExecutor();
 
@@ -38,7 +42,7 @@ public class MqttSubscriber {
                 client.setCallback(new MqttCallbackExtended() {
                     @Override
                     public void connectComplete(boolean reconnect, String serverURI) {
-                        subscribeTelemetry(reconnect);
+                        subscribeTopics(reconnect);
                     }
 
                     @Override
@@ -49,8 +53,13 @@ public class MqttSubscriber {
 
                     @Override
                     public void messageArrived(String topic, MqttMessage message) {
-                        try { telemetryService.handle(objectMapper.readValue(message.getPayload(), TelemetryMessage.class)); }
-                        catch (Exception ex) { log.warn("Invalid telemetry on topic {}", topic, ex); }
+                        try {
+                            if (topic.endsWith("/command-ack")) {
+                                commandAckService.handle(objectMapper.readValue(message.getPayload(), CommandAck.class));
+                            } else {
+                                telemetryService.handle(objectMapper.readValue(message.getPayload(), TelemetryMessage.class));
+                            }
+                        } catch (Exception ex) { log.warn("Invalid MQTT payload on topic {}", topic, ex); }
                     }
 
                     @Override
@@ -66,12 +75,13 @@ public class MqttSubscriber {
         }
     }
 
-    private synchronized void subscribeTelemetry(boolean reconnect) {
+    private synchronized void subscribeTopics(boolean reconnect) {
         try {
             if (client == null || !client.isConnected()) return;
             client.subscribe(telemetryTopic, 1);
-            log.info("MQTT {} to {} and subscribed to {}",
-                reconnect ? "reconnected" : "connected", broker, telemetryTopic);
+            client.subscribe(commandAckTopic, 1);
+            log.info("MQTT {} to {} and subscribed to {} and {}",
+                reconnect ? "reconnected" : "connected", broker, telemetryTopic, commandAckTopic);
         } catch (MqttException ex) {
             log.warn("MQTT subscription to {} failed: {}", telemetryTopic, ex.getMessage());
         }

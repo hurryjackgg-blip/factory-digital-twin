@@ -28,7 +28,9 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
         <configuration>
-          <proc>full</proc>
+          <!-- 不要设置 <proc>full</proc>：该取值只有 JDK 21+ 支持，在 JDK 17 上会导致
+               "无效的标记: -proc:full" 编译失败。配置了 annotationProcessorPaths 后，
+               javac 会自动在处理器路径上查找 Lombok，JDK 17 与 21 都能正常工作。 -->
           <annotationProcessorPaths>
             <path>
               <groupId>org.projectlombok</groupId>

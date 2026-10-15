@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "updatedAt": "2026-10-15",
+  "description": "产线、工序设备和安全设备的唯一权威定义。设备编号规则：<类型>_<产线序号>，例如 LINE_001 的 MOTOR 为 MOTOR_001。devices 数组顺序即工艺顺序，手动模式的逐段点动放行依赖该顺序。",
+  "codeRule": "{deviceType}_{last_3_chars_of_line_code}",
+  "temperatureModel": {
+    "baseCelsius": 54,
+    "perLineStepCelsius": 4,
+    "faultOffsetCelsius": 19,
+    "overheatRampCelsius": 30,
+    "overheatRampSeconds": 8,
+    "highTemperatureAlarmCelsius": 75
+  },
+  "lines": [
+    {
+      "code": "LINE_001",
+      "name": "智能装配一线",
+      "product": "精密驱动组件",
+      "shift": "A 班",
+      "color": "#1ba6a6",
+      "capacity": 860,
+      "productionRatePerSecond": 0.72,
+      "devices": [
+        { "type": "FEEDER", "name": "自动上料机" },
+        { "type": "CONVEYOR", "name": "主输送机" },
+        { "type": "MOTOR", "name": "驱动电机" },
+        { "type": "VISION", "name": "视觉检测机" },
+        { "type": "ROBOT", "name": "六轴装配机器人" },
+        { "type": "PACKER", "name": "自动封装机" }
+      ]
+    },
+    {
+      "code": "LINE_002",
+      "name": "分拣包装二线",
+      "product": "标准包装单元",
+      "shift": "A 班",
+      "color": "#3d7bd9",
+      "capacity": 720,
+      "productionRatePerSecond": 0.58,
+      "devices": [
+        { "type": "FEEDER", "name": "自动上料机" },
+        { "type": "CONVEYOR", "name": "主输送机" },
+        { "type": "MOTOR", "name": "驱动电机" },
+        { "type": "WEIGH", "name": "动态称重机" },
+        { "type": "SORTER", "name": "伺服分拣机" },
+        { "type": "PACKER", "name": "自动封装机" }
+      ]
+    },
+    {
+      "code": "LINE_003",
+      "name": "柔性制造三线",
+      "product": "定制机械模组",
+      "shift": "B 班",
+      "color": "#d79b39",
+      "capacity": 540,
+      "productionRatePerSecond": 0.43,
+      "devices": [
+        { "type": "FEEDER", "name": "振动上料机" },
+        { "type": "CONVEYOR", "name": "柔性输送机" },
+        { "type": "MOTOR", "name": "伺服驱动电机" },
+        { "type": "VISION", "name": "三维视觉检测机" },
+        { "type": "ROBOT", "name": "柔性装配机器人" },
+        { "type": "PALLETIZER", "name": "码垛工作站" }
+      ]
+    }
+  ],
+  "safetyDevices": [
+    { "type": "PHOTOELECTRIC", "name": "异物光电传感器" },
+    { "type": "PRESSURE", "name": "皮带压力传感器" },
+    { "type": "METAL_DETECTOR", "name": "金属探测器" },
+    { "type": "LIGHT_CURTAIN", "name": "安全光栅" },
+    { "type": "SMOKE", "name": "烟雾探测器" },
+    { "type": "HEAT", "name": "消防温感探测器" },
+    { "type": "GAS", "name": "可燃气体探测器" },
+    { "type": "POWER_MONITOR", "name": "供电质量监测器" },
+    { "type": "LEAKAGE", "name": "漏电保护器" },
+    { "type": "SAFETY_PLC", "name": "安全联锁控制器" }
+  ],
+  "safetyEventDevices": {
+    "FOREIGN_OBJECT": ["PHOTOELECTRIC", "PRESSURE", "METAL_DETECTOR"],
+    "HUMAN_INTRUSION": ["LIGHT_CURTAIN"],
+    "FIRE": ["SMOKE", "HEAT", "GAS"],
+    "POWER_LOSS": ["POWER_MONITOR"],
+    "VOLTAGE_SAG": ["POWER_MONITOR"],
+    "LEAKAGE": ["LEAKAGE"]
+  }
+}

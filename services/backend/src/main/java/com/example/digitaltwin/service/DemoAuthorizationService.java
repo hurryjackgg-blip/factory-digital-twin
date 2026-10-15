@@ -11,9 +11,9 @@ import java.util.Set;
 public class DemoAuthorizationService {
     private static final Set<String> OPERATOR_COMMANDS = Set.of("START", "STOP", "MODE_AUTO", "MODE_MANUAL", "JOG");
     private static final Set<String> MAINTAINER_COMMANDS = Set.of(
-        "START", "STOP", "RESET", "CLEAR_FAULT", "SAFETY_RESET", "MODE_AUTO", "MODE_MANUAL",
-        "MODE_MAINTENANCE", "JOG", "FAULT", "INJECT_FAULT", "FOREIGN_OBJECT", "HUMAN_INTRUSION",
-        "FIRE", "POWER_LOSS", "VOLTAGE_SAG", "LEAKAGE");
+        "START", "STOP", "RESET", "RESET_ALL", "CLEAR_FAULT", "SAFETY_RESET", "MODE_AUTO", "MODE_MANUAL",
+        "MODE_MAINTENANCE", "JOG", "FAULT", "INJECT_FAULT", "OVERHEAT", "COOL_DOWN",
+        "FOREIGN_OBJECT", "HUMAN_INTRUSION", "FIRE", "POWER_LOSS", "VOLTAGE_SAG", "LEAKAGE");
 
     public String role(String authorization) {
         try {

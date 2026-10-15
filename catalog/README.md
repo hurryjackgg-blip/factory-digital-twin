@@ -1,0 +1,31 @@
+# 设备清单（唯一权威定义）
+
+`device-catalog.json` 是三条产线、18 台工序设备、每线 10 台安全设备的唯一权威定义，模拟器在启动时读取它。
+
+## 为什么要有这个文件
+
+在这之前，同一份设备清单存在三个副本：
+
+| 副本 | 位置 | 用途 |
+| --- | --- | --- |
+| `LINE_CONFIGS` | `services/device-simulator/simulator/main.py` | 遥测生成 |
+| `device` 表种子 | `database/seed.sql` | 设备台账 |
+| `lineEquipmentTypes` | `apps/web/src/stores/factory.ts` | 前端产线/孪生页面过滤 |
+
+三者不一致时不会报错，而是静默失效：例如只在模拟器里加一种新设备，前端 `belongsToConfiguredLine` 会把它过滤掉，产线页和孪生页看不到它，只有设备管理页能看到。
+
+现在以本文件为准，另外两份副本由 `tools/check_device_contract.py` 校验：
+
+```powershell
+python tools/check_device_contract.py
+```
+
+校验失败会返回退出码 1，`README`、`docs/testing.md` 和 CI 都引用了它。
+
+## 约定
+
+- **设备编号**：`<类型>_<产线编号后三位>`，例如 `LINE_001` 的 `MOTOR` 是 `MOTOR_001`。编号是前端、后端、三维场景和设备模拟器之间的唯一关联键，不要随意修改。
+- **`devices` 顺序即工艺顺序**：手动模式下"按上料 → 输送 → 检测 → 装配 → 包装逐段点动"的放行规则依赖这个顺序。
+- **安全设备不写入 `seed.sql`**：后端在收到遥测时通过 `ON DUPLICATE KEY UPDATE` 自动登记，因此数据库里只预置 18 台工序设备。
+- **`safetyEventDevices`** 描述每类安全事件会点亮哪些传感器；后端 `TelemetryService` 的告警描述表与它一一对应，改动事件名时两处都要改。
+- **温度模型**：`temperatureModel.baseCelsius + perLineStepCelsius * 产线序号` 是电机温度基线；`OVERHEAT` 指令在此基础上按 `overheatRampSeconds` 爬升到 `overheatRampCelsius`，确保跨过后端 `highTemperatureAlarmCelsius`（75 ℃）阈值。这条链路是可复现的，不再依赖随机数。
