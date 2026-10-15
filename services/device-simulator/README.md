@@ -1,6 +1,7 @@
 # 设备模拟器（device-simulator）
 
-三条产线、18 台工序设备、每线 10 台安全设备的 MQTT 遥测发生器。它是"设备模拟板块"的
+两条源产线（LINE_001 压印段 + LINE_002 分拣包装段，前端合并展示为一条"压印分拣包装一线"）、
+12 台工序设备、每线 10 台安全设备的 MQTT 遥测发生器。它是"设备模拟板块"的
 主体，负责把产线状态机、指标生成和 MQTT 传输拆开，让业务逻辑可以脱离 broker 测试。
 
 ```text
@@ -53,7 +54,7 @@ python ..\..\tools\smoke_test.py              # 需要 mosquitto 与模拟器已
 | `SIM_CLIENT_ID` | `device-simulator-<pid>` | MQTT 客户端编号；留空即带进程号，避免多实例互踢 |
 | `SIM_TICK_SECONDS` | `1` | 发布周期，范围 0.1–60 |
 | `SIM_SEED` | 未固定 | 随机种子；固定后每次运行数据完全一致，便于演示与回归 |
-| `SIM_LINES` | 全部 | 只启用指定产线，例如 `LINE_002,LINE_003` |
+| `SIM_LINES` | 全部 | 只启用指定源产线，例如 `LINE_002` |
 | `SIM_JOG_DURATION_MS` | `3000` | 默认点动时长，范围 200–60000 |
 | `SIM_HEARTBEAT_SECONDS` | `10` | 心跳间隔 |
 | `SIM_CONNECT_RETRIES` / `SIM_CONNECT_RETRY_DELAY_SECONDS` | `30` / `2` | 启动期连接重试 |

@@ -101,10 +101,10 @@
 {
   "clientId": "device-simulator-4321",
   "online": true,
-  "lineCodes": ["LINE_001", "LINE_002", "LINE_003"],
-  "processDeviceCount": 18,
-  "safetyDeviceCount": 30,
-  "telemetryPerSecond": 48,
+  "lineCodes": ["LINE_001", "LINE_002"],
+  "processDeviceCount": 12,
+  "safetyDeviceCount": 20,
+  "telemetryPerSecond": 32,
   "tickSeconds": 1.0,
   "publishFailures": 0,
   "timestamp": "2026-10-15T02:00:00+00:00"

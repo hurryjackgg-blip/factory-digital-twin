@@ -45,23 +45,16 @@
         { "type": "SORTER", "name": "伺服分拣机" },
         { "type": "PACKER", "name": "自动封装机" }
       ]
-    },
+    }
+  ],
+  "displayLines": [
     {
-      "code": "LINE_003",
-      "name": "柔性制造三线",
-      "product": "定制机械模组",
-      "shift": "B 班",
-      "color": "#d79b39",
-      "capacity": 540,
-      "productionRatePerSecond": 0.43,
-      "devices": [
-        { "type": "FEEDER", "name": "振动上料机" },
-        { "type": "CONVEYOR", "name": "柔性输送机" },
-        { "type": "MOTOR", "name": "伺服驱动电机" },
-        { "type": "VISION", "name": "三维视觉检测机" },
-        { "type": "ROBOT", "name": "柔性装配机器人" },
-        { "type": "PALLETIZER", "name": "码垛工作站" }
-      ]
+      "code": "LINE_001",
+      "name": "压印分拣包装一线",
+      "sourceLines": ["LINE_001", "LINE_002"],
+      "product": "压印包装件",
+      "capacity": 1580,
+      "shift": "A 班"
     }
   ],
   "safetyDevices": [

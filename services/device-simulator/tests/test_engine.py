@@ -33,16 +33,16 @@ def test_batch_covers_every_device_of_the_enabled_line(run_batch, make_states):
 
 
 def test_batch_can_be_limited_to_selected_lines(run_batch, make_states):
-    states = make_states(("LINE_001", "LINE_002", "LINE_003"))
+    states = make_states(("LINE_001", "LINE_002"))
     batch = run_batch(states, lines=("LINE_002",))
     assert {item.topic.split("/")[1] for item in batch} == {"LINE_002"}
     assert len(batch) == 16
 
 
 def test_line_index_does_not_depend_on_which_lines_are_enabled(run_batch, make_states):
-    """只跑 LINE_002 时，它的指标要和三条线全跑时一致。"""
-    all_states = make_states(("LINE_001", "LINE_002", "LINE_003"))
-    only_states = make_states(("LINE_001", "LINE_002", "LINE_003"))
+    """只跑 LINE_002 时，它的指标要和两条源线全跑时一致。"""
+    all_states = make_states(("LINE_001", "LINE_002"))
+    only_states = make_states(("LINE_001", "LINE_002"))
     full = run_batch(all_states)
     single = run_batch(only_states, lines=("LINE_002",))
     full_motor = next(item.payload for item in full if item.topic.endswith("/MOTOR_002/telemetry"))
@@ -193,5 +193,5 @@ def test_batches_are_reproducible_with_a_fixed_seed(catalog, make_states):
 
 def test_new_line_state_seeds_product_count_by_line_order(catalog):
     first = new_line_state(catalog.line("LINE_001"), index=0)
-    third = new_line_state(catalog.line("LINE_003"), index=2)
-    assert (first.product_count, third.product_count) == (0.0, 360.0)
+    second = new_line_state(catalog.line("LINE_002"), index=1)
+    assert (first.product_count, second.product_count) == (0.0, 180.0)

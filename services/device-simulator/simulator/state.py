@@ -122,7 +122,7 @@ class LineState:
 
 def new_line_state(line: LineSpec, *, index: int, running: bool = True,
                    jog_duration_ms: int = 3000) -> LineState:
-    """初始状态：AUTO 模式运行中，累计产量按产线序号错开，避免三条线数据完全一样。"""
+    """初始状态：AUTO 模式运行中，累计产量按产线序号错开，避免多条线数据完全一样。"""
     state = LineState(line_code=line.code, running=running, jog_duration_ms=jog_duration_ms,
                       product_count=float(index * 180))
     state.manual_next_device = line.devices[0].code if line.devices else None

@@ -170,7 +170,7 @@ def test_thermal_model_reads_catalog_overrides():
 
 
 def test_overheat_ramp_crosses_the_alarm_threshold_on_every_line(catalog):
-    """OVERHEAT 是为了让"电机高温告警"可复现：三条产线在最不利相位和噪声下都要跨过阈值。"""
+    """OVERHEAT 是为了让"电机高温告警"可复现：每条线在最不利相位和噪声下都要跨过阈值。"""
     model = ThermalModel.from_catalog(catalog.temperature_model)
     for line_index in range(3):
         worst_phase_elapsed = 13 * (3 * math.pi / 2 - line_index)  # sin 取 -1

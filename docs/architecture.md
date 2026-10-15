@@ -2,7 +2,7 @@
 
 ## 当前业务闭环
 
-1. `services/device-simulator` 为三条产线、18 台设备生成遥测数据。
+1. `services/device-simulator` 为两条源产线、12 台工序设备（另有每线 10 台安全设备）生成遥测数据。
 2. 数据发送到 MQTT topic `factory/+/+/telemetry`。
 3. `services/backend` 订阅 MQTT，标准化消息并保存最近一条数据。
 4. 后端通过 REST 提供设备查询，通过 WebSocket 广播 `telemetry` 事件。

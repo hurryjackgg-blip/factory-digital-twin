@@ -75,12 +75,25 @@ class LineSpec:
 
 
 @dataclass(frozen=True)
+class DisplayLine:
+    """前端展示用的产线：可以把多条源产线合并成一条（例如压印线合并 LINE_001 + LINE_002）。"""
+
+    code: str
+    name: str
+    source_lines: tuple[str, ...]
+    product: str
+    capacity: int
+    shift: str
+
+
+@dataclass(frozen=True)
 class Catalog:
     version: int
     updated_at: str
     lines: tuple[LineSpec, ...]
     temperature_model: dict
     safety_event_devices: dict[str, tuple[str, ...]]
+    display_lines: tuple[DisplayLine, ...] = ()
 
     def line(self, code: str) -> LineSpec:
         for line in self.lines:
@@ -156,12 +169,34 @@ def parse_catalog(payload: dict) -> Catalog:
         str(event): tuple(str(item) for item in types)
         for event, types in (payload.get("safetyEventDevices") or {}).items()
     }
+    display_lines = tuple(
+        DisplayLine(
+            code=str(_require(raw, "code", "displayLines[]")),
+            name=str(raw.get("name") or ""),
+            source_lines=tuple(str(item) for item in (raw.get("sourceLines") or ())),
+            product=str(raw.get("product") or ""),
+            capacity=int(raw.get("capacity") or 0),
+            shift=str(raw.get("shift") or ""),
+        )
+        for raw in (payload.get("displayLines") or [])
+    )
+    known_lines = {line.code for line in lines}
+    for display in display_lines:
+        unknown_sources = [code for code in display.source_lines if code not in known_lines]
+        if not display.source_lines or unknown_sources:
+            raise CatalogError(
+                f"展示线 {display.code} 的 sourceLines 非法：{', '.join(unknown_sources) or '为空'}")
+    covered = {code for display in display_lines for code in display.source_lines}
+    if display_lines and covered != known_lines:
+        raise CatalogError(
+            f"展示线覆盖的源产线与 lines 不一致：未覆盖 {sorted(known_lines - covered)}")
     return Catalog(
         version=int(payload.get("version") or 1),
         updated_at=str(payload.get("updatedAt") or ""),
         lines=tuple(lines),
         temperature_model=dict(payload.get("temperatureModel") or {}),
         safety_event_devices=safety_events,
+        display_lines=display_lines,
     )
 
 

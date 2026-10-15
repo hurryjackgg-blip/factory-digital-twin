@@ -8,19 +8,19 @@ from simulator.metrics import ThermalModel
 from simulator.state import SAFETY_EVENTS
 
 
-def test_catalog_has_three_lines_with_six_process_devices_each(catalog):
-    assert catalog.line_codes == ("LINE_001", "LINE_002", "LINE_003")
-    assert catalog.process_device_count == 18
+def test_catalog_has_two_source_lines_with_six_process_devices_each(catalog):
+    assert catalog.line_codes == ("LINE_001", "LINE_002")
+    assert catalog.process_device_count == 12
     assert all(len(line.devices) == 6 for line in catalog.lines)
     assert all(len(line.safety_devices) == 10 for line in catalog.lines)
-    assert catalog.telemetry_per_tick == 48
+    assert catalog.telemetry_per_tick == 32
 
 
 def test_device_codes_follow_the_line_suffix_rule(catalog):
     assert device_code("MOTOR", "LINE_001") == "MOTOR_001"
     assert catalog.line("LINE_001").devices[0].code == "FEEDER_001"
     assert "MOTOR_002" in catalog.line("LINE_002").process_codes
-    assert "SAFETY_PLC_003" in catalog.line("LINE_003").safety_codes
+    assert "SAFETY_PLC_002" in catalog.line("LINE_002").safety_codes
 
 
 def test_line_process_order_matches_the_frontend_configuration(catalog):
@@ -28,8 +28,15 @@ def test_line_process_order_matches_the_frontend_configuration(catalog):
         "FEEDER_001", "CONVEYOR_001", "MOTOR_001", "VISION_001", "ROBOT_001", "PACKER_001")
     assert catalog.line("LINE_002").process_codes == (
         "FEEDER_002", "CONVEYOR_002", "MOTOR_002", "WEIGH_002", "SORTER_002", "PACKER_002")
-    assert catalog.line("LINE_003").process_codes == (
-        "FEEDER_003", "CONVEYOR_003", "MOTOR_003", "VISION_003", "ROBOT_003", "PALLETIZER_003")
+
+
+def test_display_lines_merge_the_source_lines(catalog):
+    """前端把两条源线展示成一条"压印分拣包装一线"，校验两者一致。"""
+    display = catalog.display_lines
+    assert [line.code for line in display] == ["LINE_001"]
+    assert display[0].source_lines == ("LINE_001", "LINE_002")
+    assert set(display[0].source_lines) == set(catalog.line_codes)
+    assert display[0].name == "压印分拣包装一线"
 
 
 def test_process_index_only_counts_process_devices(catalog):

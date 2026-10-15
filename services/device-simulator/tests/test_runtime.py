@@ -73,8 +73,8 @@ def test_run_returns_error_when_the_broker_is_unreachable(catalog, settings):
 
 
 def test_build_states_keeps_catalog_order_for_partial_selection(catalog, settings):
-    states = build_states(catalog, settings, ("LINE_003",))
-    assert states["LINE_003"].product_count == 360.0
+    states = build_states(catalog, settings, ("LINE_002",))
+    assert states["LINE_002"].product_count == 180.0
 
 
 def test_command_router_publishes_an_ack_for_accepted_commands(catalog, make_states, settings):

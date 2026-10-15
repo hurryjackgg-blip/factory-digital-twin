@@ -36,6 +36,8 @@ SEED_ROW = re.compile(
     r"\(\s*'(?P<code>[A-Z0-9_]+)'\s*,\s*'(?P<name>[^']*)'\s*,\s*'(?P<type>[A-Z0-9_]+)'\s*,\s*'(?P<line>LINE_\d+)'")
 FRONTEND_LINE_TYPES = re.compile(r"(LINE_\d+)\s*:\s*\[([^\]]*)\]")
 FRONTEND_SAFETY_TYPES = re.compile(r"safetyEquipmentTypes\s*=\s*\[([^\]]*)\]")
+FRONTEND_DISPLAY_LINES = re.compile(
+    r"\{ code: '(?P<code>LINE_\d+)', sourceLines: \[(?P<sources>[^\]]*)\][^}]*?name: '(?P<name>[^']*)'")
 FRONTEND_METRIC_NAMES = re.compile(r"export const metricName = \(key: string\) => \(\{([^}]*)\}\[key\]")
 
 
@@ -73,6 +75,15 @@ def load_frontend_sources() -> tuple[dict[str, list[str]], list[str], set[str]]:
     metric_match = FRONTEND_METRIC_NAMES.search(text)
     metric_names = set(re.findall(r"([A-Za-z_][A-Za-z0-9_]*)\s*:", metric_match.group(1))) if metric_match else set()
     return line_types, safety_types, metric_names
+
+
+def load_frontend_display_lines() -> list[dict[str, object]]:
+    """前端 `lines` 数组：展示线 -> 源产线。单线收敛后 LINE_001 + LINE_002 合并展示。"""
+    text = FRONTEND_STORE.read_text(encoding="utf-8")
+    return [{"code": match.group("code"),
+             "sources": _strings(match.group("sources")),
+             "name": match.group("name")}
+            for match in FRONTEND_DISPLAY_LINES.finditer(text)]
 
 
 def simulator_metric_keys(catalog: Catalog) -> set[str]:
@@ -123,6 +134,16 @@ def main() -> int:
     report.equal(safety_types, catalog_safety_types, "前端 safetyEquipmentTypes 与清单一致")
     report.check(not any(row["type"] in catalog_safety_types for row in seed_devices),
                  "安全设备不写入 seed.sql（由后端按遥测自动登记）")
+
+    print("== 展示线（前端把多条源线合并成一条）==")
+    frontend_display = load_frontend_display_lines()
+    report.equal([item["code"] for item in frontend_display], [line.code for line in catalog.display_lines],
+                 "前端 lines 与清单 displayLines 的产线编号一致")
+    for catalog_line, frontend_line in zip(catalog.display_lines, frontend_display):
+        report.equal(list(frontend_line["sources"]), list(catalog_line.source_lines),
+                     f"{catalog_line.code} 展示线的源产线与清单一致")
+        report.equal(frontend_line["name"], catalog_line.name,
+                     f"{catalog_line.code} 展示线名称与清单一致")
 
     print("== 安全事件 ==")
     missing_frontend_events = [event for event in catalog.safety_event_devices if event not in SAFETY_EVENTS]
