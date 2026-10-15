@@ -3,29 +3,42 @@ import { defineStore } from 'pinia'
 import { Client, type IMessage } from '/node_modules/@stomp/stompjs/esm6/index.js'
 import { api } from '../services/api'
 
-export type Telemetry = { deviceCode: string; deviceType: string; status: string; metrics: Record<string, any>; timestamp: string; lineCode?: string }
+export type Telemetry = { deviceCode: string; deviceName?: string; deviceType: string; status: string; metrics: Record<string, any>; timestamp: string; lineCode?: string }
 export type DeviceRecord = { deviceCode: string; deviceName: string; deviceType: string; lineCode: string; status: string; modelNode?: string }
 export type DeviceView = DeviceRecord & { metrics: Record<string, any>; timestamp: string }
 export type Alarm = { id: number; deviceCode: string; level: string; title: string; message: string; status: string; createdAt: string }
-export type LineInfo = { code: string; name: string; product: string; color: string; capacity: number; shift: string }
+export type LineInfo = { code: string; sourceLines: string[]; displayCode: string; name: string; product: string; color: string; capacity: number; shift: string }
 
 export const lines: LineInfo[] = [
-  { code: 'LINE_001', name: '智能装配一线', product: '精密驱动组件', color: '#1ba6a6', capacity: 860, shift: 'A 班' },
-  { code: 'LINE_002', name: '分拣包装二线', product: '标准包装单元', color: '#3d7bd9', capacity: 720, shift: 'A 班' },
-  { code: 'LINE_003', name: '柔性制造三线', product: '定制机械模组', color: '#d79b39', capacity: 540, shift: 'B 班' },
+  { code: 'LINE_001', sourceLines: ['LINE_001', 'LINE_002'], displayCode: 'LINE_001 + LINE_002', name: '压印分拣包装一线', product: '压印包装件', color: '#0f8989', capacity: 1580, shift: 'A 班' },
 ]
+export const visibleLineCodes = new Set(lines.flatMap(line => line.sourceLines))
 
 export const lineEquipmentTypes: Record<string, string[]> = {
   LINE_001: ['FEEDER', 'CONVEYOR', 'MOTOR', 'VISION', 'ROBOT', 'PACKER'],
   LINE_002: ['FEEDER', 'CONVEYOR', 'MOTOR', 'WEIGH', 'SORTER', 'PACKER'],
-  LINE_003: ['FEEDER', 'CONVEYOR', 'MOTOR', 'VISION', 'ROBOT', 'PALLETIZER'],
 }
+const productionEquipmentTypes = new Set(Object.values(lineEquipmentTypes).flat())
 export const safetyEquipmentTypes = ['PHOTOELECTRIC', 'PRESSURE', 'METAL_DETECTOR', 'LIGHT_CURTAIN', 'SMOKE', 'HEAT', 'GAS', 'POWER_MONITOR', 'LEAKAGE', 'SAFETY_PLC']
 
 export const deviceNames: Record<string, string> = {
   FEEDER: '自动上料机', CONVEYOR: '主输送机', MOTOR: '驱动电机', TEMP: '温度传感器', PHOTO: '光电传感器',
-  VISION: '视觉检测机', ROBOT: '六轴装配机器人', WEIGH: '动态称重机', SORTER: '伺服分拣机', PACKER: '自动封装机', PALLETIZER: '码垛工作站',
+  VISION: '压印质检机', ROBOT: '压印成型单元', WEIGH: '动态称重机', SORTER: '自动分拣机', PACKER: '自动包装机', PALLETIZER: '码垛工作站',
 }
+
+const deviceDisplayNames: Record<string, string> = {
+  FEEDER_001: '压印上料机', CONVEYOR_001: '压印输送机', MOTOR_001: '压印驱动电机',
+  VISION_001: '压印质检机', ROBOT_001: '压印成型单元', PACKER_001: '压印收料机',
+  FEEDER_002: '分拣上料机', CONVEYOR_002: '分拣输送机', MOTOR_002: '分拣驱动电机',
+  WEIGH_002: '成品称重机', SORTER_002: '自动分拣机', PACKER_002: '分拣包装机',
+}
+
+export function deviceDisplayName(deviceCode: string, fallback: string, deviceType: string) {
+  return deviceDisplayNames[deviceCode] || fallback || deviceNames[deviceType] || deviceCode
+}
+
+const sourceLinesFor = (lineCode: string) => lines.find(line => line.code === lineCode)?.sourceLines || [lineCode]
+const normalizeRecord = (record: DeviceRecord): DeviceRecord => ({ ...record, deviceName: deviceDisplayName(record.deviceCode, record.deviceName, record.deviceType) })
 
 export const useFactoryStore = defineStore('factory', () => {
   const records = ref<DeviceRecord[]>([])
@@ -39,16 +52,28 @@ export const useFactoryStore = defineStore('factory', () => {
   let client: Client | undefined
   let polling: number | undefined
 
-  const devices = computed<DeviceView[]>(() => records.value.map(record => {
-    const live = telemetry.value[record.deviceCode]
-    return live
-      ? { ...record, ...live, lineCode: live.lineCode || record.lineCode }
-      : { ...record, status: 'OFFLINE', metrics: {}, timestamp: '' }
-  }))
-  const belongsToConfiguredLine = (device: DeviceRecord | Telemetry, code: string) => device.lineCode === code && lineEquipmentTypes[code]?.includes(device.deviceType)
+  const devices = computed<DeviceView[]>(() => records.value
+    .filter(record => visibleLineCodes.has(record.lineCode))
+    .map(record => {
+      const live = telemetry.value[record.deviceCode]
+      const deviceName = deviceDisplayName(record.deviceCode, live?.deviceName || record.deviceName, record.deviceType)
+      return live
+        ? { ...record, ...live, deviceName, lineCode: live.lineCode || record.lineCode }
+        : { ...record, deviceName, status: 'OFFLINE', metrics: {}, timestamp: '' }
+    }))
+  const belongsToConfiguredLine = (device: DeviceRecord | Telemetry, code: string) => sourceLinesFor(code).includes(device.lineCode || '') && productionEquipmentTypes.has(device.deviceType)
   const lineDevices = computed(() => devices.value.filter(device => belongsToConfiguredLine(device, selectedLine.value) && telemetry.value[device.deviceCode]))
-  const safetyDevices = computed(() => devices.value.filter(device => device.lineCode === selectedLine.value && safetyEquipmentTypes.includes(device.deviceType) && telemetry.value[device.deviceCode]))
-  const safetyController = computed(() => safetyDevices.value.find(device => device.deviceType === 'SAFETY_PLC'))
+  const safetyDevices = computed(() => {
+    const byType = new Map<string, DeviceView>()
+    for (const device of devices.value) {
+      if (!sourceLinesFor(selectedLine.value).includes(device.lineCode) || !safetyEquipmentTypes.includes(device.deviceType) || !telemetry.value[device.deviceCode]) continue
+      const current = byType.get(device.deviceType)
+      if (!current || (current.status === 'RUNNING' && device.status !== 'RUNNING')) byType.set(device.deviceType, device)
+    }
+    return [...byType.values()]
+  })
+  const safetyControllers = computed(() => devices.value.filter(device => sourceLinesFor(selectedLine.value).includes(device.lineCode) && device.deviceType === 'SAFETY_PLC' && telemetry.value[device.deviceCode]))
+  const safetyController = computed(() => safetyControllers.value.find(device => device.status !== 'RUNNING') || safetyControllers.value[0])
   const currentLine = computed(() => lines.find(line => line.code === selectedLine.value) || lines[0])
   const lineStatus = (code: string) => {
     const group = devices.value.filter(device => belongsToConfiguredLine(device, code) && telemetry.value[device.deviceCode])
@@ -57,20 +82,31 @@ export const useFactoryStore = defineStore('factory', () => {
     return 'STOPPED'
   }
   const lineMetrics = (code: string) => {
-    const group = devices.value.filter(device => device.lineCode === code)
-    const conveyor = group.find(device => device.deviceType === 'CONVEYOR')
-    const motor = group.find(device => device.deviceType === 'MOTOR')
-    return { output: conveyor?.metrics?.productCount || 0, speed: conveyor?.metrics?.speed || 0, temperature: motor?.metrics?.temperature || '--' }
+    const sources = sourceLinesFor(code)
+    const group = devices.value.filter(device => sources.includes(device.lineCode))
+    const output = sources.reduce((sum, source) => {
+      const outputDevice = group.find(device => device.lineCode === source && device.deviceType === 'PACKER') || group.find(device => device.lineCode === source && device.deviceType === 'CONVEYOR')
+      return sum + Number(outputDevice?.metrics?.productCount || 0)
+    }, 0)
+    const conveyors = group.filter(device => device.deviceType === 'CONVEYOR' && telemetry.value[device.deviceCode])
+    const motors = group.filter(device => device.deviceType === 'MOTOR' && telemetry.value[device.deviceCode])
+    const speed = conveyors.length ? conveyors.reduce((sum, device) => sum + Number(device.metrics?.speed || 0), 0) / conveyors.length : 0
+    const temperature = motors.length ? motors.reduce((sum, device) => sum + Number(device.metrics?.temperature || 0), 0) / motors.length : null
+    return { output: Math.round(output), speed: Number(speed.toFixed(3)), temperature: temperature == null ? '--' : Number(temperature.toFixed(1)) }
   }
 
   function update(data: Telemetry) {
+    if (data.lineCode && !visibleLineCodes.has(data.lineCode)) return
     let record = records.value.find(item => item.deviceCode === data.deviceCode)
     if (!record) {
-      record = { deviceCode: data.deviceCode, deviceName: (data as any).deviceName || `${deviceNames[data.deviceType] || data.deviceType} ${data.lineCode?.slice(-1) || ''}`, deviceType: data.deviceType, lineCode: data.lineCode || 'LINE_001', status: data.status }
+      if (!data.lineCode || !visibleLineCodes.has(data.lineCode)) return
+      record = { deviceCode: data.deviceCode, deviceName: deviceDisplayName(data.deviceCode, (data as any).deviceName || '', data.deviceType), deviceType: data.deviceType, lineCode: data.lineCode, status: data.status }
       records.value.push(record)
     }
     const previous = telemetry.value[data.deviceCode]
-    if (!data.lineCode) data.lineCode = record?.lineCode
+    if (!data.lineCode) data.lineCode = record.lineCode
+    if (!visibleLineCodes.has(data.lineCode)) return
+    record.deviceName = deviceDisplayName(data.deviceCode, record.deviceName, data.deviceType)
     if (!previous || previous.status !== data.status) {
       events.value.unshift({ id: ++eventId, time: new Date().toLocaleTimeString('zh-CN', { hour12: false }), text: `${record?.deviceName || data.deviceCode} 状态变为 ${statusLabel(data.status)}`, type: data.status })
       events.value = events.value.slice(0, 8)
@@ -78,11 +114,21 @@ export const useFactoryStore = defineStore('factory', () => {
     telemetry.value[data.deviceCode] = data
   }
 
-  async function refreshAlarms() { try { alarms.value = (await api.get('/api/alarms?status=OPEN')).data } catch { alarms.value = [] } }
+  async function refreshAlarms() {
+    try {
+      const visibleDeviceCodes = new Set(records.value.map(record => record.deviceCode))
+      const data = (await api.get('/api/alarms?status=OPEN')).data as Alarm[]
+      alarms.value = data.filter(alarm => visibleDeviceCodes.has(alarm.deviceCode))
+    } catch { alarms.value = [] }
+  }
   async function init() {
     if (initialized.value) return
     initialized.value = true
-    try { records.value = (await api.get('/api/devices')).data } catch { records.value = fallbackDevices() }
+    try {
+      records.value = (await api.get('/api/devices')).data
+        .filter((record: DeviceRecord) => visibleLineCodes.has(record.lineCode))
+        .map(normalizeRecord)
+    } catch { records.value = fallbackDevices() }
     await refreshAlarms()
     polling = window.setInterval(refreshAlarms, 5000)
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -92,16 +138,20 @@ export const useFactoryStore = defineStore('factory', () => {
     client.activate()
   }
   async function command(lineCode: string, commandName: string) {
-    const conveyor = devices.value.find(device => device.lineCode === lineCode && device.deviceType === 'CONVEYOR')
-    if (!conveyor) throw new Error('未找到生产线主输送设备')
-    await api.post(`/api/devices/${lineCode}/${conveyor.deviceCode}/command`, { command: commandName })
+    const requests = sourceLinesFor(lineCode).map(sourceLine => {
+      const conveyor = devices.value.find(device => device.lineCode === sourceLine && device.deviceType === 'CONVEYOR')
+      if (!conveyor) throw new Error('未找到生产线主输送设备')
+      return api.post(`/api/devices/${sourceLine}/${conveyor.deviceCode}/command`, { command: commandName })
+    })
+    await Promise.all(requests)
   }
   async function deviceCommand(lineCode: string, deviceCode: string, commandName: string) {
-    await api.post(`/api/devices/${lineCode}/${deviceCode}/command`, { command: commandName })
+    const device = devices.value.find(item => item.deviceCode === deviceCode)
+    await api.post(`/api/devices/${device?.lineCode || lineCode}/${deviceCode}/command`, { command: commandName })
   }
   async function resolveAlarm(id: number) { await api.post(`/api/alarms/${id}/resolve`); await refreshAlarms() }
   function destroy() { client?.deactivate(); if (polling) window.clearInterval(polling); initialized.value = false }
-  return { records, devices, lineDevices, safetyDevices, safetyController, telemetry, alarms, connected, initialized, selectedLine, currentLine, events, init, destroy, lineStatus, lineMetrics, command, deviceCommand, refreshAlarms, resolveAlarm }
+  return { records, devices, lineDevices, safetyDevices, safetyControllers, safetyController, telemetry, alarms, connected, initialized, selectedLine, currentLine, events, init, destroy, lineStatus, lineMetrics, command, deviceCommand, refreshAlarms, resolveAlarm }
 })
 
 export const statusLabel = (status?: string) => ({ RUNNING: '运行中', STOPPED: '已停止', FAULT: '故障', ALARM: '异常报警', INTERLOCK: '联锁动作', MAINTENANCE: '维护中', OFFLINE: '离线' }[status || ''] || '离线')
