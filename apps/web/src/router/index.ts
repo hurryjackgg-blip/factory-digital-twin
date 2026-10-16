@@ -8,8 +8,8 @@ const router = createRouter({
     { path: '/login', component: LoginView, meta: { public: true } },
     { path: '/', component: AppShell, redirect: '/overview', children: [
       { path: 'overview', component: () => import('../views/OverviewView.vue'), meta: { title: '生产总览' } },
-      { path: 'lines', component: () => import('../views/LinesView.vue'), meta: { title: '生产线监控' } },
-      { path: 'devices', component: () => import('../views/DevicesView.vue'), meta: { title: '设备管理' } },
+      { path: 'lines', component: () => import('../views/LinesView.vue'), meta: { title: '生产线控制台' } },
+      { path: 'devices', component: () => import('../views/DevicesView.vue'), meta: { title: '设备实时数据' } },
       { path: 'twin', component: () => import('../views/TwinView.vue'), meta: { title: '三维数字孪生' } },
       { path: 'alarms', component: () => import('../views/AlarmsView.vue'), meta: { title: '告警中心' } },
       { path: 'safety', component: () => import('../views/SafetyView.vue'), meta: { title: '安全联锁' } },

@@ -8,8 +8,8 @@ const route = useRoute(), router = useRouter(), store = useFactoryStore()
 const collapsed = ref(false), mobileOpen = ref(false)
 const title = computed(() => String(route.meta.title || '数字工厂'))
 const nav = [
-  { to: '/overview', label: '生产总览', icon: Gauge }, { to: '/lines', label: '生产线监控', icon: Factory },
-  { to: '/devices', label: '设备管理', icon: MonitorCog }, { to: '/twin', label: '三维数字孪生', icon: Boxes },
+  { to: '/overview', label: '生产总览', icon: Gauge }, { to: '/lines', label: '生产线控制台', icon: Factory },
+  { to: '/devices', label: '设备实时数据', icon: MonitorCog }, { to: '/twin', label: '三维数字孪生', icon: Boxes },
   { to: '/safety', label: '安全联锁', icon: ShieldAlert }, { to: '/alarms', label: '告警中心', icon: AlertTriangle },
   { to: '/analytics', label: '统计分析', icon: BarChart3 },
 ]

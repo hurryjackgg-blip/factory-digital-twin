@@ -11,7 +11,7 @@ export type CommandAck = { lineCode: string; deviceCode: string; command: string
 export type LineInfo = { code: string; sourceLines: string[]; displayCode: string; name: string; product: string; color: string; capacity: number; shift: string }
 
 export const lines: LineInfo[] = [
-  { code: 'LINE_001', sourceLines: ['LINE_001', 'LINE_002'], displayCode: 'LINE_001 + LINE_002', name: '压印分拣包装一线', product: '压印包装件', color: '#0f8989', capacity: 1580, shift: 'A 班' },
+  { code: 'LINE_001', sourceLines: ['LINE_001', 'LINE_002'], displayCode: 'LINE_001 + LINE_002', name: '压印分拣包装产线', product: '压印包装件', color: '#0f8989', capacity: 1580, shift: 'A 班' },
 ]
 export const visibleLineCodes = new Set(lines.flatMap(line => line.sourceLines))
 
@@ -50,6 +50,8 @@ export const useFactoryStore = defineStore('factory', () => {
   const alarms = ref<Alarm[]>([])
   const connected = ref(false)
   const initialized = ref(false)
+  const stableLineStatuses = ref<Record<string, string>>({})
+  const pendingLineStatuses = ref<Record<string, { candidate: string; count: number }>>({})
   const selectedLine = ref('LINE_001')
   const events = ref<{ id: number; time: string; text: string; type: string }[]>([])
   const commandAcks = ref<Record<string, CommandAck>>({})
@@ -83,13 +85,45 @@ export const useFactoryStore = defineStore('factory', () => {
   const safetyControllers = computed(() => devices.value.filter(device => sourceLinesFor(selectedLine.value).includes(device.lineCode) && device.deviceType === 'SAFETY_PLC' && telemetry.value[device.deviceCode]))
   const safetyController = computed(() => safetyControllers.value.find(device => device.status !== 'RUNNING') || safetyControllers.value[0])
   const currentLine = computed(() => lines.find(line => line.code === selectedLine.value) || lines[0])
-  const lineStatus = (code: string) => {
+  const rawLineStatus = (code: string) => {
     const group = devices.value.filter(device => belongsToConfiguredLine(device, code) && telemetry.value[device.deviceCode])
     if (!group.length || group.every(device => device.status === 'OFFLINE')) return 'OFFLINE'
     if (group.some(device => device.status === 'FAULT')) return 'FAULT'
     if (group.some(device => device.status === 'INTERLOCK')) return 'INTERLOCK'
     if (group.some(device => device.status === 'RUNNING')) return 'RUNNING'
     return 'STOPPED'
+  }
+  const lineStatus = (code: string) => stableLineStatuses.value[code] || rawLineStatus(code)
+  const stabilizeLineStatuses = () => {
+    for (const line of lines) {
+      const code = line.code
+      const raw = rawLineStatus(code)
+      const stable = stableLineStatuses.value[code]
+      if (!stable) {
+        stableLineStatuses.value = { ...stableLineStatuses.value, [code]: raw }
+        continue
+      }
+      if (raw === stable) {
+        if (pendingLineStatuses.value[code]) {
+          const next = { ...pendingLineStatuses.value }
+          delete next[code]
+          pendingLineStatuses.value = next
+        }
+        continue
+      }
+      const pending = pendingLineStatuses.value[code]
+      if (pending?.candidate === raw && pending.count >= 1) {
+        stableLineStatuses.value = { ...stableLineStatuses.value, [code]: raw }
+        const next = { ...pendingLineStatuses.value }
+        delete next[code]
+        pendingLineStatuses.value = next
+      } else {
+        pendingLineStatuses.value = {
+          ...pendingLineStatuses.value,
+          [code]: { candidate: raw, count: pending?.candidate === raw ? pending.count + 1 : 1 },
+        }
+      }
+    }
   }
   const lineMetrics = (code: string) => {
     const sources = sourceLinesFor(code)
@@ -122,6 +156,7 @@ export const useFactoryStore = defineStore('factory', () => {
       events.value = events.value.slice(0, 8)
     }
     telemetry.value[data.deviceCode] = data
+    stabilizeLineStatuses()
   }
 
   async function refreshAlarms() {
