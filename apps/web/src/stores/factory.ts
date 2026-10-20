@@ -4,6 +4,7 @@ import { Client, type IMessage } from '/node_modules/@stomp/stompjs/esm6/index.j
 import { api } from '../services/api'
 
 export type Telemetry = { deviceCode: string; deviceName?: string; deviceType: string; status: string; metrics: Record<string, any>; timestamp: string; lineCode?: string }
+export type TelemetryHistoryPoint = { timestamp: string; status: string; metrics: Record<string, any> }
 export type DeviceRecord = { deviceCode: string; deviceName: string; deviceType: string; lineCode: string; status: string; modelNode?: string }
 export type DeviceView = DeviceRecord & { metrics: Record<string, any>; timestamp: string }
 export type Alarm = { id: number; deviceCode: string; level: string; title: string; message: string; status: string; createdAt: string }
@@ -24,6 +25,10 @@ export const safetyEquipmentTypes = ['PHOTOELECTRIC', 'PRESSURE', 'METAL_DETECTO
 
 /** 遥测超过该时长没有更新就判定设备离线（模拟器默认 1 秒一帧）。 */
 export const STALE_TELEMETRY_MS = 8000
+
+/** 只保留数值型、会随时间变化的遥测指标。状态、模式、布尔量和阈值等静态字段不进入趋势图。 */
+export const dynamicMetricKeys = new Set(['speed', 'productCount', 'temperature', 'current', 'power', 'cycleTime', 'passRate', 'pressure', 'weight', 'load', 'responseMs', 'smoke', 'lel', 'voltage', 'frequency', 'leakageCurrent', 'jogRemainingMs'])
+export const isDynamicMetric = (key: string, value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && dynamicMetricKeys.has(key)
 
 export const deviceNames: Record<string, string> = {
   FEEDER: '自动上料机', CONVEYOR: '主输送机', MOTOR: '驱动电机', TEMP: '温度传感器', PHOTO: '光电传感器',
@@ -47,6 +52,7 @@ const normalizeRecord = (record: DeviceRecord): DeviceRecord => ({ ...record, de
 export const useFactoryStore = defineStore('factory', () => {
   const records = ref<DeviceRecord[]>([])
   const telemetry = ref<Record<string, Telemetry>>({})
+  const telemetryHistory = ref<Record<string, TelemetryHistoryPoint[]>>({})
   const alarms = ref<Alarm[]>([])
   const connected = ref(false)
   const initialized = ref(false)
@@ -156,6 +162,10 @@ export const useFactoryStore = defineStore('factory', () => {
       events.value = events.value.slice(0, 8)
     }
     telemetry.value[data.deviceCode] = data
+    const points = telemetryHistory.value[data.deviceCode] || []
+    points.push({ timestamp: data.timestamp, status: data.status, metrics: { ...data.metrics } })
+    if (points.length > 180) points.splice(0, points.length - 180)
+    telemetryHistory.value[data.deviceCode] = points
     stabilizeLineStatuses()
   }
 
@@ -209,7 +219,7 @@ export const useFactoryStore = defineStore('factory', () => {
     .filter((ack): ack is CommandAck => Boolean(ack))
     .sort((left, right) => (Date.parse(right.timestamp) || 0) - (Date.parse(left.timestamp) || 0))[0]
   function destroy() { client?.deactivate(); if (polling) window.clearInterval(polling); if (clockTimer) window.clearInterval(clockTimer); initialized.value = false }
-  return { records, devices, lineDevices, safetyDevices, safetyControllers, safetyController, telemetry, alarms, commandAcks, connected, initialized, selectedLine, currentLine, events, init, destroy, lineStatus, lineMetrics, command, deviceCommand, refreshAlarms, resolveAlarm, lastCommandAck }
+  return { records, devices, lineDevices, safetyDevices, safetyControllers, safetyController, telemetry, telemetryHistory, alarms, commandAcks, connected, initialized, selectedLine, currentLine, events, init, destroy, lineStatus, lineMetrics, command, deviceCommand, refreshAlarms, resolveAlarm, lastCommandAck }
 })
 
 export const statusLabel = (status?: string) => ({ RUNNING: '运行中', STOPPED: '已停止', FAULT: '故障', ALARM: '异常报警', INTERLOCK: '联锁动作', MAINTENANCE: '维护中', OFFLINE: '离线' }[status || ''] || '离线')
