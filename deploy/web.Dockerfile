@@ -3,6 +3,7 @@ WORKDIR /app
 COPY apps/web/package*.json ./
 RUN npm install
 COPY apps/web ./
+COPY models/gltf/factory_line_scene.glb /models/gltf/factory_line_scene.glb
 RUN npm run build
 
 FROM nginx:1.27-alpine

@@ -1,8 +1,10 @@
+import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
   plugins: [vue()],
+  publicDir: fileURLToPath(new URL('../../models/gltf', import.meta.url)),
   server: {
     port: 5173,
     host: '0.0.0.0',
