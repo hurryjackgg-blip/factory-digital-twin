@@ -64,14 +64,14 @@ function loadDeliveredModel(scene:THREE.Scene, onFallback:()=>void){
     const normalized=normalizeEquipment(gltf.scene)
     modelRoot=normalized.root
     modelBounds=normalized.bounds
-    modelRoot.traverse(node=>{
+    normalized.root.traverse(node=>{
       if(/^(ground|floor)([._]|$)/i.test(node.name))node.visible=false
-      if(node instanceof THREE.Mesh){node.castShadow=true;node.receiveShadow=true}
+      if(node.type === 'Mesh'){const mesh=node as THREE.Mesh;mesh.castShadow=true;mesh.receiveShadow=true}
       const extras=(node as any).userData || {}
       if(extras.deviceCode) node.userData.deviceCode=modelDeviceCode(String(extras.deviceCode))
     })
-    modelMotion=createModelMotion(modelRoot,gltf.animations)
-    scene.add(modelRoot)
+    modelMotion=createModelMotion(normalized.root,gltf.animations)
+    scene.add(normalized.root)
     if(scene.fog instanceof THREE.Fog)modelFog=scene.fog
     resetView()
   },undefined,()=>{ if(disposed)return;console.warn('交付三维模型加载失败，使用内置预览模型'); onFallback() })
