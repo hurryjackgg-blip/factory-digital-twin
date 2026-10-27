@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "description": "真实设备点位映射：把设备指标映射到 Modbus 寄存器 / OPC UA 节点。地址与节点 ID 为占位示例，接入真实设备前必须按设备手册核对。",
+  "adapters": [
+    {
+      "name": "modbus-line1",
+      "protocol": "modbus_tcp",
+      "host": "127.0.0.1",
+      "port": 502,
+      "poll_seconds": 1.0,
+      "devices": [
+        {
+          "device_code": "MOTOR_001",
+          "device_type": "MOTOR",
+          "line_code": "LINE_001",
+          "device_name": "驱动电机",
+          "unit_id": 1,
+          "points": [
+            {"metric": "speed", "address": 0, "type": "uint16", "scale": 1.0},
+            {"metric": "current", "address": 1, "type": "uint16", "scale": 0.1},
+            {"metric": "temperature", "address": 2, "type": "int16", "scale": 0.1},
+            {"metric": "power", "address": 3, "type": "uint16", "scale": 0.01}
+          ]
+        },
+        {
+          "device_code": "WEIGH_002",
+          "device_type": "WEIGH",
+          "line_code": "LINE_002",
+          "device_name": "动态称重机",
+          "unit_id": 2,
+          "points": [
+            {"metric": "weight", "address": 0, "type": "float32", "scale": 1.0},
+            {"metric": "passRate", "address": 2, "type": "uint16", "scale": 1.0}
+          ]
+        },
+        {
+          "device_code": "POWER_MONITOR_001",
+          "device_type": "POWER_MONITOR",
+          "line_code": "LINE_001",
+          "device_name": "供电质量监测器",
+          "unit_id": 3,
+          "points": [
+            {"metric": "voltage", "address": 0, "type": "uint16", "scale": 0.1},
+            {"metric": "frequency", "address": 1, "type": "uint16", "scale": 0.01}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "opcua-robot",
+      "protocol": "opc_ua",
+      "url": "opc.tcp://127.0.0.1:4840",
+      "poll_seconds": 0.5,
+      "devices": [
+        {
+          "device_code": "ROBOT_001",
+          "device_type": "ROBOT",
+          "line_code": "LINE_001",
+          "device_name": "六轴装配机器人",
+          "points": [
+            {"metric": "cycleTime", "node": "ns=2;s=LINE_001.ROBOT_001.CycleTime"},
+            {"metric": "pressure", "node": "ns=2;s=LINE_001.ROBOT_001.Pressure"}
+          ]
+        },
+        {
+          "device_code": "VISION_001",
+          "device_type": "VISION",
+          "line_code": "LINE_001",
+          "device_name": "视觉检测机",
+          "points": [
+            {"metric": "passRate", "node": "ns=2;s=LINE_001.VISION_001.PassRate"},
+            {"metric": "detected", "node": "ns=2;s=LINE_001.VISION_001.Detected"}
+          ]
+        },
+        {
+          "device_code": "SAFETY_PLC_001",
+          "device_type": "SAFETY_PLC",
+          "line_code": "LINE_001",
+          "device_name": "安全联锁控制器",
+          "points": [
+            {"metric": "interlockActive", "node": "ns=2;s=LINE_001.SAFETY_PLC.InterlockActive"}
+          ]
+        }
+      ]
+    }
+  ]
+}

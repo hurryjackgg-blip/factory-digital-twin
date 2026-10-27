@@ -59,7 +59,7 @@ function createCabinet(scene:THREE.Scene){const group=new THREE.Group();group.ad
 function createProducts(scene:THREE.Scene){for(let i=0;i<5;i++){const group=new THREE.Group();group.add(box([.72,.32,.68],[0,0,0],painted(i%2?'#d48e31':'#3d83a6')));group.add(cylinder(.16,.34,[0,.3,0],metal('#adb9bd')));group.position.set(-4.5+i*1.8,1.95,0);products.push(group);scene.add(group)}}
 function loadDeliveredModel(scene:THREE.Scene, onFallback:()=>void){
   const loader=new GLTFLoader()
-  loader.load('/models/factory_line_scene.glb',gltf=>{
+  loader.load('/factory_line_scene.glb',gltf=>{
     if(disposed)return
     const normalized=normalizeEquipment(gltf.scene)
     modelRoot=normalized.root
