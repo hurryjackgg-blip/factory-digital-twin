@@ -144,6 +144,40 @@ export const useFactoryStore = defineStore('factory', () => {
     const temperature = motors.length ? motors.reduce((sum, device) => sum + Number(device.metrics?.temperature || 0), 0) / motors.length : null
     return { output: Math.round(output), speed: Number(speed.toFixed(3)), temperature: temperature == null ? '--' : Number(temperature.toFixed(1)) }
   }
+  const healthWeight = (status: string) => ({ RUNNING: 100, STOPPED: 75, MAINTENANCE: 65, ALARM: 45, FAULT: 20, INTERLOCK: 20, OFFLINE: 0 }[status] ?? 0)
+  const liveDevices = computed(() => devices.value.filter(device => telemetry.value[device.deviceCode]))
+  const onlineRate = computed(() => devices.value.length
+    ? Number((liveDevices.value.filter(device => device.status !== 'OFFLINE').length / devices.value.length * 100).toFixed(1))
+    : 0)
+  const productionDevices = computed(() => devices.value.filter(device => productionEquipmentTypes.has(device.deviceType)))
+  const runningProduction = computed(() => productionDevices.value.filter(device => device.status === 'RUNNING'))
+  const availabilityRate = computed(() => productionDevices.value.length
+    ? Number((runningProduction.value.length / productionDevices.value.length * 100).toFixed(1))
+    : 0)
+  const performanceRate = computed(() => {
+    const speeds = devices.value.filter(device => device.deviceType === 'CONVEYOR' && telemetry.value[device.deviceCode]).map(device => Number(device.metrics?.speed || 0)).filter(value => value > 0)
+    if (!speeds.length) return null
+    return Number((Math.min(100, speeds.reduce((sum, value) => sum + value, 0) / speeds.length / 1.7 * 100)).toFixed(1))
+  })
+  const passRate = computed<number | null>(() => {
+    const rates = devices.value.filter(device => device.deviceType === 'VISION' && telemetry.value[device.deviceCode]).map(device => Number(device.metrics?.passRate)).filter(value => Number.isFinite(value))
+    return rates.length ? Number((rates.reduce((sum, value) => sum + value, 0) / rates.length).toFixed(2)) : null
+  })
+  const oeeRate = computed(() => {
+    const quality = passRate.value ?? 0
+    return Number((availabilityRate.value * (performanceRate.value ?? 0) * quality / 10000).toFixed(1))
+  })
+  const planAchievement = computed(() => {
+    const line = lines[0]
+    return line && line.capacity ? Math.min(100, Math.round(lineMetrics(line.code).output / line.capacity * 100)) : 0
+  })
+  const healthScore = computed(() => devices.value.length
+    ? Math.round(devices.value.reduce((sum, device) => sum + healthWeight(device.status), 0) / devices.value.length)
+    : 100)
+  const segmentScore = (lineCode: string) => {
+    const group = devices.value.filter(device => device.lineCode === lineCode && productionEquipmentTypes.has(device.deviceType))
+    return group.length ? Math.round(group.reduce((sum, device) => sum + healthWeight(device.status), 0) / group.length) : 0
+  }
 
   function update(data: Telemetry) {
     if (data.lineCode && !visibleLineCodes.has(data.lineCode)) return
@@ -219,7 +253,7 @@ export const useFactoryStore = defineStore('factory', () => {
     .filter((ack): ack is CommandAck => Boolean(ack))
     .sort((left, right) => (Date.parse(right.timestamp) || 0) - (Date.parse(left.timestamp) || 0))[0]
   function destroy() { client?.deactivate(); if (polling) window.clearInterval(polling); if (clockTimer) window.clearInterval(clockTimer); initialized.value = false }
-  return { records, devices, lineDevices, safetyDevices, safetyControllers, safetyController, telemetry, telemetryHistory, alarms, commandAcks, connected, initialized, selectedLine, currentLine, events, init, destroy, lineStatus, lineMetrics, command, deviceCommand, refreshAlarms, resolveAlarm, lastCommandAck }
+  return { records, devices, lineDevices, safetyDevices, safetyControllers, safetyController, telemetry, telemetryHistory, alarms, commandAcks, connected, initialized, selectedLine, currentLine, events, onlineRate, availabilityRate, performanceRate, passRate, oeeRate, planAchievement, healthScore, segmentScore, init, destroy, lineStatus, lineMetrics, command, deviceCommand, refreshAlarms, resolveAlarm, lastCommandAck }
 })
 
 export const statusLabel = (status?: string) => ({ RUNNING: '运行中', STOPPED: '已停止', FAULT: '故障', ALARM: '异常报警', INTERLOCK: '联锁动作', MAINTENANCE: '维护中', OFFLINE: '离线' }[status || ''] || '离线')
