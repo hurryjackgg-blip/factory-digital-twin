@@ -12,8 +12,11 @@ from typing import Any
 
 try:
     import paho.mqtt.client as mqtt
-except ModuleNotFoundError:
-    from . import mqtt_compat as mqtt
+except ModuleNotFoundError as error:  # pragma: no cover - 仅依赖缺失时触发
+    raise ImportError(
+        "缺少 paho-mqtt 依赖，设备模拟器无法启动。\n"
+        "请先执行：pip install -r services/device-simulator/requirements.txt"
+    ) from error
 
 from .config import Settings
 

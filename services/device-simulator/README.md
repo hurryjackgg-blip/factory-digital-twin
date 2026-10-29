@@ -37,6 +37,10 @@ pip install -r requirements.txt
 python -m simulator.main
 ```
 
+> **依赖说明**：模拟器必须安装 `paho-mqtt`（`requirements.txt` 已列出）。缺少依赖时会直接报错并提示安装命令，
+> **不再使用自带的 MQTT 兜底实现**——那种降级会静默丢失遗嘱（离线状态）、QoS 1 回执和断线重连，
+> 直接影响"离线可见"和"指令回执"两个核心能力。
+
 测试与自检：
 
 ```powershell

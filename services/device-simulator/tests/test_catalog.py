@@ -31,12 +31,12 @@ def test_line_process_order_matches_the_frontend_configuration(catalog):
 
 
 def test_display_lines_merge_the_source_lines(catalog):
-    """前端把两条源线展示成一条"压印分拣包装一线"，校验两者一致。"""
+    """展示线把两条源线合并成一条；名称与前端的一致性由 tools/check_device_contract.py 校验。"""
     display = catalog.display_lines
     assert [line.code for line in display] == ["LINE_001"]
     assert display[0].source_lines == ("LINE_001", "LINE_002")
     assert set(display[0].source_lines) == set(catalog.line_codes)
-    assert display[0].name == "压印分拣包装一线"
+    assert display[0].name.strip(), "展示线必须有名称"
 
 
 def test_process_index_only_counts_process_devices(catalog):

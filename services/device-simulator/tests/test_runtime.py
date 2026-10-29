@@ -41,7 +41,9 @@ class FakePublisher:
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(client_id="test-simulator", tick_seconds=0.01, heartbeat_seconds=0.005,
+    # heartbeat_seconds=0：每轮都发心跳。Windows 上 time.monotonic() 只有约 15.6ms 粒度，
+    # 用 5ms 阈值会让"两轮内是否发过心跳"变成随机结果；这里只验证接线，不验证定时精度。
+    return Settings(client_id="test-simulator", tick_seconds=0.01, heartbeat_seconds=0,
                     max_ticks=2, seed=20261015, enabled_lines=("LINE_001",))
 
 
