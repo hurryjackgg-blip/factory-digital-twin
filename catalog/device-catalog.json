@@ -50,7 +50,7 @@
   "displayLines": [
     {
       "code": "LINE_001",
-      "name": "压印分拣包装产线",
+      "name": "压印分拣包装一线",
       "sourceLines": ["LINE_001", "LINE_002"],
       "product": "压印包装件",
       "capacity": 1580,
