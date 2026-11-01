@@ -1458,6 +1458,19 @@ def build_vision(line):
     nameplate(a, [x0, BELT_TOP + 0.10, z_col + 0.015], [0.044, 0.016, 0.002],
               mat("#e8eef0", 0.60, 0.35, surface="metal"))
     status_light(a, [x0, cam_y + 0.035, z_col])
+    # ---- 三色报警灯（规格书 02 号：视觉分拣工位"配套三色报警灯"）----
+    # 立柱顶实测在 (x 0.440, z -0.045, 高 1.075)；底座**咬进立柱 5mm**，
+    # 否则整组灯是悬空的（第一次放在 (0.42, 0) 就飘了）
+    al_x, al_z = 0.440, -0.045
+    a.put(geom_cyl(0.017, 0.040, [al_x, 1.090, al_z], axis="y", segments=12),
+          mat("#4a5057", 0.60, 0.40, surface="metal"))
+    for i, hx in enumerate(("#c0392b", "#d68910", "#1e8449")):
+        a.put(geom_cyl(0.030, 0.042, [al_x, 1.131 + 0.042 * i, al_z],
+                       axis="y", segments=16),
+              mat(hx, 0.10, 0.26, surface="glass"))
+    a.put(geom_cyl(0.032, 0.012, [al_x, 1.238, al_z], axis="y", segments=16),
+          mat("#3b4147", 0.50, 0.45, surface="dark"))
+
     return a
 
 
@@ -1959,6 +1972,22 @@ def build_cabinet(line):
     else:
         print(f"[OK] {a.code} 线头 {len(wire_ends)} 个全部落在实体上")
 
+    # ---- 西门子 SITOP 24V/20A 导轨式 UPS（规格书 08 号："安装在电控柜侧边"）----
+    up_x = -(W / 2.0) - 0.004
+    a.put(geom_box([0.008, 0.210, 0.016], [up_x, Y0 + 0.42, z0], bevel=0.0), rail_m)
+    a.put(geom_box([0.050, 0.125, 0.090], [up_x - 0.025, Y0 + 0.42, z0],
+                   bevel=0.002), psu_m)
+    for r in range(3):
+        for c in range(2):
+            a.put(geom_cyl(0.006, 0.004,
+                           [up_x - 0.050, Y0 + 0.385 + r * 0.032,
+                            z0 - 0.020 + c * 0.040], axis="x", segments=6),
+                  grille_m)
+    for c in range(3):
+        a.put(geom_box([0.016, 0.014, 0.014],
+                       [up_x - 0.025, Y0 + 0.4825, z0 - 0.026 + c * 0.026],
+                       bevel=0.0), mcb_t)
+
     return a
 
 
@@ -2009,7 +2038,8 @@ EXPECT_BBOX = {
     # 相机立柱 + 剔料气缸（工位下游 120mm）+ 废品盒。
     # X 从原来的 0.083 涨到 0.245，就是气缸和废品盒撑出来的。
     # 剔料气缸外移并加长（行程 95mm 必须短于缸体，否则活塞杆会整根拔出）
-    ("VISION", "LINE_001"): {"size": [0.245, 1.085, 0.416], "min": [0.380, 0.000, -0.226]},
+        # 高度 1.085 -> 1.271：按《设备图册》02 号补了三色报警灯（立柱顶上三段灯罩）
+    ("VISION", "LINE_001"): {"size": [0.245, 1.271, 0.416], "min": [0.380, 0.000, -0.226]},
     ("VISION", "LINE_002"): {"size": [0.245, 1.085, 0.361], "min": [0.380, 0.000, -0.162]},
     ("VISION", "LINE_003"): {"size": [0.245, 1.085, 0.409], "min": [0.380, 0.000, -0.175]},
     # 控制柜：0.42 宽 × 0.887 高（含地脚与柜顶出线）× 0.348 深（含柜门凸出）
