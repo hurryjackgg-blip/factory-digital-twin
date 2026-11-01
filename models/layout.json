@@ -1,0 +1,773 @@
+{
+  "version": "1.0",
+  "generatedBy": "models/scripts/update_layout_bbox.py (from 工厂传送带2.blend)",
+  "coordinate": {
+    "frame": "three.js (glTF 默认 Y-up)",
+    "unit": "m",
+    "axes": {
+      "x": "输送方向（由进料端指向出料端）",
+      "y": "高度（向上为正，地面 y=0）",
+      "z": "横向（输送带两侧）"
+    }
+  },
+  "conventions": {
+    "rootAtOrigin": true,
+    "rootTransformUnit": true,
+    "note": "根节点（空物体，名字=设备编号）恒为单位 TRS。模型自带整线坐标偏移；前端加载时**根节点必须放原点**，再叠加 position 会造成双重偏移 —— 这就是上一轮动画错位的原因。",
+    "unitScale": 1.0,
+    "noDraco": true
+  },
+  "line": "LINE_001",
+  "devices": {
+    "CONVEYOR_001": {
+      "file": "CONVEYOR_001.glb",
+      "deviceType": "CONVEYOR",
+      "rootTransform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "bbox": {
+        "min": [
+          -0.75,
+          -0.0,
+          -0.116
+        ],
+        "size": [
+          1.5,
+          0.82,
+          0.221
+        ]
+      },
+      "movableNodes": [
+        {
+          "node": "belt",
+          "motion": "材质滚动/UV 偏移（几何不动）"
+        },
+        {
+          "node": "pulley_drive",
+          "motion": "绕自身轴自转",
+          "axis": "z"
+        },
+        {
+          "node": "pulley_idle",
+          "motion": "绕自身轴自转",
+          "axis": "z"
+        },
+        {
+          "node": "status_light",
+          "motion": "前端七色染色"
+        }
+      ],
+      "modifications": [
+        {
+          "type": "rejectWindow",
+          "reason": "CCD 视觉分拣台气缸剔除路径",
+          "windowJs": {
+            "x": [
+              0.48,
+              0.7
+            ],
+            "y": [
+              0.655,
+              0.8
+            ],
+            "z": [
+              0.045,
+              0.13
+            ]
+          },
+          "bezelObject": "CONVEYOR_001__reject_bezel"
+        }
+      ],
+      "modifiedInBlender": true,
+      "exportNote": "+z 侧梁推料窗口与窗口边框只在活场景里，CONVEYOR_001.glb 尚未重导出。"
+    },
+    "MOTOR_001": {
+      "file": "MOTOR_001.glb",
+      "deviceType": "MOTOR",
+      "rootTransform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "bbox": {
+        "min": [
+          0.695,
+          -0.0,
+          -0.075
+        ],
+        "size": [
+          0.367,
+          0.799,
+          0.15
+        ]
+      },
+      "movableNodes": [
+        {
+          "node": "shaft",
+          "motion": "绕自身轴自转",
+          "axis": "x"
+        },
+        {
+          "node": "status_light",
+          "motion": "前端七色染色"
+        }
+      ]
+    },
+    "FEEDER_001": {
+      "file": "FEEDER_001.glb",
+      "deviceType": "FEEDER",
+      "rootTransform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "bbox": {
+        "min": [
+          -1.21,
+          -0.0,
+          -0.169
+        ],
+        "size": [
+          0.61,
+          1.1939,
+          0.309
+        ]
+      },
+      "movableNodes": [
+        {
+          "node": "suction_head",
+          "motion": "下探/抬起/横移/落料"
+        },
+        {
+          "node": "lift_plate",
+          "motion": "逐片顶升",
+          "perCycle": 0.0016
+        },
+        {
+          "node": "status_light",
+          "motion": "前端七色染色"
+        }
+      ]
+    },
+    "PRESS_001": {
+      "file": "PRESS_001.glb",
+      "deviceType": "PRESS",
+      "rootTransform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "bbox": {
+        "min": [
+          -0.435,
+          0.0008,
+          -0.192
+        ],
+        "size": [
+          0.294,
+          1.4982,
+          0.384
+        ]
+      },
+      "movableNodes": [
+        {
+          "node": "press_head",
+          "motion": "下压/回升",
+          "axis": "y",
+          "phase": [
+            0.64,
+            0.88
+          ]
+        },
+        {
+          "node": "status_light",
+          "motion": "前端七色染色"
+        }
+      ]
+    },
+    "VISION_001": {
+      "file": "VISION_001.glb",
+      "deviceType": "VISION",
+      "rootTransform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "bbox": {
+        "min": [
+          0.3144,
+          -0.0,
+          -0.446
+        ],
+        "size": [
+          2.1296,
+          2.238,
+          1.863
+        ]
+      },
+      "movableNodes": [
+        {
+          "node": "ejector",
+          "motion": "推板伸出/缩回",
+          "axis": "z",
+          "phase": [
+            0.66,
+            0.9
+          ],
+          "everyNCycles": 3,
+          "restZ": -0.0535,
+          "stroke": 0.095,
+          "note": "静止时推板前缘 z=-0.0535；伸出 95mm 后到 z=+0.0415，把料片推进z=0.05 起的滑道。节点原点在缸体中心 (0.56, 0.795, -0.195)，推板下缘 0.7505，高于皮带面 0.750 和侧护边顶 0.748。"
+        },
+        {
+          "node": "status_light",
+          "motion": "前端七色染色",
+          "note": "顶部三色灯整组（红/黄/绿镜片 + 立杆）挂在空物体 status_light 下；前端按设备状态重染镜片材质。",
+          "blenderNode": "status_light.005"
+        }
+      ],
+      "buildSteps": [
+        {
+          "stage": "enclosure",
+          "meshesAdded": 15
+        },
+        {
+          "stage": "gray_box",
+          "meshesAdded": 5
+        },
+        {
+          "stage": "workbench",
+          "meshesAdded": 11
+        },
+        {
+          "stage": "interior",
+          "meshesAdded": 11
+        },
+        {
+          "stage": "reject_path",
+          "meshesAdded": 1
+        }
+      ],
+      "displayName": "CCD视觉分拣台（气缸剔除，小型工件）",
+      "footprint": {
+        "min": [
+          0.34,
+          -0.446
+        ],
+        "max": [
+          2.44,
+          1.382
+        ]
+      },
+      "reference": "D:/QQdowload/设备1.docx -> word/media/image4.png",
+      "state": "blender-only",
+      "pendingExport": true,
+      "exportNote": "本轮只建入 Blender，未导出 GLB；导出等用户发话。",
+      "buildStage": "reject_path",
+      "components": {
+        "enclosure": "深色 40×40 型材框、四面共 8 扇玻璃门、浅灰顶板（两片+中缝锁扣）",
+        "stack_light": "顶部三色灯（红/黄/绿，独立节点 status_light）",
+        "gray_box": "左前灰色大箱改成空心收料箱：0.78×0.98×0.62 m，靠带侧开落料口",
+        "stepped_block": "箱顶阶梯块：两级台阶 + 0.26×0.67×0.38 立柱 + 向左悬臂",
+        "reject_bin": "收料箱内部：0.20×0.14 m 落料口、不锈钢导料板、底部缓冲垫",
+        "reject_chute": "3mm 滑道：带边平段 → 斜段 → 箱口法兰，穿过输送机侧梁推料窗口",
+        "outfeed_port": "主箱右面 z 0.10~0.30 包装出料口，接 z=0.20 出料带",
+        "workbench": "右前白色工作台 0.90×0.83×0.60 m，双门 + 侧检修口",
+        "tilted_panel": "斜置面板（后仰 30.4°）+ 两侧支撑 + 斜拉杆 + 绿色 PCB",
+        "camera": "内部相机、环形光源、导向立柱、接线盒",
+        "ejector": "气缸剔除机构：缸体 + 活塞杆 + 推板，推板把料片送入滑道"
+      },
+      "knownIssues": [
+        "剔除路径已接通：CONVEYOR_001 的 +z 侧梁在 x 0.48~0.64、y 0.655~0.800、z 0.045~0.130 开了推料窗口并加了窗口边框；输送机其余结构和可动节点未改。CONVEYOR_001.glb 尚未重导出。",
+        "滑道平段从 z=0.05 起（地板顶面 0.750），位于推料窗口内；斜段到箱口 z=0.76、y≈0.660。推板下缘 0.7505，高于皮带面 0.750 和侧护边顶 0.748；推板静止/伸出都不与皮带或侧梁相交。",
+        "收料箱已改空心：靠带侧落料口 0.20×0.14 m，箱内有导料板和缓冲垫；箱顶阶梯块仍作为箱顶护罩。",
+        "包装段出料口已开在主箱右面 z 0.10~0.30 的下压条上；出料带在 z=0.20，侧移绕过末端电机（电机在 z=0，顶 0.795），带面仍保持 0.75 m。"
+      ]
+    },
+    "PLC_001": {
+      "file": "PLC_001.glb",
+      "deviceType": "PLC",
+      "rootTransform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "bbox": {
+        "min": [
+          -0.334,
+          -0.0,
+          -1.1632
+        ],
+        "size": [
+          0.6715,
+          0.8368,
+          0.7932
+        ]
+      },
+      "movableNodes": [
+        {
+          "node": "status_light",
+          "motion": "前端七色染色"
+        }
+      ]
+    },
+    "OUTFEED_001": {
+      "file": "OUTFEED_001.glb",
+      "deviceType": "CONVEYOR",
+      "displayName": "包装段出料输送机",
+      "rootTransform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "bbox": {
+        "min": [
+          0.6111,
+          -0.0,
+          -0.0045
+        ],
+        "size": [
+          2.1239,
+          0.7745,
+          0.5015
+        ]
+      },
+      "components": {
+        "frame": "35×35 铝型材机架、可调地脚、七根滚筒、轴承座、型材端盖",
+        "belt": "绿色 PVC 出料带，z=+0.20，带面 0.75，带接头",
+        "transfer": "带尾弯曲导料辊 + 支架，把料片从主带侧移到 z=0.20",
+        "drive": "输出端小减速电机 + 护罩 + 控制盒 + 短电缆槽 + 状态灯"
+      },
+      "movableNodes": [
+        {
+          "node": "belt",
+          "motion": "材质滚动/UV 偏移（几何不动）",
+          "blenderNode": "belt.001"
+        },
+        {
+          "node": "status_light",
+          "motion": "前端七色染色",
+          "blenderNode": "status_light.006"
+        }
+      ],
+      "reference": "设备1.docx image2/image4 输送带形式",
+      "state": "blender-only",
+      "pendingExport": true,
+      "exportNote": "本轮只建入 Blender，未导出 GLB。",
+      "buildStage": "packaging"
+    },
+    "CHECKWEIGH_001": {
+      "file": "CHECKWEIGH_001.glb",
+      "deviceType": "CHECKWEIGH",
+      "displayName": "在线自动检重秤",
+      "rootTransform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "bbox": {
+        "min": [
+          2.6,
+          -0.0,
+          -0.21
+        ],
+        "size": [
+          1.26,
+          1.308,
+          0.7544
+        ]
+      },
+      "components": {
+        "frame": "不锈钢方管机架、下层板、可调地脚、前侧百叶封板",
+        "belts": "进料/称重两段绿色带面 + 称重平台 + 端部张紧滚筒",
+        "weighing": "平台下称重传感器 + 信号线",
+        "sensors": "入口/出口光电传感器 + 反射板",
+        "hmi": "中央立柱 + 触摸屏 + 三色按钮 + 红色急停 + 铭牌",
+        "reject": "侧向气缸推杆（reject_pusher）+ 气管调压阀 + 带盖废料盒"
+      },
+      "movableNodes": [
+        {
+          "node": "belt",
+          "motion": "材质滚动/UV 偏移（几何不动）",
+          "blenderNode": "belt.002"
+        },
+        {
+          "node": "reject_pusher",
+          "motion": "剔除推杆伸缩",
+          "axis": "z"
+        },
+        {
+          "node": "status_light",
+          "motion": "前端七色染色",
+          "blenderNode": "status_light.007"
+        }
+      ],
+      "reference": "设备1.docx image9 小型流水线检重秤",
+      "state": "blender-only",
+      "pendingExport": true,
+      "exportNote": "本轮只建入 Blender，未导出 GLB。",
+      "buildStage": "packaging"
+    },
+    "PACKER_001": {
+      "file": "PACKER_001.glb",
+      "deviceType": "PACKER",
+      "displayName": "立式自动包装机",
+      "rootTransform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "bbox": {
+        "min": [
+          3.5,
+          -0.002,
+          -0.662
+        ],
+        "size": [
+          1.9,
+          2.19,
+          1.312
+        ]
+      },
+      "components": {
+        "body": "不锈钢下柜 + 玻璃门（铰链/锁扣/联锁）+ 上部玻璃防护框",
+        "former": "成型筒、领口、封口钳（齿纹/特氟龙）、纵封条、顶部料斗",
+        "film": "侧置膜卷（端法兰/螺栓）+ 张力臂 + 两只导辊 + 膜路",
+        "infeed": "侧向爬坡进料带 + 侧料斗",
+        "outfeed": "袋装出料带",
+        "pump": "真空泵 + 压力表 + 阀门 + 蓝色软管",
+        "hmi": "控制面板（按钮/急停/铭牌）+ 状态灯 + 安全标签"
+      },
+      "movableNodes": [
+        {
+          "node": "film_roll",
+          "motion": "绕自身轴自转",
+          "axis": "z"
+        },
+        {
+          "node": "bag_jaw",
+          "motion": "底封/切断钳，沿 z 合拢",
+          "axis": "z"
+        },
+        {
+          "node": "feed_belt",
+          "motion": "材质滚动/UV 偏移"
+        },
+        {
+          "node": "belt",
+          "motion": "材质滚动/UV 偏移",
+          "blenderNode": "belt.003"
+        },
+        {
+          "node": "status_light",
+          "motion": "前端七色染色",
+          "blenderNode": "status_light.008"
+        }
+      ],
+      "reference": "设备1.docx image6 立式自动包装机",
+      "state": "blender-only",
+      "pendingExport": true,
+      "exportNote": "本轮只建入 Blender，未导出 GLB。",
+      "buildStage": "packaging"
+    },
+    "SEALER_001": {
+      "file": "SEALER_001.glb",
+      "deviceType": "SEALER",
+      "displayName": "小型自动胶带封箱机",
+      "rootTransform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "bbox": {
+        "min": [
+          5.4,
+          0.0,
+          -0.029
+        ],
+        "size": [
+          1.7,
+          1.2,
+          0.551
+        ]
+      },
+      "components": {
+        "rollers": "10 根镀锌辊筒 + 两端轴承盖",
+        "frame": "方管机架 + 白色侧板 + 可调地脚",
+        "drive": "两台驱动电机 + 左右侧驱动带（带轮/立柱/托架）",
+        "tape": "两卷胶带 + 压头滚筒/刀口护板 + 胶带条；前卷为 film_roll",
+        "guard": "黄色护栏/护罩 + 控制盒（急停/铭牌）+ 警示标签"
+      },
+      "movableNodes": [
+        {
+          "node": "film_roll",
+          "motion": "绕自身轴自转",
+          "axis": "z",
+          "blenderNode": "film_roll.001"
+        },
+        {
+          "node": "status_light",
+          "motion": "前端七色染色",
+          "blenderNode": "status_light.009"
+        },
+        {
+          "node": "seal_head_1",
+          "motion": "顶封头上下（热封）",
+          "axis": "y"
+        },
+        {
+          "node": "seal_head_2",
+          "motion": "顶封头上下（冷却压合）",
+          "axis": "y"
+        }
+      ],
+      "reference": "设备1.docx image8 小型自动胶带封箱机",
+      "state": "blender-only",
+      "pendingExport": true,
+      "exportNote": "本轮只建入 Blender，未导出 GLB。",
+      "buildStage": "packaging"
+    },
+    "TABLE_001": {
+      "file": "TABLE_001.glb",
+      "deviceType": "TABLE",
+      "displayName": "流水线成品收料台",
+      "rootTransform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "bbox": {
+        "min": [
+          7.05,
+          0.0,
+          -0.27
+        ],
+        "size": [
+          1.58,
+          1.5705,
+          0.8
+        ]
+      },
+      "components": {
+        "frame": "铝型材双层架体、可调地脚、端部横梁",
+        "belt": "下层绿色成品输送带 + 侧挡边/托架/端部滚筒",
+        "shelf": "上层金属存放板 + 三只纸箱（标签/封口缝）+ 黄色护栏",
+        "light": "顶部灯架",
+        "stop": "末端黄色挡停板",
+        "control": "左侧控制箱 + 三色按钮 + 铭牌 + 状态灯立柱"
+      },
+      "movableNodes": [
+        {
+          "node": "belt",
+          "motion": "材质滚动/UV 偏移（几何不动）",
+          "blenderNode": "belt.004"
+        },
+        {
+          "node": "status_light",
+          "motion": "前端七色染色",
+          "blenderNode": "status_light.010"
+        }
+      ],
+      "reference": "设备1.docx image10 流水线成品收料台",
+      "state": "blender-only",
+      "pendingExport": true,
+      "exportNote": "本轮只建入 Blender，未导出 GLB。",
+      "buildStage": "packaging"
+    }
+  },
+  "product": {
+    "plateSize": [
+      50.0,
+      30.0,
+      1.6
+    ],
+    "pitch": 0.0594,
+    "count": 24,
+    "span": 1.4256,
+    "xStart": -0.7158,
+    "note": "每片料都是独立根节点 product_<线号>_<序号>，位置随动画变化；本表只给基准，实际位置由动画通道驱动。"
+  },
+  "animation": {
+    "fps": 24,
+    "cycleSeconds": 3.0,
+    "beltSpeedMmPerSec": 33,
+    "beltDuty": 0.6,
+    "phases": {
+      "beltRunning": [
+        0.0,
+        0.6
+      ],
+      "pressDown": [
+        0.64,
+        0.72
+      ],
+      "pressUp": [
+        0.8,
+        0.88
+      ],
+      "suctionPick": [
+        0.16,
+        0.28
+      ],
+      "suctionPlace": [
+        0.5,
+        0.64
+      ],
+      "ejectorOut": [
+        0.66,
+        0.74
+      ],
+      "ejectorIn": [
+        0.82,
+        0.9
+      ]
+    },
+    "ejectEveryNCycles": 3,
+    "note": "节拍内相位 p∈[0,1)。前端按同一组相位驱动可动节点，才能和 Blender 里看到的一致。"
+  }
+}

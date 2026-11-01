@@ -1,63 +1,90 @@
-# 三维模型资产
+# 三维模型资产（LINE_001 工厂传送带）
 
-## 设备清单（21 个 GLB，文件名 = deviceCode）
+## 当前交付
 
-| 产线 | 资产 |
-|---|---|
-| LINE_001 | CONVEYOR_001、MOTOR_001、FEEDER_001、VISION_001、ROBOT_001、PACKER_001 |
-| LINE_002 | CONVEYOR_002、MOTOR_002、FEEDER_002、WEIGH_002、SORTER_002、PACKER_002 |
-| LINE_003 | CONVEYOR_003、MOTOR_003、FEEDER_003、ROBOT_003、VISION_003、PALLETIZER_003 |
-| 各线公用 | PLC_001、PLC_002、PLC_003 |
+| 内容 | 路径 | 说明 |
+|---|---|---|
+| 设备资产 | `gltf/*.glb` | 11 台 LINE_001 设备，文件名 = deviceCode |
+| 整线演示 | `LINE_001_demo.glb` | 30 s / 12 fps，1 个合并动画，含 DEMO 工件与 9 段分镜相机 |
+| 位置契约 | `layout.json` | 设备 bbox、可动节点、产品布局、动画相位 |
+| 源场景 | `blender/工厂传送带.blend` | Blender 5.2.2 LTS，2026-11-01 活场景副本 |
+| 预览 | `preview/` | 各轮验收截图与 `line001_demo_24fps.mp4` |
 
-## 单位与坐标
+活场景工作路径：`D:\blender-workspace\工厂传送带2.blend`。
 
-- 单位：米，Blender unit_settings.scale_length = 1.0
-- 导出：glTF 2.0、GLB、export_yup = True
-- 每台设备的根节点是空物体，名称 = deviceCode
-- 根节点原点 = 设备落地面中心（Z = 0 贴地）
-- **几何用绝对世界坐标**，加载后直接 scene.add()，位置尺寸全对
+## 设备清单
 
-## 节点命名（前端按名字找）
+`CONVEYOR_001`、`MOTOR_001`、`FEEDER_001`、`VISION_001`、`PRESS_001`、
+`CHECKWEIGH_001`、`PACKER_001`、`SEALER_001`、`OUTFEED_001`、`TABLE_001`、`PLC_001`
 
-| 节点名 | 类型 | 含义 | 驱动方式 |
-|---|---|---|---|
-| roller_000..021 | Mesh | 单根滚筒 | rotation.z（轴已烘进网格） |
-| status_light | Mesh | 状态指示灯 | 改 material.color 和 emissive |
-| joint_base / joint_shoulder / joint_elbow / joint_wrist | Empty | 机器人关节 | 四元数叠加，别直接覆盖 |
-| shaft | Mesh | 电机输出轴 | rotation.x |
-| film_roll | Mesh | 封口机膜卷 | rotation.z |
-| wrist / rotary_table | Mesh | 旋转件 | rotation.y |
+LINE_002 / LINE_003 目前没有建模产物，不要按旧版 README 的 21 个资产去找。
+
+## 坐标与单位
+
+- 单位：米，`unit_settings.scale_length = 1.0`
+- Blender Z-up → glTF Y-up（`export_yup=True`）
+- three.js 对应：x = 输送方向、y = 高度、z = 横向；Blender 对应 `(x, -z, y)`
+- 每台设备根节点是空物体，名称 = deviceCode，**根恒为单位 TRS**
+- 几何自带整线坐标偏移；前端加载时根节点必须放原点，**不要再叠加 position**
 
 ## 元数据
 
-根节点及所有子节点都带自定义属性 `deviceCode`（经 export_extras 写入 glTF extras），
-根节点另有 `deviceType`。**拾取应读 userData.deviceCode，不要靠节点名匹配。**
+- 根节点与子节点写 `deviceCode`，根节点另有 `deviceType`（`export_extras=True`）
+- 前端拾取读 `userData.deviceCode`，不要靠节点名
+- 已知缺口：`PLC_UPS_*` 11 个节点没有 deviceCode；`DEMO_sealer_roll1_mark` 没有；
+  `PACKER_001__detail_film_*` 12 个节点写的是 `film_roll`
 
-## 两件前端必须知道的事
+## 可动节点
 
-1. **不需要 DRACOLoader。** 模型未压缩。若要用 Draco，必须先 setDRACOLoader()
-   并部署 draco_decoder.wasm，否则加载直接失败。
-2. 当前页面使用的 `gltf/factory_line_scene.glb` **自带一段约 12 秒、30 条轨道的动画**，
-   包括吸盘上料、托板升降、压头下压、电机轴旋转、物料输送和质检剔除。
-   前端 `apps/web/src/components/modelMotion.ts` 将轨道按设备拆分，依据实时遥测控制播放、暂停与相对速度；
-   断线、离线、故障、联锁和点动到期时暂停，恢复运行后从原姿态继续。
-   `PRESS_001` 映射到系统中的 `ROBOT_001`（压印成型单元），不修改原始模型资产。
-   带面原本没有 UV/纹理，前端动态补充条纹纹理并随物料位移滚动，同时旋转带轮。
-   物料在带端逐个循环，上料采用首个完整取放周期，避免导出动画循环时整批物料跳回。
-   目前为可视化联动，不是物理仿真；没有设备位置/工序相位遥测，不能保证真实物料逐件追踪。
+| 设备 | 节点 |
+|---|---|
+| CONVEYOR / OUTFEED / TABLE | `belt`、`pulley_drive`、`pulley_idle`、`status_light` |
+| MOTOR | `shaft`、`status_light` |
+| FEEDER | `suction_head`、`lift_plate`、`status_light` |
+| VISION | `ejector`、`status_light` |
+| PRESS | `press_head`、`status_light` |
+| CHECKWEIGH | `reject_pusher`、`status_light` |
+| PACKER | `film_roll`、`bag_jaw`、`feed_belt`、`belt`、`status_light` |
+| SEALER | `film_roll`、`seal_head_1`、`seal_head_2`、`status_light` |
+| PLC | `status_light` |
 
-### 前端动作验证
+当前场景没有 `ROBOT_001`；`joint_*`、`roller_000..021` 是旧版命名，不要按它找。
 
-在 `apps/web` 目录运行 `npm run test:models` 和 `npm run build`。
-测试直接加载交付 GLB，覆盖下压、上料、输送、单机点动、暂停恢复、速度比例、断线保护和循环衔接。
+## 导出规则
 
-## 遥测字段换算（单位待确认）
+契约文件（`gltf/*.glb`）：
 
-| 设备 | 字段 | 单位（推测） | 换算 |
-|---|---|---|---|
-| CONVEYOR | speed | mm/s? | ω = speed × 0.001 / 0.12 |
-| MOTOR | speed | rpm | ω = speed / 60 × 2π |
+- GLB、`export_yup=True`、`export_extras=True`、`export_apply=True`
+- 不 Draco、无贴图、**不烘焙动画**（速度由前端遥测驱动）
+- 只导出设备根及其子级，不含灯、相机、地面、DEMO 顶层道具
 
-## 源文件
+演示文件（`LINE_001_demo.glb`）例外：
 
-`blender/工厂传送带.blend`（Blender 5.2.2 LTS）
+- `export_animation_mode="ACTIVE_ACTIONS"`，78 段动画合并成 1 个 glTF animation
+- 30.0 s / 12 fps / 121 通道；含 `DEMO_CAMERA` 的 9 段分镜机位
+- `carry_001` 的显隐用 scale 阶跃模拟（glTF 不支持 visibility 动画）
+- 重新导入 Blender 时先把帧率设 **12**、帧范围 **1~360**，否则动画快一倍
+
+## 脚本（`scripts/`）
+
+| 脚本 | 用途 |
+|---|---|
+| `blender_bridge.py` | 连接本机 Blender 的裸 TCP 桥（127.0.0.1:9876） |
+| `export_line001_glb.py` | 活场景按 deviceCode 导出 11 个契约 GLB |
+| `export_line001_demo_glb.py` | 整线演示 GLB（动画 / 分镜 / HMI 安装盒） |
+| `update_layout_bbox.py` | 重算设备 bbox 并写回 `layout.json` |
+| `add_shot_list.py` | 9 段分镜相机 |
+| `render_demo_video.py` | 719 帧 PNG 序列（24 fps 视频用） |
+
+`check_floating.py` 会调用 `wipe_scene()`，**禁止在活场景运行**。
+`build_factory.py` 是初版生成器，会重建场景，不要对活场景跑。
+
+2026-10 及以前的一次性补丁 / 探测 / 验收渲染脚本已归档到 `scripts/archive/`（39 个）；
+2026-11-01 的 `refine_*` / `render_*` / `fix_*` 仍留在 `scripts/`。
+
+## 已知问题
+
+- `TABLE_001__metal_1e2226`、`TABLE_001__painted_b99a6b` 是空网格
+- `carry_001` 在隐藏帧的采样位置与场景有约 0.1 m 偏差，显示帧一致
+- `layout.json` 的 `animation.fps` 仍写 24（前端节拍参数），Blender 场景是 12 fps
+- LINE_002 / LINE_003 尚未导出
