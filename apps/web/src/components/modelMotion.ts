@@ -13,6 +13,14 @@ export const modelDeviceCode = (code: string) => code.replace(/^PRESS_/, 'ROBOT_
 function ownerCode(node: THREE.Object3D | null): string {
   while (node) {
     if (node.userData.deviceCode) return modelDeviceCode(String(node.userData.deviceCode))
+    // The complete-line export keeps demonstration parts at scene level.
+    // Bind them to their station without reparenting their animated transforms.
+    if (/^DEMO_feeder_/.test(node.name)) return 'FEEDER_001'
+    if (/^DEMO_vision_/.test(node.name)) return 'VISION_001'
+    if (/^DEMO_(checkweigh|feed|line)_part_/.test(node.name)) return 'CHECKWEIGH_001'
+    if (/^DEMO_sealer_/.test(node.name)) return 'SEALER_001'
+    if (/^DEMO_carton_/.test(node.name)) return 'TABLE_001'
+    if (/^DEMO_(bag_|part_|eye_|guide_roll_|sleeve_|tension_arm_|vertical_)/.test(node.name)) return 'PACKER_001'
     const product = /^product_(\d+)_/.exec(node.name)
     if (product) return `CONVEYOR_${product[1]}`
     node = node.parent
@@ -49,6 +57,9 @@ export function motionRate(device: MotionDevice | undefined, cycleRate = 1, now 
 
 /** Split exported tracks by device so a single-device jog cannot move the line. */
 export function createModelMotion(root: THREE.Object3D, clips: THREE.AnimationClip[]) {
+  // New exports include the complete authored 30-second production sequence.
+  // Legacy loop repairs would truncate its feeder and overwrite product paths.
+  const completeLine = Boolean(root.getObjectByName('DEMO_bag_0'))
   const mixer = new THREE.AnimationMixer(root)
   const groups = new Map<string, THREE.KeyframeTrack[]>()
   for (const clip of clips) for (const track of clip.tracks) {
@@ -65,7 +76,7 @@ export function createModelMotion(root: THREE.Object3D, clips: THREE.AnimationCl
   for (const [code, tracks] of groups) {
     // The last exported feeder cycle leaves the held plate in a different pose.
     // Reuse its complete first pick/place cycle for a clean continuous loop.
-    const feeder = code.startsWith('FEEDER_') && duration >= 3
+    const feeder = !completeLine && code.startsWith('FEEDER_') && duration >= 3
     const playbackTracks = feeder ? tracks.map(track => {
       const copy = track.clone().trim(0, 3)
       if (copy.name.startsWith('lift_plate.')) {
@@ -144,7 +155,7 @@ export function createModelMotion(root: THREE.Object3D, clips: THREE.AnimationCl
     belts.push({ code: ownerCode(node), texture, pitch })
   })
 
-  const conveyorTracks = [...groups.entries()].filter(([code]) => code.startsWith('CONVEYOR_'))
+  const conveyorTracks = completeLine ? [] : [...groups.entries()].filter(([code]) => code.startsWith('CONVEYOR_'))
   const transport = conveyorTracks.map(([code, tracks]) => {
     const track = tracks.find(track => /^product_\d+_0\.position$/.test(track.name)) as THREE.VectorKeyframeTrack | undefined
     if (!track) return undefined

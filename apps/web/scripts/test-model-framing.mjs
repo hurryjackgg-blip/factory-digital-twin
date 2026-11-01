@@ -31,7 +31,7 @@ const moduleSource = js.replace("from 'three'", `from '${import.meta.resolve('th
 const { equipmentBounds, normalizeEquipment, fittedView } = await import(`data:text/javascript;base64,${Buffer.from(moduleSource).toString('base64')}`)
 
 // Reconstruct the real GLB's hierarchy and primitive bounds (no image/WebGL needed).
-const glb = readFileSync(new URL('../public/models/factory_line_scene.glb', import.meta.url))
+const glb = readFileSync(new URL(process.argv[2] || '../public/models/factory_line_scene.glb', import.meta.url))
 const gltf = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString())
 const nodes = gltf.nodes.map(node => {
   const group = new THREE.Group()
@@ -66,9 +66,9 @@ assert.ok(Math.abs(bounds.min.y) < .001)
 assert.ok(Math.abs(bounds.getCenter(new THREE.Vector3()).x) < .001)
 assert.ok(Math.abs(bounds.getCenter(new THREE.Vector3()).z) < .001)
 assert.ok(root.children.includes(scene))
-for (const direction of [new THREE.Vector3(1,.7,1.6), new THREE.Vector3(0,1,.001), new THREE.Vector3(0,.15,1)]) {
+for (const [direction, padding] of [[new THREE.Vector3(1,.7,1.6), 1.25], [new THREE.Vector3(0,1,.001), 1.25], [new THREE.Vector3(0,.15,1), 1.25], [new THREE.Vector3(.45,.65,1.8), 1.1]]) {
 for (const aspect of [.55, 1, 1.6, 2.8]) {
-  const view = fittedView(bounds, aspect, 38, direction)
+  const view = fittedView(bounds, aspect, 38, direction, padding)
   const camera = new THREE.PerspectiveCamera(38, aspect, .01, 1000)
   camera.position.copy(view.position)
   camera.lookAt(view.target)
@@ -77,7 +77,7 @@ for (const aspect of [.55, 1, 1.6, 2.8]) {
   assert.ok(Math.abs(center.x) < .0001 && Math.abs(center.y) < .0001)
   for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z]) {
     const projected = new THREE.Vector3(x, y, z).project(camera)
-    assert.ok(Math.abs(projected.x) <= .801 && Math.abs(projected.y) <= .801, `Model clipped at aspect ${aspect}`)
+    assert.ok(Math.abs(projected.x) <= 1 / padding + .001 && Math.abs(projected.y) <= 1 / padding + .001, `Model clipped at aspect ${aspect}`)
     assert.ok(projected.z > -1 && projected.z < 1)
   }
 }

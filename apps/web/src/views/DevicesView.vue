@@ -85,7 +85,7 @@ const historyPoints = computed<HistoryPoint[]>(() => {
   }
   historical.value.forEach(add)
   liveHistory.value.forEach(add)
-  return [...merged.entries()].sort((left, right) => left[0] - right[0]).map(([, point]) => point).slice(-120)
+  return [...merged.entries()].sort((left, right) => left[0] - right[0]).map(([, point]) => point).slice(-500)
 })
 const seriesPoints = computed(() => selectedMetric.value
   ? historyPoints.value.filter(point => typeof point.metrics[selectedMetric.value] === 'number')
@@ -118,13 +118,13 @@ const chartOption = computed(() => {
   const color = '#27d7c7'
   return {
     __height: 235,
-    animationDuration: 400,
+    animation: false,
     grid: { left: 52, right: 22, top: 24, bottom: 36 },
     tooltip: { trigger: 'axis', backgroundColor: '#0c1a28', borderColor: '#2a526a', textStyle: { color: '#dcebf3' }, valueFormatter: (value: any) => metricText(value, key, selectedDevice.value?.deviceType) },
     xAxis: { type: 'category', boundaryGap: false, data: points.map(point => formatTime(point.timestamp)), axisTick: { show: false }, axisLine: { lineStyle: { color: '#29445a' } }, axisLabel: { color: '#7694a9', fontSize: 9, hideOverlap: true } },
     yAxis: { type: 'value', scale: true, splitLine: { lineStyle: { color: '#182d40' } }, axisLabel: { color: '#7694a9', fontSize: 9 } },
     series: [{
-      name: metricName(key), type: 'line', smooth: true, symbol: 'circle', symbolSize: 5, showSymbol: points.length < 28,
+      id: key, name: metricName(key), type: 'line', smooth: false, symbol: 'circle', symbolSize: 5, showSymbol: false,
       data: points.map(point => Number(point.metrics[key])),
       lineStyle: { width: 2, color }, itemStyle: { color },
       areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: '#27d7c745' }, { offset: 1, color: '#27d7c700' }] } }
@@ -138,7 +138,7 @@ async function loadHistory(deviceCode = selectedCode.value) {
   historyLoading.value = true
   historyError.value = ''
   try {
-    const response = await api.get(`/api/telemetry/${encodeURIComponent(deviceCode)}`, { params: { limit: 120 } })
+    const response = await api.get(`/api/telemetry/${encodeURIComponent(deviceCode)}`, { params: { limit: 500 } })
     if (selectedCode.value !== deviceCode || request !== historyRequest) return
     historical.value = (response.data as HistoryRow[]).map(row => ({ timestamp: row.collectedAt, status: row.status, metrics: parsePayload(row.payload) }))
   } catch {
@@ -232,7 +232,7 @@ watch(chartableKeys, keys => {
         <span v-if="!chartableKeys.length" class="no-metrics">暂无可绘制的动态数值指标</span>
       </div>
       <div class="history-body">
-        <div class="trend-chart"><EChart v-if="seriesPoints.length" :option="chartOption"/>
+        <div class="trend-chart"><EChart v-if="seriesPoints.length" :key="`${selectedCode}:${selectedMetric}`" :option="chartOption" history/>
         <div v-else class="empty chart-empty" role="status"><span><b>{{ historyLoading ? '正在加载历史趋势' : '等待动态指标数据' }}</b>{{ historyLoading ? '读取所选设备最近采样' : '有动态数值采样后显示曲线，可尝试选择其他设备' }}</span></div></div>
         <div class="compare-grid">
           <div><span>当前时刻</span><b>{{ metricText(comparison.value,selectedMetric,selectedDevice.deviceType) }}</b><small>{{ formatTime(comparison.latestTime) }}</small></div>
@@ -242,7 +242,7 @@ watch(chartableKeys, keys => {
         </div>
         <p v-if="historyError" class="history-warning">{{ historyError }}</p>
       </div>
-      <footer class="history-note">展示最近 120 个采样点，曲线按时间从左到右；当前值、上一时刻和变化量会自动对比。</footer>
+      <footer class="history-note">最多展示最近 500 个采样点。拖动时间轴浏览历史，拖动两端手柄调整范围；点击「返回实时」继续跟随。下方数值卡片保持实时更新。</footer>
     </section>
   </div>
 </template>

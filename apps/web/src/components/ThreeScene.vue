@@ -3,16 +3,23 @@ import { onMounted, onUnmounted, ref, watch } from 'vue'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { equipmentBounds, fittedView, normalizeEquipment } from './modelFraming'
+import { deviceView, equipmentBounds, fittedView, normalizeEquipment } from './modelFraming'
+import { bindProcessModels } from './modelBindings'
 import { createModelMotion, modelDeviceCode, type MotionDevice } from './modelMotion'
+import lineModelUrl from '../../../../models/LINE_001_demo.glb?url'
 
-const props = withDefaults(defineProps<{running:boolean;fault:boolean;lineCode?:string;merged?:boolean;selectedCode?:string;devices?:MotionDevice[];connected?:boolean}>(), { selectedCode:'', devices:()=>[], connected:false })
+const props = withDefaults(defineProps<{running:boolean;fault:boolean;lineCode?:string;merged?:boolean;compact?:boolean;selectedCode?:string;devices?:MotionDevice[];connected?:boolean}>(), { selectedCode:'', devices:()=>[], connected:false })
 const emit = defineEmits<{select:[code:string];ready:[codes:string[]]}>()
 const host=ref<HTMLDivElement>(), loading=ref(true), error=ref('')
 let renderer:THREE.WebGLRenderer|undefined, camera:THREE.PerspectiveCamera|undefined, controls:OrbitControls|undefined
 let scene:THREE.Scene|undefined, model:THREE.Object3D|undefined, bounds:THREE.Box3|undefined, selection:THREE.Box3Helper|undefined
 let motion:ReturnType<typeof createModelMotion>|undefined, observer:ResizeObserver|undefined, frame=0, disposed=false, request=0, lastOutlineUpdate=0
-const assets=new Map<string,THREE.Object3D>()
+const assets=new Map<string,THREE.Object3D[]>()
+function assetBounds(code:string){
+  const box=new THREE.Box3()
+  for(const asset of assets.get(code)||[])box.union(equipmentBounds(asset))
+  return box
+}
 let preset:'overview'|'top'|'front'='overview'
 let flight:{from:THREE.Vector3;to:THREE.Vector3;targetFrom:THREE.Vector3;targetTo:THREE.Vector3;start:number}|undefined
 
@@ -25,27 +32,27 @@ function moveCamera(next:THREE.Vector3,target:THREE.Vector3,immediate=false){
 function setView(value:'overview'|'top'|'front'='overview',immediate=false){
   if(!camera||!controls||!bounds)return
   preset=value
-  const directions={overview:new THREE.Vector3(1,.7,1.6),top:new THREE.Vector3(0,1,.001),front:new THREE.Vector3(0,.15,1)}
-  const view=fittedView(bounds,camera.aspect,camera.fov,directions[value])
+  const homepageOverview=props.compact&&value==='overview'
+  const directions={overview:homepageOverview?new THREE.Vector3(.45,.65,1.8):new THREE.Vector3(1,.7,1.6),top:new THREE.Vector3(0,1,.001),front:new THREE.Vector3(0,.15,1)}
+  const view=fittedView(bounds,camera.aspect,camera.fov,directions[value],homepageOverview?1.1:1.25)
   camera.near=.01;camera.far=Math.max(200,view.distance*6);camera.updateProjectionMatrix()
   controls.minDistance=.5;controls.maxDistance=Math.max(view.distance*3,40)
   moveCamera(view.position,view.target,immediate)
 }
 function resetView(){setView('overview')}
 function focusDevice(code:string){
-  const asset=assets.get(code)
-  if(!asset||!camera||!controls)return false
-  const box=equipmentBounds(asset)
+  if(!assets.has(code)||!camera||!controls||!bounds)return false
+  const box=assetBounds(code)
   if(box.isEmpty())return false
-  const view=fittedView(box,camera.aspect,camera.fov)
+  const view=deviceView(box,bounds,camera.aspect,camera.fov)
+  controls.minDistance=Math.max(.5,view.distance*.45)
   moveCamera(view.position,view.target)
   return true
 }
 function selectAsset(code:string){
   if(!scene)return
   if(selection){scene.remove(selection);selection.geometry.dispose();(selection.material as THREE.Material).dispose();selection=undefined}
-  const asset=assets.get(code)
-  if(asset){selection=new THREE.Box3Helper(equipmentBounds(asset),new THREE.Color('#53deeb'));(selection.material as THREE.Material).depthTest=false;selection.renderOrder=10;scene.add(selection)}
+  if(assets.has(code)){selection=new THREE.Box3Helper(assetBounds(code),new THREE.Color('#53deeb'));(selection.material as THREE.Material).depthTest=false;selection.renderOrder=10;scene.add(selection)}
 }
 function disposeObject(root:THREE.Object3D){
   const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>(),textures=new Set<THREE.Texture>()
@@ -62,11 +69,11 @@ function disposeObject(root:THREE.Object3D){
 function loadModel(){
   loading.value=true;error.value=''
   const current=++request
-  new GLTFLoader().load('/factory_line_scene.glb',gltf=>{
+  new GLTFLoader().load(lineModelUrl,gltf=>{
     if(disposed||current!==request){disposeObject(gltf.scene);return}
     const framed=normalizeEquipment(gltf.scene);model=framed.root;bounds=framed.bounds
     model.traverse(node=>{
-      if(/^(ground|floor)([._]|$)/i.test(node.name))node.visible=false
+      if(/^(ground|floor)([._]|$)|^PACK_FLOOR$/i.test(node.name))node.visible=false
       if(node instanceof THREE.Mesh){node.castShadow=true;node.receiveShadow=true}
       if(!node.userData.deviceCode)return
       const code=modelDeviceCode(String(node.userData.deviceCode))
@@ -75,8 +82,9 @@ function loadModel(){
         if(modelDeviceCode(String(parent.userData.deviceCode||''))===code)owner=parent
         parent=parent.parent
       }
-      assets.set(code,owner)
+      assets.set(code,[owner])
     })
+    bindProcessModels(model,assets)
     motion=createModelMotion(model,gltf.animations);scene?.add(model)
     setView('overview',true);selectAsset(props.selectedCode);loading.value=false;emit('ready',[...assets.keys()])
   },undefined,()=>{if(!disposed&&current===request){loading.value=false;error.value='模型加载失败，请检查模型资源后重试'}})
@@ -90,7 +98,17 @@ function onPick(event:MouseEvent){
   for(const hit of ray.intersectObject(model,true)){
     let node:THREE.Object3D|null=hit.object
     while(node&&!node.userData.deviceCode)node=node.parent
-    if(node){emit('select',modelDeviceCode(String(node.userData.deviceCode)));return}
+    if(node){
+      const deliveredCode=modelDeviceCode(String(node.userData.deviceCode))
+      // Picking must resolve to the same telemetry entry as the equipment list.
+      const candidates=[...assets.entries()].filter(([,nodes])=>nodes.some(asset=>{
+        let parent:THREE.Object3D|null=node
+        while(parent){if(parent===asset)return true;parent=parent.parent}
+        return false
+      })).map(([code])=>code)
+      const available=candidates.filter(code=>props.devices.some(device=>device.deviceCode===code))
+      emit('select',available.includes(props.selectedCode)?props.selectedCode:available[0]||deliveredCode);return
+    }
   }
 }
 defineExpose({resetView,setView,focusDevice})
@@ -130,7 +148,7 @@ onMounted(()=>{
       camera.position.lerpVectors(flight.from,flight.to,ease);controls.target.lerpVectors(flight.targetFrom,flight.targetTo,ease)
       if(t===1)flight=undefined
     }
-    if(selection&&assets.has(props.selectedCode)&&performance.now()-lastOutlineUpdate>100){selection.box.copy(equipmentBounds(assets.get(props.selectedCode)!));lastOutlineUpdate=performance.now()}
+    if(selection&&assets.has(props.selectedCode)&&performance.now()-lastOutlineUpdate>100){selection.box.copy(assetBounds(props.selectedCode));lastOutlineUpdate=performance.now()}
     controls?.update();renderer?.render(scene!,camera!)
   };animate()
 })
