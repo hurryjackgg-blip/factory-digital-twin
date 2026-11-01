@@ -23,11 +23,11 @@ const outputOption = computed(() => ({
   __height: 340,
   ...common,
   grid: { left: 52, right: 24, top: 34, bottom: 82 },
-  tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (value: any) => `${value ?? 0} 件` },
-  legend: { left: 'center', bottom: 14, itemWidth: 18, itemHeight: 9, itemGap: 24, textStyle: { fontSize: 10, color: '#526873' } },
-  xAxis: { type: 'category', data: rangeConfig[range.value].labels, axisLabel: { color: '#75868e', margin: 13 }, axisTick: { show: false }, axisLine: { lineStyle: { color: '#dce4e7' } } },
-  yAxis: { type: 'value', splitLine: { lineStyle: { color: '#edf1f3' } }, axisLabel: { color: '#75868e' } },
-  series: lines.map(line => ({ name: line.name, type: 'bar', barWidth: lines.length === 1 ? 24 : 14, barGap: '25%', barCategoryGap: '48%', data: rangeData.value, itemStyle: { color: line.color, borderRadius: [2, 2, 0, 0] } })),
+  tooltip: { trigger: 'axis', backgroundColor: '#0c1a28', borderColor: '#2a526a', textStyle: { color: '#dcebf3' }, axisPointer: { type: 'shadow' }, valueFormatter: (value: any) => `${value ?? 0} 件` },
+  legend: { left: 'center', bottom: 14, itemWidth: 18, itemHeight: 9, itemGap: 24, textStyle: { fontSize: 10, color: '#829bad' } },
+  xAxis: { type: 'category', data: rangeConfig[range.value].labels, axisLabel: { color: '#7694a9', margin: 13 }, axisTick: { show: false }, axisLine: { lineStyle: { color: '#29445a' } } },
+  yAxis: { type: 'value', splitLine: { lineStyle: { color: '#182d40' } }, axisLabel: { color: '#7694a9' } },
+  series: lines.map(line => ({ name: line.name, type: 'bar', barWidth: lines.length === 1 ? 24 : 14, barGap: '25%', barCategoryGap: '48%', data: rangeData.value, itemStyle: { color: '#27d7c7', borderRadius: [2, 2, 0, 0] } })),
 }))
 const qualityRate = computed(() => store.passRate ?? 0)
 const qualityOption = computed(() => {
@@ -36,18 +36,18 @@ const qualityOption = computed(() => {
   const defects = total - pass
   const sizeDefect = Math.round(defects * .6)
   return {
-    tooltip: { trigger: 'item', formatter: '{b}: {c} 件 ({d}%)' },
-    legend: { bottom: 8, textStyle: { fontSize: 10 } },
-    series: [{ type: 'pie', radius: ['48%', '70%'], center: ['50%', '45%'], label: { show: false }, data: [{ value: pass, name: '合格品', itemStyle: { color: '#188e70' } }, { value: sizeDefect, name: '尺寸异常', itemStyle: { color: '#d89a37' } }, { value: defects - sizeDefect, name: '外观异常', itemStyle: { color: '#d05259' } }] }],
+    tooltip: { trigger: 'item', backgroundColor: '#0c1a28', borderColor: '#2a526a', textStyle: { color: '#dcebf3' }, formatter: '{b}: {c} 件 ({d}%)' },
+    legend: { bottom: 8, textStyle: { fontSize: 10, color: '#829bad' } },
+    series: [{ type: 'pie', radius: ['48%', '70%'], center: ['50%', '45%'], label: { show: false }, data: [{ value: pass, name: '合格品', itemStyle: { color: '#38d69f' } }, { value: sizeDefect, name: '尺寸异常', itemStyle: { color: '#f0b957' } }, { value: defects - sizeDefect, name: '外观异常', itemStyle: { color: '#ff6677' } }] }],
   }
 })
 const oeeValues = computed(() => [store.availabilityRate, store.performanceRate ?? 0, qualityRate.value, store.healthScore, store.planAchievement])
 const oeeOption = computed(() => ({
   ...common,
-  tooltip: { trigger: 'axis' },
-  radar: { indicator: [{ name: '时间开动率', max: 100 }, { name: '性能开动率', max: 100 }, { name: '质量指数', max: 100 }, { name: '设备健康', max: 100 }, { name: '计划达成', max: 100 }], radius: '64%', axisName: { color: '#687981', fontSize: 10 }, splitLine: { lineStyle: { color: '#dce4e7' } }, splitArea: { areaStyle: { color: ['#f8fafb', '#fff'] } } },
-  series: [{ type: 'radar', data: [{ value: oeeValues.value, name: '本期', areaStyle: { color: '#168f8c33' }, lineStyle: { color: '#168f8c' }, itemStyle: { color: '#168f8c' } }, { value: oeeValues.value.map(value => Math.max(0, Number((value - 5).toFixed(1)))), name: '上期', lineStyle: { color: '#9aabb1' }, itemStyle: { color: '#9aabb1' } }] }],
-  legend: { bottom: 5 },
+  tooltip: { trigger: 'axis', backgroundColor: '#0c1a28', borderColor: '#2a526a', textStyle: { color: '#dcebf3' } },
+  radar: { indicator: [{ name: '时间开动率', max: 100 }, { name: '性能开动率', max: 100 }, { name: '质量指数', max: 100 }, { name: '设备健康', max: 100 }, { name: '计划达成', max: 100 }], radius: '64%', axisName: { color: '#829bad', fontSize: 10 }, splitLine: { lineStyle: { color: '#29445a' } }, splitArea: { areaStyle: { color: ['#0c1927', '#101f30'] } } },
+  series: [{ type: 'radar', data: [{ value: oeeValues.value, name: '本期', areaStyle: { color: '#27d7c733' }, lineStyle: { color: '#27d7c7' }, itemStyle: { color: '#27d7c7' } }, { value: oeeValues.value.map(value => Math.max(0, Number((value - 5).toFixed(1)))), name: '上期', lineStyle: { color: '#627f94' }, itemStyle: { color: '#627f94' } }] }],
+  legend: { bottom: 5, textStyle: { color: '#829bad' } },
 }))
 const segmentRows = computed(() => [
   { name: '压印成型段', product: '上料 · 压印 · 质检', score: store.segmentScore('LINE_001'), color: '#0f8989' },
@@ -79,5 +79,5 @@ function exportReport() {
   </div>
 </template>
 <style scoped>
-.control-row .btn svg{width:15px}.analysis-grid{display:grid;grid-template-columns:1.45fr 1fr;gap:14px;min-width:0}.analysis-grid>.panel{min-width:0;overflow:hidden}.wide{min-width:0}.rank{padding:22px}.rank>div{height:61px;display:grid;grid-template-columns:30px 150px 1fr 48px;align-items:center;gap:12px;border-bottom:1px solid #edf1f3}.rank>div>b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#edf3f4;color:#527079;font-size:10px}.rank span{font-size:11px}.rank span small{display:block;color:var(--muted);font-size:9px;margin-top:4px}.rank div>div{height:6px;background:#e9eef0}.rank i{display:block;height:100%}.rank strong{text-align:right;font-size:12px}@media(max-width:950px){.analysis-grid{grid-template-columns:1fr}.rank>div{grid-template-columns:30px 110px 1fr 42px}}@media(max-width:480px){.panel-head{padding-inline:13px}.rank{padding:14px}.rank>div{grid-template-columns:24px 88px minmax(50px,1fr) 35px;gap:7px}}
+.control-row .btn svg{width:15px}.analysis-grid{display:grid;grid-template-columns:1.45fr 1fr;gap:16px;min-width:0}.analysis-grid>.panel{min-width:0;overflow:hidden}.wide{min-width:0}.rank{padding:23px}.rank>div{height:68px;display:grid;grid-template-columns:30px 150px 1fr 52px;align-items:center;gap:13px;border-bottom:1px solid #1a2e40}.rank>div>b{width:26px;height:26px;border:1px solid #2b4b62;display:grid;place-items:center;background:#0b1826;color:var(--teal);font:600 11px Consolas}.rank span{font-size:11px;color:#c9dce8}.rank span small{display:block;color:var(--muted);font-size:9px;margin-top:5px}.rank div>div{height:6px;background:#08131f;border:1px solid #1a3043}.rank i{display:block;height:100%;box-shadow:0 0 10px rgba(39,215,199,.22)}.rank strong{text-align:right;font:600 13px Consolas;color:#d9eaf3}@media(max-width:950px){.analysis-grid{grid-template-columns:1fr}.rank>div{grid-template-columns:30px 110px 1fr 42px}}@media(max-width:480px){.panel-head{padding-inline:13px}.rank{padding:14px}.rank>div{grid-template-columns:24px 88px minmax(50px,1fr) 35px;gap:7px}}
 </style>
