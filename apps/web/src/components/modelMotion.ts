@@ -35,9 +35,13 @@ export function createModelMotion(root: THREE.Object3D, clips: THREE.AnimationCl
   const mixer = new THREE.AnimationMixer(root)
   const actions: MotionAction[] = []
   const codeByNodeName = new Map<string, string>()
+  const nodesByName = new Map<string, THREE.Object3D>()
+  const lockedY: Array<{ node: THREE.Object3D; y: number }> = []
+  const FLOATING_ALLOWED = new Set(['press_head', 'lift_plate'])
 
   root.traverse(node => {
     const code = String(node.userData?.deviceCode || '')
+    nodesByName.set(node.name, node)
     if (code) codeByNodeName.set(node.name, modelDeviceCode(code))
   })
 
@@ -45,6 +49,13 @@ export function createModelMotion(root: THREE.Object3D, clips: THREE.AnimationCl
     const groups = new Map<string, THREE.KeyframeTrack[]>()
     for (const track of clip.tracks) {
       const parsed = THREE.PropertyBinding.parseTrackName(track.name)
+      // 交付模型里 product_* / carry_001 / suction_head / ejector 的平移轨道会把物料和
+      // 承载机构整体抬离产线。这里只锁住这些节点的 Y，X/Z 的水平流动仍然保留。
+      if (parsed.propertyName === 'position' && !FLOATING_ALLOWED.has(parsed.nodeName)
+          && !lockedY.some(item => item.node === nodesByName.get(parsed.nodeName))) {
+        const node = nodesByName.get(parsed.nodeName)
+        if (node) lockedY.push({ node, y: node.position.y })
+      }
       const code = codeByNodeName.get(parsed.nodeName) || '__line'
       const list = groups.get(code) || []
       list.push(track)
@@ -68,6 +79,7 @@ export function createModelMotion(root: THREE.Object3D, clips: THREE.AnimationCl
         entry.action.timeScale = scale
       }
       mixer.update(delta)
+      for (const item of lockedY) item.node.position.y = item.y
     },
     dispose() {
       mixer.stopAllAction()
