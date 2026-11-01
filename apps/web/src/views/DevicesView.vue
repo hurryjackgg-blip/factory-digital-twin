@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { Activity, RefreshCw, Search, SlidersHorizontal, TrendingDown, TrendingUp } from '@lucide/vue'
 import EChart from '../components/EChart.vue'
 import { api } from '../services/api'
@@ -9,6 +10,7 @@ type HistoryRow = { id: number; deviceCode: string; status: string; payload: str
 type HistoryPoint = { timestamp: string; status: string; metrics: Record<string, any> }
 
 const store = useFactoryStore()
+const route = useRoute()
 const keyword = ref(''), line = ref('ALL'), status = ref('ALL'), selectedCode = ref(''), selectedMetric = ref('')
 const historyLoading = ref(false), historyError = ref(''), historical = ref<HistoryPoint[]>([])
 
@@ -147,7 +149,7 @@ function mainMetric(device: any) {
 
 watch(filtered, devices => {
   if (!devices.length) { selectedCode.value = ''; return }
-  if (!selectedCode.value || !devices.some(device => device.deviceCode === selectedCode.value)) selectedCode.value = devices[0].deviceCode
+  if (!selectedCode.value || !devices.some(device => device.deviceCode === selectedCode.value)) selectedCode.value = devices.find(device => device.deviceCode === route.query.device)?.deviceCode || devices[0].deviceCode
 }, { immediate: true })
 watch(selectedCode, code => {
   selectedMetric.value = ''

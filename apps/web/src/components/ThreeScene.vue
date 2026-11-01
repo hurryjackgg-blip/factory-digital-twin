@@ -3,109 +3,154 @@ import { onMounted, onUnmounted, ref, watch } from 'vue'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { fittedView, normalizeEquipment } from './modelFraming'
+import { equipmentBounds, fittedView, normalizeEquipment } from './modelFraming'
 import { createModelMotion, modelDeviceCode, type MotionDevice } from './modelMotion'
-const props=withDefaults(defineProps<{running:boolean;fault:boolean;lineCode?:string;merged?:boolean;selectedCode?:string;devices?:MotionDevice[];connected?:boolean}>(),{lineCode:'LINE_001',merged:false,selectedCode:'',devices:()=>[],connected:false})
-const emit=defineEmits<{select:[deviceCode:string]}>();const host=ref<HTMLDivElement>();let renderer:THREE.WebGLRenderer|undefined,camera:THREE.PerspectiveCamera|undefined,controls:OrbitControls|undefined,frame=0,observer:ResizeObserver|undefined
-const rollers:THREE.Mesh[]=[];const products:THREE.Group[]=[];const robotJoints:THREE.Group[]=[];const pressJoints:THREE.Group[]=[];const statusMaterials:THREE.MeshStandardMaterial[]=[];let selectedOutline:THREE.BoxHelper|undefined
-let modelRoot:THREE.Object3D|undefined
-let modelBounds:THREE.Box3|undefined
-let modelFog:THREE.Fog|undefined
-let modelMotion:ReturnType<typeof createModelMotion>|undefined
-let disposed=false
-const metal=(color:string,metalness=.65,roughness=.32)=>new THREE.MeshStandardMaterial({color,metalness,roughness});const painted=(color:string)=>new THREE.MeshStandardMaterial({color,metalness:.35,roughness:.45})
-function mesh(geometry:THREE.BufferGeometry,material:THREE.Material,position:[number,number,number],name=''){const item=new THREE.Mesh(geometry,material);item.position.set(...position);item.name=name;item.castShadow=true;item.receiveShadow=true;return item}
-function box(size:[number,number,number],position:[number,number,number],material:THREE.Material,name=''){return mesh(new THREE.BoxGeometry(...size),material,position,name)}
-function cylinder(radius:number,length:number,position:[number,number,number],material:THREE.Material,rotation:[number,number,number]=[0,0,0],name=''){const item=mesh(new THREE.CylinderGeometry(radius,radius,length,24),material,position,name);item.rotation.set(...rotation);return item}
-function nameGroup(group:THREE.Object3D,code:string){group.userData.deviceCode=code;group.traverse(child=>child.userData.deviceCode=code);return group}
-function suffix(){return props.lineCode.slice(-3)}
-function createConveyor(scene:THREE.Scene){const line=props.lineCode,group=new THREE.Group(),steel=metal(line==='LINE_002'?'#87949b':line==='LINE_003'?'#4d8b96':'#637780'),dark=metal('#27383e'),belt=painted(line==='LINE_002'?'#34434a':line==='LINE_003'?'#1d505b':'#26363b');group.add(box([10.5,.18,2.25],[0,1.35,0],belt));for(const z of [-1.18,1.18])group.add(box([10.8,.16,.12],[0,1.66,z],steel));for(let i=0;i<22;i++){const roller=cylinder(line==='LINE_003' ? .14 : .12,2.05,[-5+i*.48,1.55,0],steel,[Math.PI/2,0,0]);rollers.push(roller);group.add(roller)}for(const x of [-4.7,-2.4,0,2.4,4.7])for(const z of [-.94,.94]){group.add(box([.16,1.3,.16],[x,.65,z],steel));group.add(box([.55,.12,.3],[x,.05,z],dark))}for(const z of [-1.33,1.33]){group.add(box([10.8,.08,.08],[0,2.35,z],metal(line==='LINE_003'?'#4aa6aa':'#d7b83f')));for(const x of [-5,-2.5,0,2.5,5])group.add(box([.07,1.35,.07],[x,1.75,z],metal(line==='LINE_003'?'#4aa6aa':'#d7b83f')))}if(line==='LINE_002'){for(const x of [-2.8,0,2.8])group.add(box([.32,.14,2.7],[x,1.83,0],metal('#c5d0d3')))}if(line==='LINE_003'){for(const x of [-3.8,-1.2,1.4,4])group.add(box([.12,.28,2.5],[x,1.75,0],painted('#2b727c')))}nameGroup(group,`CONVEYOR_${suffix()}`);scene.add(group)}
-function createMotor(scene:THREE.Scene){const line=props.lineCode,body=painted(line==='LINE_002'?'#287aa1':line==='LINE_003'?'#d08a2e':'#1a7c78'),rib=metal(line==='LINE_002'?'#1b4f6b':line==='LINE_003'?'#80531f':'#174f51'),shaft=metal('#b6c2c6'),group=new THREE.Group();group.add(cylinder(.62,1.45,[5.75,1.15,0],body,[0,0,Math.PI/2]));for(let i=-3;i<=3;i++)group.add(cylinder(.7,.07,[5.75+i*.17,1.15,0],rib,[0,0,Math.PI/2]));group.add(cylinder(.24,.75,[4.68,1.15,0],shaft,[0,0,Math.PI/2]));group.add(box([1.35,.22,1.12],[5.75,.47,0],metal('#40545b')));group.add(box([.7,.5,.72],[5.75,1.83,0],painted(line==='LINE_003'?'#7d5725':'#315a60')));statusMaterials.push(body as THREE.MeshStandardMaterial);nameGroup(group,`MOTOR_${suffix()}`);scene.add(group)}
-function createFeeder(scene:THREE.Scene){const line=props.lineCode,group=new THREE.Group(),steel=metal('#7b8d94'),panel=painted(line==='LINE_002'?'#d7e1e5':line==='LINE_003'?'#5f9ea4':'#e1e6e7');if(line==='LINE_003'){group.add(cylinder(1.25,.45,[-6.4,2.2,0],metal('#376e78'),[0,0,0]));group.add(cylinder(1.05,.9,[-6.4,2.75,0],panel));group.add(box([1.35,1.05,1.35],[-6.4,1.35,0],steel))}else{const hopper=new THREE.Mesh(new THREE.CylinderGeometry(1.35,.58,1.8,4),panel);hopper.position.set(-6.4,3.3,0);hopper.rotation.y=Math.PI/4;hopper.castShadow=true;group.add(hopper);group.add(box([1.2,1.55,1.2],[-6.4,1.65,0],steel))}group.add(box([1.6,.22,1.6],[-6.4,.78,0],metal('#34474e')));group.add(cylinder(.32,1.3,[-5.65,1.95,0],metal('#a9b6bb'),[0,0,Math.PI/2]));nameGroup(group,`FEEDER_${suffix()}`);scene.add(group)}
-function createVisionStation(scene:THREE.Scene){const group=new THREE.Group(),panel=painted('#dce4e6'),glass=new THREE.MeshPhysicalMaterial({color:'#73b9c1',transparent:true,opacity:.28,roughness:.15,metalness:.05});for(const x of [-1.4,1.4])group.add(box([.18,2.8,.18],[x,3.05,0],panel));group.add(box([3,.25,2.8],[0,4.4,0],panel));group.add(box([3,.18,.18],[0,2.45,-1.3],panel));group.add(box([3,.18,.18],[0,2.45,1.3],panel));group.add(box([2.6,1.45,.05],[0,3.55,-1.31],glass));group.add(box([.68,.48,.62],[0,4.05,0],painted('#253e49')));group.add(cylinder(.15,.25,[0,3.72,0],metal('#63bcd0')));for(const x of [-.85,0,.85])group.add(cylinder(.09,.2,[x,4.58,-1.0],painted(x===0?'#55ce9d':'#f0b84d'),[Math.PI/2,0,0]));nameGroup(group,`VISION_${suffix()}`);scene.add(group)}
-function createWeighStation(scene:THREE.Scene){const group=new THREE.Group(),steel=metal('#b5c2c6'),blue=painted('#2d7fa3');group.add(box([2.8,.18,2.5],[-.2,2.25,0],steel));group.add(box([2.4,.25,2.15],[-.2,1.95,0],blue));for(const x of [-.85,.45])group.add(cylinder(.18,.35,[x,2.48,0],metal('#d5a83b'),[Math.PI/2,0,0]));group.add(box([.55,.75,.18],[1.25,2.6,-.95],painted('#263e47')));nameGroup(group,`WEIGH_${suffix()}`);scene.add(group)}
-function createEmbossingStation(scene:THREE.Scene){
-  const group=new THREE.Group(), frame=metal('#50636a'), accent=painted('#0f8989'), safety=painted('#d8b435');
-  group.position.set(-2.7,0,0);
-  for(const x of [-1.1,1.1]) group.add(box([.18,3.3,.18],[x,1.9,0],frame));
-  group.add(box([2.35,.24,.24],[0,3.52,0],frame));
-  group.add(box([1.75,.28,1.8],[0,3.24,0],accent));
-  const ram=new THREE.Group(); ram.position.set(0,2.78,0); ram.add(box([1.35,.55,1.55],[0,0,0],metal('#9eacb1'))); ram.add(box([.72,1.1,.86],[0,-.72,0],painted('#263c43'))); group.add(ram); pressJoints.push(ram);
-  for(const z of [-1.35,1.35]) group.add(box([2.8,.08,.08],[0,2.15,z],safety));
-  nameGroup(group,'ROBOT_001'); scene.add(group);
-}
-function createSortingCell(scene:THREE.Scene){
-  const weigh=new THREE.Group(); weigh.position.set(1.15,0,-1.75); weigh.add(box([1.9,.16,1.35],[0,.28,0],metal('#aab8bd'))); weigh.add(box([1.45,.28,1.05],[0,.52,0],painted('#2f7fa2'))); weigh.add(box([1.05,.52,.65],[0,.92,0],painted('#243d47'))); nameGroup(weigh,'WEIGH_002'); scene.add(weigh);
-  const sorter=new THREE.Group(); sorter.position.set(2.9,0,0); sorter.add(box([1.5,.18,2.1],[0,2.15,0],metal('#b7c3c6'))); sorter.add(box([1.2,.3,.8],[0,2.42,0],painted('#3678aa'))); sorter.add(box([.24,.8,.24],[-.42,2.95,0],metal('#526970'))); nameGroup(sorter,'SORTER_002'); scene.add(sorter);
-  const packer=new THREE.Group(); packer.position.set(4.25,0,0); packer.add(box([1.35,.18,2], [0,1.62,0], metal('#aab7bc'))); packer.add(box([1.05,.85,1.45],[0,2.12,0],painted('#d7a63a'))); packer.add(box([.65,.42,1.55],[0,2.82,0],painted('#2d6f98'))); nameGroup(packer,'PACKER_002'); scene.add(packer);
-}
-function createSorterStation(scene:THREE.Scene){const group=new THREE.Group(),blue=painted('#3877ad'),steel=metal('#b5c2c6');group.add(box([2.4,.22,2.4],[2.5,2.25,0],blue));for(const x of [1.75,2.5,3.25])group.add(cylinder(.12,2.1,[x,2.45,0],steel,[Math.PI/2,0,0]));group.add(box([.7,1.9,.45],[2.5,3.1,-.8],painted('#e2aa2b')));nameGroup(group,`SORTER_${suffix()}`);scene.add(group)}
-function createPalletizer(scene:THREE.Scene){const group=new THREE.Group(),orange=painted('#cf8d27'),blue=painted('#2f7ca0');group.position.set(3.8,0,-2.3);group.add(box([2.1,.35,2.1],[0,.35,0],blue));group.add(box([.35,3,.35],[0,1.9,0],metal('#4d6268')));group.add(box([2.1,.3,.4],[0,3.35,0],orange));group.add(cylinder(.28,.7,[0,3.65,0],metal('#34474d'),[Math.PI/2,0,0]));for(const x of [-.65,0,.65])group.add(box([.55,.18,.55],[x,.6,0],painted('#d29a35')));nameGroup(group,`PALLETIZER_${suffix()}`);scene.add(group)}
-function createFlexibleCell(scene:THREE.Scene){
-  const cell=new THREE.Group(), teal=painted('#2f8c92'), violet=painted('#6d5a9e'), steel=metal('#566970');
-  cell.position.set(2.8,0,2.8);
-  cell.add(box([4.4,.12,3.6],[0,.08,0],painted('#b9c9cb')));
-  cell.add(cylinder(1.05,.22,[0,.42,0],steel));
-  cell.add(cylinder(.82,.28,[0,.56,0],teal));
-  for(const angle of [0,Math.PI/2,Math.PI,Math.PI*1.5]){const x=Math.cos(angle)*.65,z=Math.sin(angle)*.65;cell.add(box([.42,.24,.42],[x,.78,z],painted('#d4a338')))}
-  for(const x of [-1.8,1.8]){cell.add(box([.16,2.8,.16],[x,1.5,0],steel));cell.add(box([.16,2.8,.16],[x,1.5,2.7],steel))}
-  cell.add(box([3.8,.18,.22],[0,3.0,0],violet)); cell.add(box([.22,.22,3.0],[0,2.85,1.35],violet));
-  cell.add(box([.55,.35,.55],[0,2.55,1.2],teal)); cell.add(cylinder(.2,.7,[0,2.15,1.2],steel,[Math.PI/2,0,0]));
-  nameGroup(cell,`ROBOT_${suffix()}`); scene.add(cell);
-  const vision=new THREE.Group(); vision.position.set(-2.1,0,-2.5); vision.add(box([1.9,.16,1.9],[0,.16,0],painted('#4b7f91'))); vision.add(box([.16,2.5,.16],[-.8,1.35,0],steel)); vision.add(box([.16,2.5,.16],[.8,1.35,0],steel)); vision.add(box([1.8,.18,.18],[0,2.55,0],steel)); vision.add(cylinder(.16,.3,[0,2.25,0],painted('#55ce9d'))); nameGroup(vision,`VISION_${suffix()}`); scene.add(vision);
-}
-function createRobot(scene:THREE.Scene){const group=new THREE.Group(),yellow=painted('#e4ad26'),joint=metal('#34464d');group.position.set(3.4,0,3);group.add(cylinder(.72,.38,[0,.35,0],joint));const base=new THREE.Group();base.position.y=.62;base.add(cylinder(.5,.55,[0,0,0],yellow));group.add(base);const shoulder=new THREE.Group();shoulder.position.set(0,.35,0);shoulder.rotation.z=-.35;shoulder.add(box([.52,2.15,.52],[0,1,0],yellow));shoulder.add(cylinder(.38,.68,[0,0,0],joint,[Math.PI/2,0,0]));base.add(shoulder);const elbow=new THREE.Group();elbow.position.set(0,2,0);elbow.rotation.z=1.05;elbow.add(box([.44,1.75,.44],[0,.82,0],yellow));elbow.add(cylinder(.34,.62,[0,0,0],joint,[Math.PI/2,0,0]));shoulder.add(elbow);const wrist=new THREE.Group();wrist.position.set(0,1.62,0);wrist.add(cylinder(.25,.55,[0,0,0],joint,[Math.PI/2,0,0]));wrist.add(box([.08,.55,.1],[-.14,.45,0],metal('#bac4c7')));wrist.add(box([.08,.55,.1],[.14,.45,0],metal('#bac4c7')));elbow.add(wrist);robotJoints.push(base,shoulder,elbow);nameGroup(group,`ROBOT_${suffix()}`);scene.add(group);const fence=painted('#e2b62f');for(const x of [1.7,5.1])for(const z of [1.7,4.5])scene.add(box([.08,2.2,.08],[x,1.1,z],fence));for(const z of [1.7,4.5])scene.add(box([3.45,.06,.06],[3.4,2.15,z],fence))}
-function createCabinet(scene:THREE.Scene){const group=new THREE.Group();group.add(box([1.35,2.45,.72],[5.7,1.35,-3],painted('#d9e0e2')));group.add(box([1.1,1.4,.06],[5.7,1.55,-3.38],painted('#bac7cb')));for(let i=0;i<3;i++)group.add(cylinder(.08,.08,[5.4+i*.3,2.25,-3.44],painted(['#42aa79','#e2b13b','#d84b53'][i]),[Math.PI/2,0,0]));group.add(box([.5,.35,.06],[5.7,1.55,-3.44],painted('#24393f')));nameGroup(group,`PLC_${suffix()}`);scene.add(group)}
-function createProducts(scene:THREE.Scene){for(let i=0;i<5;i++){const group=new THREE.Group();group.add(box([.72,.32,.68],[0,0,0],painted(i%2?'#d48e31':'#3d83a6')));group.add(cylinder(.16,.34,[0,.3,0],metal('#adb9bd')));group.position.set(-4.5+i*1.8,1.95,0);products.push(group);scene.add(group)}}
-function loadDeliveredModel(scene:THREE.Scene, onFallback:()=>void){
-  const loader=new GLTFLoader()
-  loader.load('/factory_line_scene.glb',gltf=>{
-    if(disposed)return
-    const normalized=normalizeEquipment(gltf.scene)
-    modelRoot=normalized.root
-    modelBounds=normalized.bounds
-    normalized.root.traverse(node=>{
-      if(/^(ground|floor)([._]|$)/i.test(node.name))node.visible=false
-      if(node.type === 'Mesh'){const mesh=node as THREE.Mesh;mesh.castShadow=true;mesh.receiveShadow=true}
-      const extras=(node as any).userData || {}
-      if(extras.deviceCode) node.userData.deviceCode=modelDeviceCode(String(extras.deviceCode))
-    })
-    modelMotion=createModelMotion(normalized.root,gltf.animations)
-    scene.add(normalized.root)
-    if(scene.fog instanceof THREE.Fog)modelFog=scene.fog
-    resetView()
-  },undefined,()=>{ if(disposed)return;console.warn('交付三维模型加载失败，使用内置预览模型'); onFallback() })
-}
-function resetView(){
+
+const props = withDefaults(defineProps<{running:boolean;fault:boolean;lineCode?:string;merged?:boolean;selectedCode?:string;devices?:MotionDevice[];connected?:boolean}>(), { selectedCode:'', devices:()=>[], connected:false })
+const emit = defineEmits<{select:[code:string];ready:[codes:string[]]}>()
+const host=ref<HTMLDivElement>(), loading=ref(true), error=ref('')
+let renderer:THREE.WebGLRenderer|undefined, camera:THREE.PerspectiveCamera|undefined, controls:OrbitControls|undefined
+let scene:THREE.Scene|undefined, model:THREE.Object3D|undefined, bounds:THREE.Box3|undefined, selection:THREE.Box3Helper|undefined
+let motion:ReturnType<typeof createModelMotion>|undefined, observer:ResizeObserver|undefined, frame=0, disposed=false, request=0, lastOutlineUpdate=0
+const assets=new Map<string,THREE.Object3D>()
+let preset:'overview'|'top'|'front'='overview'
+let flight:{from:THREE.Vector3;to:THREE.Vector3;targetFrom:THREE.Vector3;targetTo:THREE.Vector3;start:number}|undefined
+
+function moveCamera(next:THREE.Vector3,target:THREE.Vector3,immediate=false){
   if(!camera||!controls)return
-  if(modelBounds&&!modelBounds.isEmpty()){
-    const view=fittedView(modelBounds,camera.aspect,camera.fov)
-    controls.reset()
-    camera.position.copy(view.position)
-    controls.target.copy(view.target)
-    controls.minDistance=Math.max(view.radius*.3,.1)
-    controls.maxDistance=Math.max(view.distance*3,view.radius*6)
-    camera.near=Math.max(view.radius/1000,.01)
-    camera.far=Math.max(100,controls.maxDistance+view.radius*2)
-    if(modelFog){modelFog.near=view.distance+view.radius*2;modelFog.far=controls.maxDistance+view.radius*4}
-    camera.updateProjectionMatrix()
-    controls.update()
-    controls.saveState()
-  }else{
-    camera.position.set(11,8.5,12);controls.target.set(0,1.7,0);controls.update()
+  if(immediate||matchMedia('(prefers-reduced-motion: reduce)').matches){
+    camera.position.copy(next);controls.target.copy(target);controls.update();flight=undefined
+  }else flight={from:camera.position.clone(),to:next,targetFrom:controls.target.clone(),targetTo:target,start:performance.now()}
+}
+function setView(value:'overview'|'top'|'front'='overview',immediate=false){
+  if(!camera||!controls||!bounds)return
+  preset=value
+  const directions={overview:new THREE.Vector3(1,.7,1.6),top:new THREE.Vector3(0,1,.001),front:new THREE.Vector3(0,.15,1)}
+  const view=fittedView(bounds,camera.aspect,camera.fov,directions[value])
+  camera.near=.01;camera.far=Math.max(200,view.distance*6);camera.updateProjectionMatrix()
+  controls.minDistance=.5;controls.maxDistance=Math.max(view.distance*3,40)
+  moveCamera(view.position,view.target,immediate)
+}
+function resetView(){setView('overview')}
+function focusDevice(code:string){
+  const asset=assets.get(code)
+  if(!asset||!camera||!controls)return false
+  const box=equipmentBounds(asset)
+  if(box.isEmpty())return false
+  const view=fittedView(box,camera.aspect,camera.fov)
+  moveCamera(view.position,view.target)
+  return true
+}
+function selectAsset(code:string){
+  if(!scene)return
+  if(selection){scene.remove(selection);selection.geometry.dispose();(selection.material as THREE.Material).dispose();selection=undefined}
+  const asset=assets.get(code)
+  if(asset){selection=new THREE.Box3Helper(equipmentBounds(asset),new THREE.Color('#53deeb'));(selection.material as THREE.Material).depthTest=false;selection.renderOrder=10;scene.add(selection)}
+}
+function disposeObject(root:THREE.Object3D){
+  const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>(),textures=new Set<THREE.Texture>()
+  root.traverse(node=>{
+    if(!(node instanceof THREE.Mesh||node instanceof THREE.LineSegments))return
+    geometries.add(node.geometry)
+    for(const material of Array.isArray(node.material)?node.material:[node.material]){
+      materials.add(material)
+      for(const value of Object.values(material))if(value instanceof THREE.Texture)textures.add(value)
+    }
+  })
+  geometries.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());textures.forEach(x=>x.dispose())
+}
+function loadModel(){
+  loading.value=true;error.value=''
+  const current=++request
+  new GLTFLoader().load('/factory_line_scene.glb',gltf=>{
+    if(disposed||current!==request){disposeObject(gltf.scene);return}
+    const framed=normalizeEquipment(gltf.scene);model=framed.root;bounds=framed.bounds
+    model.traverse(node=>{
+      if(/^(ground|floor)([._]|$)/i.test(node.name))node.visible=false
+      if(node instanceof THREE.Mesh){node.castShadow=true;node.receiveShadow=true}
+      if(!node.userData.deviceCode)return
+      const code=modelDeviceCode(String(node.userData.deviceCode))
+      let parent=node.parent,owner=node
+      while(parent&&parent!==model){
+        if(modelDeviceCode(String(parent.userData.deviceCode||''))===code)owner=parent
+        parent=parent.parent
+      }
+      assets.set(code,owner)
+    })
+    motion=createModelMotion(model,gltf.animations);scene?.add(model)
+    setView('overview',true);selectAsset(props.selectedCode);loading.value=false;emit('ready',[...assets.keys()])
+  },undefined,()=>{if(!disposed&&current===request){loading.value=false;error.value='模型加载失败，请检查模型资源后重试'}})
+}
+let pointerDown={x:0,y:0}
+function onPointerDown(event:PointerEvent){pointerDown={x:event.clientX,y:event.clientY}}
+function onPick(event:MouseEvent){
+  if(!camera||!renderer||!model||Math.hypot(event.clientX-pointerDown.x,event.clientY-pointerDown.y)>5)return
+  const rect=renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster()
+  ray.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1),camera)
+  for(const hit of ray.intersectObject(model,true)){
+    let node:THREE.Object3D|null=hit.object
+    while(node&&!node.userData.deviceCode)node=node.parent
+    if(node){emit('select',modelDeviceCode(String(node.userData.deviceCode)));return}
   }
 }
-defineExpose({resetView})
-onMounted(()=>{if(!host.value)return;const scene=new THREE.Scene();scene.background=new THREE.Color('#08131f');scene.fog=new THREE.Fog('#08131f',20,45);camera=new THREE.PerspectiveCamera(38,1,.1,100);renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;host.value.appendChild(renderer.domElement);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=8;controls.maxDistance=30;controls.maxPolarAngle=Math.PI/2.05;resetView();scene.add(new THREE.HemisphereLight('#f7fbff','#50666c',2.1));const sun=new THREE.DirectionalLight('#fff7e6',4.2);sun.position.set(-8,14,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);const floor=mesh(new THREE.PlaneGeometry(34,24),new THREE.MeshStandardMaterial({color:'#101f2c',roughness:.8}),[0,0,0]);floor.rotation.x=-Math.PI/2;scene.add(floor);const grid=new THREE.GridHelper(34,34,'#27d7c7','#1b394a');grid.position.y=.006;scene.add(grid);loadDeliveredModel(scene,()=>{createConveyor(scene);createMotor(scene);createFeeder(scene);if(props.merged){createEmbossingStation(scene);createVisionStation(scene);createSortingCell(scene)}else if(props.lineCode==='LINE_001'){createVisionStation(scene);createRobot(scene)}else if(props.lineCode==='LINE_002'){createWeighStation(scene);createSorterStation(scene)}else {createFlexibleCell(scene)}createCabinet(scene);createProducts(scene)});const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();renderer.domElement.addEventListener('click',event=>{const rect=renderer!.domElement.getBoundingClientRect();pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera!);const hit=raycaster.intersectObjects(scene.children,true).find(item=>{let obj:THREE.Object3D|null=item.object;while(obj){if(obj.userData.deviceCode)return true;obj=obj.parent}return false});if(hit){let obj:THREE.Object3D|null=hit.object;while(obj&&!obj.userData.deviceCode)obj=obj.parent;if(obj){emit('select',obj.userData.deviceCode);if(selectedOutline)scene.remove(selectedOutline);selectedOutline=new THREE.BoxHelper(obj,'#00a6a6');scene.add(selectedOutline)}}});const resize=()=>{if(!host.value||!renderer||!camera)return;const width=Math.max(host.value.clientWidth,1),height=Math.max(host.value.clientHeight,1);camera.aspect=width/height;camera.updateProjectionMatrix();renderer.setSize(width,height,false);if(modelBounds)resetView()};observer=new ResizeObserver(resize);observer.observe(host.value);resize();const clock=new THREE.Clock();const animate=()=>{frame=requestAnimationFrame(animate);const d=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;modelMotion?.update(d,props.devices,props.connected);if(!modelMotion&&props.connected&&props.running&&!props.fault){rollers.forEach(r=>r.rotation.z-=d*5);products.forEach(p=>{p.position.x+=d*.9;if(p.position.x>4.7)p.position.x=-4.7});if(robotJoints[0])robotJoints[0].rotation.y=Math.sin(t*.6)*.3;if(robotJoints[2])robotJoints[2].rotation.z=1.05+Math.sin(t*.8)*.12;pressJoints.forEach((ram,i)=>ram.position.y=2.78+Math.sin(t*2.4+i)*.18)}statusMaterials.forEach(m=>m.color.set(props.fault?'#b92f3d':props.running?'#1a7c78':'#67787d'));selectedOutline?.update();controls?.update();renderer!.render(scene,camera!)};animate()})
-watch(()=>props.selectedCode,()=>selectedOutline?.update());onUnmounted(()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();modelMotion?.dispose();controls?.dispose();renderer?.dispose();renderer?.domElement.remove()})
+defineExpose({resetView,setView,focusDevice})
+watch(()=>props.selectedCode,selectAsset)
+onMounted(()=>{
+  if(!host.value)return
+  scene=new THREE.Scene();scene.background=new THREE.Color('#0a1420');camera=new THREE.PerspectiveCamera(38,1,.01,300)
+  try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}
+  catch{loading.value=false;error.value='当前浏览器无法创建三维视图，请启用 WebGL 或更换浏览器';return}
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap
+  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25
+  host.value.appendChild(renderer.domElement)
+  controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.07;controls.maxPolarAngle=Math.PI/2.02
+  controls.addEventListener('start',()=>{flight=undefined})
+  camera.position.set(12,9,15);controls.target.set(0,1,0)
+  scene.add(new THREE.HemisphereLight('#eaf6ff','#71849a',2.6))
+  const key=new THREE.DirectionalLight('#fff4e3',3.5);key.position.set(4,12,8);key.castShadow=true
+  key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-15;key.shadow.camera.right=15;key.shadow.camera.top=15;key.shadow.camera.bottom=-15;key.shadow.normalBias=.025
+  scene.add(key)
+  const rim=new THREE.DirectionalLight('#69c9ff',1.8);rim.position.set(-8,6,-7);scene.add(rim)
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshStandardMaterial({color:'#172638',metalness:.3,roughness:.72}))
+  floor.rotation.x=-Math.PI/2;floor.position.y=-.025;floor.receiveShadow=true;scene.add(floor)
+  const grid=new THREE.GridHelper(80,80,'#38556c','#25394c');grid.position.y=-.02;grid.material.transparent=true;grid.material.opacity=.4;scene.add(grid)
+  renderer.domElement.addEventListener('pointerdown',onPointerDown);renderer.domElement.addEventListener('click',onPick)
+  observer=new ResizeObserver(()=>{
+    if(!host.value||!renderer||!camera)return
+    const width=Math.max(host.value.clientWidth,1),height=Math.max(host.value.clientHeight,1)
+    camera.aspect=width/height;camera.updateProjectionMatrix();renderer.setSize(width,height,false)
+    if(bounds)setView(preset,true)
+  });observer.observe(host.value);loadModel()
+  const clock=new THREE.Clock()
+  const animate=()=>{
+    if(disposed)return
+    frame=requestAnimationFrame(animate);motion?.update(Math.min(clock.getDelta(),.05),props.devices,props.connected)
+    if(flight&&camera&&controls){
+      const t=Math.min(1,(performance.now()-flight.start)/700),ease=t*t*(3-2*t)
+      camera.position.lerpVectors(flight.from,flight.to,ease);controls.target.lerpVectors(flight.targetFrom,flight.targetTo,ease)
+      if(t===1)flight=undefined
+    }
+    if(selection&&assets.has(props.selectedCode)&&performance.now()-lastOutlineUpdate>100){selection.box.copy(equipmentBounds(assets.get(props.selectedCode)!));lastOutlineUpdate=performance.now()}
+    controls?.update();renderer?.render(scene!,camera!)
+  };animate()
+})
+onUnmounted(()=>{
+  disposed=true;cancelAnimationFrame(frame);observer?.disconnect();motion?.dispose();controls?.dispose()
+  if(scene)disposeObject(scene)
+  renderer?.domElement.removeEventListener('pointerdown',onPointerDown);renderer?.domElement.removeEventListener('click',onPick)
+  renderer?.dispose();renderer?.domElement.remove();assets.clear()
+})
 </script>
-<template><div ref="host" class="three-host"></div></template>
+<template>
+  <div ref="host" class="three-host" :aria-busy="loading" aria-label="压印分拣包装产线三维交互视图">
+    <div v-if="loading||error" class="scene-message" role="status"><i v-if="loading" class="scene-spinner"></i><b>{{error||'正在构建数字产线'}}</b><span v-if="loading">加载模型、材质与设备动画</span><button v-if="error&&renderer" class="btn" @click="loadModel">重新加载模型</button></div>
+  </div>
+</template>
 <style scoped>
-.three-host{position:relative;width:100%;height:100%;min-height:430px;overflow:hidden;cursor:grab}
+.three-host{position:relative;width:100%;height:100%;min-height:0;overflow:hidden;cursor:grab}
 .three-host:active{cursor:grabbing}
-/* setSize(..., false) only sizes the drawing buffer. Keep CSS size independent
-   of devicePixelRatio, and keep the canvas out of the host's layout sizing. */
 .three-host :deep(canvas){position:absolute;inset:0;display:block;width:100%;height:100%}
+.scene-message{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:radial-gradient(ellipse at center,#162a3e,#0a1420);color:var(--ink);font-size:14px;cursor:default}.scene-message span{font-size:12px;color:var(--muted)}.scene-spinner{width:32px;height:32px;border:2px solid #2d465a;border-top-color:var(--teal);border-radius:50%;animation:load 1s linear infinite}@keyframes load{to{transform:rotate(360deg)}}
 </style>
 
 

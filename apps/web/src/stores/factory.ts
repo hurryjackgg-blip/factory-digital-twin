@@ -12,7 +12,7 @@ export type CommandAck = { lineCode: string; deviceCode: string; command: string
 export type LineInfo = { code: string; sourceLines: string[]; displayCode: string; name: string; product: string; color: string; capacity: number; shift: string }
 
 export const lines: LineInfo[] = [
-  { code: 'LINE_001', sourceLines: ['LINE_001', 'LINE_002'], displayCode: 'LINE_001 + LINE_002', name: '压印分拣包装一线', product: '压印包装件', color: '#0f8989', capacity: 1580, shift: 'A 班' },
+  { code: 'LINE_001', sourceLines: ['LINE_001', 'LINE_002'], displayCode: 'LINE_001 + LINE_002', name: '压印分拣包装产线', product: '压印包装件', color: '#48cce8', capacity: 1580, shift: 'A 班' },
 ]
 export const visibleLineCodes = new Set(lines.flatMap(line => line.sourceLines))
 
@@ -220,7 +220,7 @@ export const useFactoryStore = defineStore('factory', () => {
     } catch { records.value = fallbackDevices() }
     await refreshAlarms()
     polling = window.setInterval(refreshAlarms, 5000)
-    clockTimer = window.setInterval(() => { clock.value = Date.now() }, 1000)
+    clockTimer = window.setInterval(() => { clock.value = Date.now(); stabilizeLineStatuses() }, 1000)
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     client = new Client({ brokerURL: import.meta.env.VITE_WS_URL || `${protocol}//${location.host}/ws`, reconnectDelay: 3000 })
     client.onConnect = () => {

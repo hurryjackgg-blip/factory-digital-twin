@@ -66,8 +66,9 @@ assert.ok(Math.abs(bounds.min.y) < .001)
 assert.ok(Math.abs(bounds.getCenter(new THREE.Vector3()).x) < .001)
 assert.ok(Math.abs(bounds.getCenter(new THREE.Vector3()).z) < .001)
 assert.ok(root.children.includes(scene))
+for (const direction of [new THREE.Vector3(1,.7,1.6), new THREE.Vector3(0,1,.001), new THREE.Vector3(0,.15,1)]) {
 for (const aspect of [.55, 1, 1.6, 2.8]) {
-  const view = fittedView(bounds, aspect, 38)
+  const view = fittedView(bounds, aspect, 38, direction)
   const camera = new THREE.PerspectiveCamera(38, aspect, .01, 1000)
   camera.position.copy(view.position)
   camera.lookAt(view.target)
@@ -79,6 +80,7 @@ for (const aspect of [.55, 1, 1.6, 2.8]) {
     assert.ok(Math.abs(projected.x) <= .801 && Math.abs(projected.y) <= .801, `Model clipped at aspect ${aspect}`)
     assert.ok(projected.z > -1 && projected.z < 1)
   }
+}
 }
 console.log('PASS: actual GLB centered, grounded and fits portrait/square/wide viewports with margin.')
 console.log('Original equipment size:', before.getSize(new THREE.Vector3()).toArray())

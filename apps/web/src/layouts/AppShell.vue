@@ -1,11 +1,18 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink, RouterView } from 'vue-router'
 import { Activity, AlertTriangle, ArrowLeft, BarChart3, Bell, Boxes, ChevronLeft, ChevronRight, Factory, Gauge, Menu, MonitorCog, ShieldAlert, UserRound, X } from '@lucide/vue'
 import { useFactoryStore } from '../stores/factory'
 
 const route = useRoute(), router = useRouter(), store = useFactoryStore()
 const collapsed = ref(false), mobileOpen = ref(false)
+const now = ref(new Date())
+let clock: ReturnType<typeof setInterval> | undefined
+const latestTelemetry = computed(() => Math.max(0, ...store.devices.map(device => Date.parse(device.timestamp) || 0)))
+const fresh = computed(() => latestTelemetry.value > 0 && now.value.getTime() - latestTelemetry.value <= 8000)
+const dateText = computed(() => now.value.toLocaleDateString('zh-CN', { month:'2-digit', day:'2-digit', weekday:'short' }))
+const timeText = computed(() => now.value.toLocaleTimeString('zh-CN', {hour12:false}))
+const groupName = computed(() => ['/overview','/twin','/lines','/devices'].includes(route.path) ? '生产运营' : '运行保障')
 const title = computed(() => String(route.meta.title || '数字工厂'))
 const nav = [
   { to: '/overview', label: '生产总览', icon: Gauge }, { to: '/lines', label: '生产线控制台', icon: Factory },
@@ -14,6 +21,9 @@ const nav = [
   { to: '/analytics', label: '统计分析', icon: BarChart3 },
 ]
 onMounted(store.init)
+onMounted(() => { clock = setInterval(() => { now.value = new Date() }, 1000) })
+onUnmounted(() => { if (clock) clearInterval(clock) })
+watch(() => route.path, () => { mobileOpen.value = false })
 const displayName=computed(()=>localStorage.getItem('dt_user')||'系统用户')
 const roleName=computed(()=>({ADMIN:'系统管理员',MAINTAINER:'维护工程师',OPERATOR:'生产操作员'}[localStorage.getItem('dt_role')||'ADMIN']||'访客'))
 function goBack(){ if (window.history.length > 1) router.back(); else router.replace('/overview') }
@@ -22,14 +32,15 @@ function goBack(){ if (window.history.length > 1) router.back(); else router.rep
 <template>
   <div class="shell" :class="{ collapsed }">
     <aside class="sidebar" :class="{ open: mobileOpen }">
-      <div class="logo"><span><Factory /></span><div><b>恒智数字工厂</b><small>工业物联网（INDUSTRIAL IoT）</small></div><button class="mobile-close" title="关闭导航" @click="mobileOpen=false"><X /></button></div>
-      <nav><RouterLink v-for="item in nav" :key="item.to" :to="item.to" @click="mobileOpen=false"><component :is="item.icon" class="icon"/><span>{{ item.label }}</span></RouterLink></nav>
+      <div class="logo"><span><Factory /></span><div><b>恒智数字工厂</b><small>HENGZHI · DIGITAL TWIN</small></div><button class="mobile-close" title="关闭导航" @click="mobileOpen=false"><X /></button></div>
+      <nav><template v-for="(item,index) in nav" :key="item.to"><p v-if="index===0||index===4" class="nav-section">{{ index===0?'生产运营':'运行保障' }}</p><RouterLink :to="item.to" :title="item.label" @click="mobileOpen=false"><component :is="item.icon" class="icon"/><span>{{ item.label }}</span></RouterLink></template></nav>
+      <div class="sidebar-line"><span class="eyebrow">CONNECTED PRODUCTION</span><b>压印分拣包装产线</b><small><i :class="{online:fresh}"></i>{{fresh?'设备数据持续接入':'等待设备数据'}}<span>{{store.devices.length}} 台</span></small></div>
       <div class="sidebar-foot"><div class="connection"><i :class="{ online: store.connected }"></i><span>{{ store.connected ? '实时链路正常' : '正在重新连接' }}</span></div><button title="收起导航" @click="collapsed=!collapsed"><ChevronRight v-if="collapsed"/><ChevronLeft v-else/></button></div>
     </aside>
     <div v-if="mobileOpen" class="scrim" @click="mobileOpen=false"></div>
     <section class="content-shell">
-<header class="app-header"><div class="head-left"><button class="menu" title="打开导航" @click="mobileOpen=true"><Menu/></button><div><span>数字孪生制造执行平台</span><h2>{{ title }}</h2></div></div><div class="head-actions"><RouterLink to="/alarms" class="header-icon" title="告警通知"><Bell/><i v-if="store.alarms.length">{{ store.alarms.length }}</i></RouterLink><span class="divider"></span><RouterLink to="/profile" class="user" title="打开个人中心"><span><UserRound/></span><div><b>{{ displayName }}</b><small>{{ roleName }}</small></div></RouterLink><button class="header-icon" title="返回上一级" @click="goBack"><ArrowLeft/></button></div></header>
-      <div class="system-strip"><span><Activity/> 实时数据总线</span><b>{{ store.connected ? '已连接' : '连接中' }}</b><time>{{ new Date().toLocaleDateString('zh-CN') }}</time></div>
+<header class="app-header"><div class="head-left"><button class="menu" title="打开导航" @click="mobileOpen=true"><Menu/></button><div class="breadcrumbs"><span>{{groupName}}</span><span class="breadcrumb-slash">/</span><h2>{{ title }}</h2></div></div><div class="head-actions"><div class="header-clock"><b>{{timeText}}</b><small>{{dateText}}</small></div><RouterLink to="/alarms" class="header-icon" title="告警通知"><Bell/><i v-if="store.alarms.length">{{ store.alarms.length }}</i></RouterLink><span class="divider"></span><RouterLink to="/profile" class="user" title="打开个人中心"><span><UserRound/></span><div><b>{{ displayName }}</b><small>{{ roleName }}</small></div></RouterLink><button class="header-icon" title="返回上一级" @click="goBack"><ArrowLeft/></button></div></header>
+      <div class="system-strip"><span><Activity/> {{ store.currentLine.name }}</span><span class="strip-split">/</span><b :class="{waiting:!fresh}">{{fresh?'设备遥测在线':store.connected?'总线已连接 · 等待设备遥测':'正在连接实时总线'}}</b><time>工段协同 · 压印成型 → 分拣包装</time></div>
       <RouterView />
     </section>
   </div>

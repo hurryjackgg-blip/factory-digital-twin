@@ -1,83 +1,39 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Download } from '@lucide/vue'
+import { Download, RefreshCw } from '@lucide/vue'
 import EChart from '../components/EChart.vue'
-import { lines, useFactoryStore } from '../stores/factory'
+import { useFactoryStore } from '../stores/factory'
+import { minuteProduction, useProductionHistory } from '../services/productionHistory'
 
-type RangeKey = 'today' | 'week' | 'month'
-const store = useFactoryStore()
-const range = ref<RangeKey>('today')
-const common = { textStyle: { fontFamily: 'Segoe UI, Microsoft YaHei' }, grid: { left: 48, right: 24, top: 35, bottom: 42 } }
-const rangeConfig: Record<RangeKey, { labels: string[]; title: string; weights: number[] }> = {
-  today: { labels: ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00'], title: '今日分时产量', weights: [.08, .13, .16, .19, .21, .23] },
-  week: { labels: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'], title: '本周每日产量', weights: [.13, .14, .14, .15, .14, .15, .15] },
-  month: { labels: ['第1周', '第2周', '第3周', '第4周'], title: '本月周产量', weights: [.23, .25, .26, .26] },
-}
-const output = computed(() => lines.reduce((sum, line) => sum + Number(store.lineMetrics(line.code).output), 0))
-const rangeData = computed(() => {
-  const config = rangeConfig[range.value]
-  const weights = config.weights
-  return config.labels.map((_label, index) => Math.round(output.value * weights[index]))
+const store=useFactoryStore(),history=useProductionHistory(),range=ref<'today'|'week'|'month'>('today')
+const points=computed(()=>{
+  const start=new Date();start.setHours(0,0,0,0)
+  if(range.value==='week')start.setDate(start.getDate()-((start.getDay()+6)%7))
+  if(range.value==='month')start.setDate(1)
+  return history.points.value.filter(point=>point.time>=start.getTime())
 })
-const outputOption = computed(() => ({
-  __height: 340,
-  ...common,
-  grid: { left: 52, right: 24, top: 34, bottom: 82 },
-  tooltip: { trigger: 'axis', backgroundColor: '#0c1a28', borderColor: '#2a526a', textStyle: { color: '#dcebf3' }, axisPointer: { type: 'shadow' }, valueFormatter: (value: any) => `${value ?? 0} 件` },
-  legend: { left: 'center', bottom: 14, itemWidth: 18, itemHeight: 9, itemGap: 24, textStyle: { fontSize: 10, color: '#829bad' } },
-  xAxis: { type: 'category', data: rangeConfig[range.value].labels, axisLabel: { color: '#7694a9', margin: 13 }, axisTick: { show: false }, axisLine: { lineStyle: { color: '#29445a' } } },
-  yAxis: { type: 'value', splitLine: { lineStyle: { color: '#182d40' } }, axisLabel: { color: '#7694a9' } },
-  series: lines.map(line => ({ name: line.name, type: 'bar', barWidth: lines.length === 1 ? 24 : 14, barGap: '25%', barCategoryGap: '48%', data: rangeData.value, itemStyle: { color: '#27d7c7', borderRadius: [2, 2, 0, 0] } })),
-}))
-const qualityRate = computed(() => store.passRate ?? 0)
-const qualityOption = computed(() => {
-  const total = 1000
-  const pass = Math.round(total * qualityRate.value / 100)
-  const defects = total - pass
-  const sizeDefect = Math.round(defects * .6)
-  return {
-    tooltip: { trigger: 'item', backgroundColor: '#0c1a28', borderColor: '#2a526a', textStyle: { color: '#dcebf3' }, formatter: '{b}: {c} 件 ({d}%)' },
-    legend: { bottom: 8, textStyle: { fontSize: 10, color: '#829bad' } },
-    series: [{ type: 'pie', radius: ['48%', '70%'], center: ['50%', '45%'], label: { show: false }, data: [{ value: pass, name: '合格品', itemStyle: { color: '#38d69f' } }, { value: sizeDefect, name: '尺寸异常', itemStyle: { color: '#f0b957' } }, { value: defects - sizeDefect, name: '外观异常', itemStyle: { color: '#ff6677' } }] }],
-  }
-})
-const oeeValues = computed(() => [store.availabilityRate, store.performanceRate ?? 0, qualityRate.value, store.healthScore, store.planAchievement])
-const oeeOption = computed(() => ({
-  ...common,
-  tooltip: { trigger: 'axis', backgroundColor: '#0c1a28', borderColor: '#2a526a', textStyle: { color: '#dcebf3' } },
-  radar: { indicator: [{ name: '时间开动率', max: 100 }, { name: '性能开动率', max: 100 }, { name: '质量指数', max: 100 }, { name: '设备健康', max: 100 }, { name: '计划达成', max: 100 }], radius: '64%', axisName: { color: '#829bad', fontSize: 10 }, splitLine: { lineStyle: { color: '#29445a' } }, splitArea: { areaStyle: { color: ['#0c1927', '#101f30'] } } },
-  series: [{ type: 'radar', data: [{ value: oeeValues.value, name: '本期', areaStyle: { color: '#27d7c733' }, lineStyle: { color: '#27d7c7' }, itemStyle: { color: '#27d7c7' } }, { value: oeeValues.value.map(value => Math.max(0, Number((value - 5).toFixed(1)))), name: '上期', lineStyle: { color: '#627f94' }, itemStyle: { color: '#627f94' } }] }],
-  legend: { bottom: 5, textStyle: { color: '#829bad' } },
-}))
-const segmentRows = computed(() => [
-  { name: '压印成型段', product: '上料 · 压印 · 质检', score: store.segmentScore('LINE_001'), color: '#0f8989' },
-  { name: '分拣包装段', product: '称重 · 分拣 · 包装', score: store.segmentScore('LINE_002'), color: '#3d7bd9' },
+const bins=computed(()=>minuteProduction(points.value))
+const covered=computed(()=>points.value.length>1?`${new Date(points.value[0].time).toLocaleString('zh-CN',{hour12:false})} — ${new Date(points.value[points.value.length-1].time).toLocaleTimeString('zh-CN',{hour12:false})}`:'暂无连续采样')
+const outputOption=computed(()=>({__height:300,grid:{left:48,right:24,top:25,bottom:40},tooltip:{trigger:'axis',valueFormatter:(value:any)=>`${value} 件`},xAxis:{type:'time',axisLabel:{color:'#8ca4b8'},axisLine:{lineStyle:{color:'#294052'}},splitLine:{show:false}},yAxis:{type:'value',minInterval:1,axisLabel:{color:'#8ca4b8'},splitLine:{lineStyle:{color:'#223448',type:'dashed'}}},series:[{type:'bar',name:'分钟内已观测增量',barMaxWidth:24,itemStyle:{color:'#50cce9',borderRadius:[3,3,0,0]},data:bins.value.map(point=>[point.time,point.count])}]}))
+const efficiency=computed(()=>[
+  {name:'时间开动率',value:store.availabilityRate,color:'#7aa6f8'},
+  {name:'性能开动率',value:store.performanceRate,color:'#50cce9'},
+  {name:'质量指数',value:store.passRate,color:'#5ad4a3'},
 ])
-const qualityText = computed(() => store.passRate == null ? '--' : store.passRate.toFixed(2))
-function exportReport() {
-  const rows = ['统计周期,生产线,产品,计划产量,实际产量,达成率,在线率,OEE,合格率', ...lines.map(line => {
-    const actual = store.lineMetrics(line.code).output
-    return `${rangeConfig[range.value].title},${line.name},${line.product},${line.capacity},${actual},${Math.round(Number(actual) / line.capacity * 100)}%,${store.onlineRate}%,${store.oeeRate}%,${qualityText.value}%`
-  })]
-  const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8' })
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(blob)
-  link.download = '生产统计报表.csv'
-  link.click()
-  URL.revokeObjectURL(link.href)
+const qualityOption=computed(()=>({__height:270,tooltip:{trigger:'item',formatter:'{b}：{c}%'},title:{text:store.passRate==null?'—':`${store.passRate}%`,subtext:'当前合格率',left:'center',top:'36%',textStyle:{fontSize:28,fontFamily:'Bahnschrift',color:'#e5eef7'},subtextStyle:{fontSize:11,color:'#8ca4b8'}},series:[{type:'pie',radius:['64%','78%'],center:['50%','50%'],label:{show:false},emphasis:{scale:false},data:[{name:'合格比例',value:store.passRate??0,itemStyle:{color:'#5ad4a3'}},{name:'不合格比例',value:store.passRate==null?0:Number((100-store.passRate).toFixed(2)),itemStyle:{color:'#edbc6b'}}]}]}))
+const increment=computed(()=>bins.value.reduce((sum,point)=>sum+point.count,0))
+function exportReport(){
+  const rows=[['采样时间','压印与分拣包装出料累计计数'],...points.value.map(point=>[new Date(point.time).toLocaleString('zh-CN',{hour12:false}),point.count])]
+  const blob=new Blob(['\uFEFF'+rows.map(row=>row.join(',')).join('\n')],{type:'text/csv;charset=utf-8'}),link=document.createElement('a')
+  link.href=URL.createObjectURL(blob);link.download='产线实测数据.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
 }
 </script>
 <template>
-  <div class="page">
-    <div class="page-head"><div><h1>统计分析</h1><p>产量、效率、质量与设备运行绩效综合分析</p></div><div class="control-row"><div class="segmented"><button :class="{active:range==='today'}" @click="range='today'">今日</button><button :class="{active:range==='week'}" @click="range='week'">本周</button><button :class="{active:range==='month'}" @click="range='month'">本月</button></div><button class="btn" @click="exportReport"><Download/>导出报表</button></div></div>
-    <section class="analysis-grid">
-      <div class="panel wide"><div class="panel-head"><div><span class="eyebrow">PRODUCTION</span><h2>{{ rangeConfig[range].title }}</h2></div><span>单位：件</span></div><EChart :option="outputOption"/></div>
-      <div class="panel"><div class="panel-head"><div><span class="eyebrow">QUALITY</span><h2>质量构成</h2></div><span>合格率 {{ qualityText }}%</span></div><EChart :option="qualityOption"/></div>
-      <div class="panel"><div class="panel-head"><div><span class="eyebrow">OEE ANALYSIS</span><h2>综合效率分析</h2></div><span>本期 / 上期</span></div><EChart :option="oeeOption"/></div>
-      <div class="panel wide"><div class="panel-head"><div><span class="eyebrow">LINE RANKING</span><h2>工段绩效</h2></div><span>按设备健康度</span></div><div class="rank"><div v-for="(segment,index) in segmentRows" :key="segment.name"><b>{{ index+1 }}</b><span>{{ segment.name }}<small>{{ segment.product }}</small></span><div><i :style="{width:segment.score+'%',background:segment.color}"></i></div><strong>{{ segment.score }}%</strong></div></div></div>
-    </section>
+  <div class="page analytics-page"><div class="page-head"><div><span class="eyebrow">PRODUCTION INTELLIGENCE</span><h1>看见数据，理解生产</h1><p>基于设备实测采样分析产量、质量与效率</p></div><div class="control-row"><div class="segmented"><button v-for="item in (['today','week','month'] as const)" :key="item" :class="{active:range===item}" @click="range=item">{{{today:'今日',week:'本周',month:'本月'}[item]}}</button></div><button class="btn" :disabled="history.loading.value" @click="history.refresh"><RefreshCw class="icon"/>刷新</button><button class="btn" :disabled="!points.length" @click="exportReport"><Download class="icon"/>导出采样</button></div></div>
+    <div class="coverage-note"><i></i><span>实际采样覆盖：{{covered}}</span><b>{{points.length}} 个采样点</b></div><p v-if="history.error.value" class="history-error" role="status">{{history.error.value}}</p>
+    <section class="analysis-layout"><article class="panel production-chart"><div class="panel-head"><div><span class="eyebrow">MEASURED THROUGHPUT</span><h2>分钟产出 · 实测增量</h2></div><span>已观测产出 {{increment.toLocaleString()}} 件</span></div><EChart v-if="bins.length" :option="outputOption"/><div v-else class="empty"><span><b>{{history.loading.value?'正在读取历史数据':'暂无连续采样'}}</b>采样到达后显示实际分钟增量</span></div><p class="data-note">后端当前最多返回每台设备最近 500 条记录。周期筛选仅显示其中已采集部分，断线、重置及未覆盖时段不补造数据，当前分钟可能尚未采完。</p></article><article class="panel"><div class="panel-head"><div><span class="eyebrow">QUALITY MONITOR</span><h2>当前质量表现</h2></div><span>设备实时遥测</span></div><EChart v-if="store.passRate!=null" :option="qualityOption"/><div v-else class="empty"><span><b>等待质检数据</b>接入后展示真实合格率</span></div><p class="data-note">仅展示质检机上报比例，不推算缺陷类型与合格品数量。</p></article><article class="panel"><div class="panel-head"><div><span class="eyebrow">OEE BREAKDOWN</span><h2>设备综合效率拆解</h2></div><span>当前估算</span></div><div class="efficiency-total"><b>{{store.oeeRate}}<small>%</small></b><span>开动率 × 性能 × 质量</span></div><div class="efficiency-bars"><div v-for="item in efficiency" :key="item.name"><span>{{item.name}}</span><b>{{item.value??'—'}}%</b><div><i :style="{width:(item.value??0)+'%',background:item.color}"></i></div></div></div><p class="data-note">开动率按运行设备比例估算；性能按输送速度估算，不等同于完整班次工时核算。</p></article><article class="panel"><div class="panel-head"><div><span class="eyebrow">SEGMENT HEALTH</span><h2>工段运行健康</h2></div><span>实时状态综合评分</span></div><div class="segment-list"><div v-for="(name,index) in ['压印成型段','分拣包装段']" :key="name"><span class="segment-index">0{{index+1}}</span><div><h3>{{name}}</h3><p>{{index?'称重 · 分拣 · 包装':'上料 · 压印 · 质检'}}</p><div class="segment-progress"><i :style="{width:store.segmentScore(index?'LINE_002':'LINE_001')+'%'}"></i></div></div><b>{{store.segmentScore(index?'LINE_002':'LINE_001')}}<small>/100</small></b></div></div><p class="data-note">按设备当前状态加权，用于快速发现需关注的工段。</p></article></section>
   </div>
 </template>
 <style scoped>
-.control-row .btn svg{width:15px}.analysis-grid{display:grid;grid-template-columns:1.45fr 1fr;gap:16px;min-width:0}.analysis-grid>.panel{min-width:0;overflow:hidden}.wide{min-width:0}.rank{padding:23px}.rank>div{height:68px;display:grid;grid-template-columns:30px 150px 1fr 52px;align-items:center;gap:13px;border-bottom:1px solid #1a2e40}.rank>div>b{width:26px;height:26px;border:1px solid #2b4b62;display:grid;place-items:center;background:#0b1826;color:var(--teal);font:600 11px Consolas}.rank span{font-size:11px;color:#c9dce8}.rank span small{display:block;color:var(--muted);font-size:9px;margin-top:5px}.rank div>div{height:6px;background:#08131f;border:1px solid #1a3043}.rank i{display:block;height:100%;box-shadow:0 0 10px rgba(39,215,199,.22)}.rank strong{text-align:right;font:600 13px Consolas;color:#d9eaf3}@media(max-width:950px){.analysis-grid{grid-template-columns:1fr}.rank>div{grid-template-columns:30px 110px 1fr 42px}}@media(max-width:480px){.panel-head{padding-inline:13px}.rank{padding:14px}.rank>div{grid-template-columns:24px 88px minmax(50px,1fr) 35px;gap:7px}}
+.coverage-note{padding:13px 16px;border:1px solid #2c4257;background:#112336;border-radius:7px;display:flex;align-items:center;gap:9px;color:#99b1c6;font-size:11px;margin-bottom:20px;flex-wrap:wrap}.coverage-note i{height:5px;width:5px;border-radius:50%;background:var(--teal)}.coverage-note b{margin-left:auto;font-weight:400;color:#76bed8}.analysis-layout{display:grid;grid-template-columns:1.4fr 1fr;gap:20px}.analysis-layout>.panel{min-width:0}.data-note{margin:0;padding:0 20px 20px;font-size:11px;color:#7b96ad;line-height:1.8}.history-error{color:var(--amber);font-size:12px}.efficiency-total{display:flex;align-items:center;gap:18px;padding:25px 24px 17px}.efficiency-total b{font:42px Bahnschrift,Consolas;color:#e9f6fc}.efficiency-total small{font-size:16px;color:var(--muted);margin-left:5px}.efficiency-total>span{color:var(--muted);font-size:11px}.efficiency-bars{padding:0 24px 22px;display:grid;gap:16px}.efficiency-bars>div{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}.efficiency-bars span,.efficiency-bars b{font-size:11px}.efficiency-bars b{font-family:Consolas;color:#cce0ee}.efficiency-bars>div>div{grid-column:1/-1;background:#1c3044;height:5px;border-radius:4px;overflow:hidden}.efficiency-bars i{height:100%;display:block;border-radius:4px;transition:width .4s}.segment-list{padding:7px 22px}.segment-list>div{display:flex;align-items:center;gap:16px;padding:24px 0;border-bottom:1px solid var(--line)}.segment-index{font:12px Consolas;color:#7199b1}.segment-list>div>div{flex:1}.segment-list h3{font-size:13px;margin:0;font-weight:500}.segment-list p{font-size:11px;color:var(--muted);margin:6px 0 14px}.segment-progress{background:#1c3044;height:5px;border-radius:4px}.segment-progress i{height:100%;display:block;background:var(--teal);border-radius:4px;transition:width .4s}.segment-list b{font:24px Bahnschrift,Consolas}.segment-list small{font-size:11px;color:var(--muted);margin-left:3px}@media(max-width:1000px){.analysis-layout{grid-template-columns:1fr}.analytics-page .page-head{flex-wrap:wrap}.coverage-note{line-height:1.7}}
 </style>
