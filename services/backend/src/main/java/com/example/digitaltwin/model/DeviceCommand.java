@@ -1,3 +1,10 @@
 package com.example.digitaltwin.model;
 
-public record DeviceCommand(String command) {}
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public record DeviceCommand(String command, Long durationMs) {
+    public DeviceCommand(String command) {
+        this(command, null);
+    }
+}

@@ -242,9 +242,9 @@ export const useFactoryStore = defineStore('factory', () => {
     })
     await Promise.all(requests)
   }
-  async function deviceCommand(lineCode: string, deviceCode: string, commandName: string) {
+  async function deviceCommand(lineCode: string, deviceCode: string, commandName: string, durationMs?: number) {
     const device = devices.value.find(item => item.deviceCode === deviceCode)
-    await api.post(`/api/devices/${device?.lineCode || lineCode}/${deviceCode}/command`, { command: commandName })
+    await api.post(`/api/devices/${device?.lineCode || lineCode}/${deviceCode}/command`, { command: commandName, ...(durationMs != null ? { durationMs } : {}) })
   }
   async function resolveAlarm(id: number) { await api.post(`/api/alarms/${id}/resolve`); await refreshAlarms() }
   /** 回执按"源产线"下发（LINE_001 / LINE_002），展示线取其中最新的一条。 */

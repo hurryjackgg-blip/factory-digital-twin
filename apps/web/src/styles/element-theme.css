@@ -1,0 +1,15 @@
+:root {
+  --el-color-primary: #087f83;
+  --el-color-success: #168967;
+  --el-color-warning: #c6851b;
+  --el-color-danger: #cc4450;
+  --el-color-error: #cc4450;
+  --el-color-info: #778890;
+  --el-text-color-primary: #17242d;
+  --el-text-color-regular: #526873;
+  --el-text-color-secondary: #687984;
+  --el-border-color: #dbe3e7;
+  --el-border-color-lighter: #edf1f3;
+  --el-border-radius-base: 4px;
+  --el-font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+}

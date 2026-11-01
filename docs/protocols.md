@@ -235,7 +235,7 @@ PLC/机器人/视觉           OPC UA（4840）        ├─ protocol-gateway �
 | `catalog/device-catalog.json` | 产线与设备唯一权威定义，模拟器、seed、前端共享 |
 | `services/device-simulator/simulator/publisher.py` | 连接重试、遗嘱、指令订阅、发布计数 |
 | `services/device-simulator/simulator/payload.py` | 遥测、回执、心跳三类报文的字段契约 |
-| `services/protocol-gateway/gateway/adapters.py` | `MqttAdapter` 已实现；`OpcUaAdapter`、`ModbusTcpAdapter` 为占位 |
+| `services/protocol-gateway/gateway/adapters.py` | `ModbusTcpAdapter`（保持寄存器轮询，支持 uint16/int16/uint32/float32 大端 ABCD 与 scale）、`OpcUaAdapter`（节点轮询）均已实现；`MqttAdapter` 已实现但入口默认不创建 |
 | `gateway/models.py` | `NormalizedTelemetry` 含 `source_protocol`，用于标记 MQTT / OPC_UA / MODBUS_TCP |
 | `backend/MqttSubscriber` | 订阅 `factory/+/+/telemetry` 与 `factory/+/+/command-ack` |
 | `backend/MqttCommandPublisher` | 发布命令，QoS 1 |
@@ -266,7 +266,7 @@ PLC/机器人/视觉           OPC UA（4840）        ├─ protocol-gateway �
 
 ## 10. 待补齐项
 
-1. `ModbusTcpAdapter`、`OpcUaAdapter` 仍为占位实现，需要引入 `pymodbus`、`asyncua` 并配置寄存器/节点映射。
+1. 网关目前只有**上行采集**：`ModbusTcpAdapter`、`OpcUaAdapter` 已实现轮询与解码（依赖 `pymodbus`、`asyncua`，见 `catalog/protocol-mapping.json`），但还没有把后端命令转成 Modbus 写寄存器 / OPC UA 写节点的下行实现。
 2. MQTT 无认证与 TLS：当前 1883 明文匿名，生产环境应改 8883 + 用户名密码或客户端证书。
 3. 后端 `cleanSession=true`，设备离线期间 QoS 1 命令仍会丢失；需要持久会话或落库补发。
 4. 压印段缺少压印机、冲孔机、气动系统的设备模型（见第 9 节）。
