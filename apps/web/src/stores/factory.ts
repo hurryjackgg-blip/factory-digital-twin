@@ -198,7 +198,7 @@ export const useFactoryStore = defineStore('factory', () => {
     telemetry.value[data.deviceCode] = data
     const points = telemetryHistory.value[data.deviceCode] || []
     points.push({ timestamp: data.timestamp, status: data.status, metrics: { ...data.metrics } })
-    if (points.length > 180) points.splice(0, points.length - 180)
+    if (points.length > 500) points.splice(0, points.length - 500)
     telemetryHistory.value[data.deviceCode] = points
     stabilizeLineStatuses()
   }

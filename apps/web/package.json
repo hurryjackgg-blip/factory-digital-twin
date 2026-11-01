@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test:models": "node scripts/test-model-framing.mjs && node scripts/test-model-motion.mjs",
+    "test:models": "node scripts/test-model-framing.mjs && node scripts/test-model-motion.mjs && node scripts/test-model-framing.mjs ../../../models/LINE_001_demo.glb && node scripts/test-delivered-model.mjs",
     "test:data": "node scripts/test-production-history.mjs",
+    "test:charts": "node scripts/test-chart-history.mjs",
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview"
   },

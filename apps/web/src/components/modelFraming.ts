@@ -10,7 +10,7 @@ export function equipmentBounds(root: THREE.Object3D): THREE.Box3 {
     let owner: THREE.Object3D | null = node
     let device = false
     while (owner) {
-      if (!owner.visible || /^(ground|floor)([._]|$)/i.test(owner.name)) return
+      if (!owner.visible || /^(ground|floor)([._]|$)|^PACK_FLOOR$/i.test(owner.name)) return
       device ||= Boolean(owner.userData.deviceCode)
       if (owner === root) break
       owner = owner.parent
@@ -39,7 +39,7 @@ export function normalizeEquipment(model: THREE.Object3D): { root: THREE.Group; 
 }
 
 /** Fit all eight corners, accounting for aspect ratio and perspective depth. */
-export function fittedView(bounds: THREE.Box3, aspect: number, fov: number, viewDirection = new THREE.Vector3(1, 0.7, 1.6)) {
+export function fittedView(bounds: THREE.Box3, aspect: number, fov: number, viewDirection = new THREE.Vector3(1, 0.7, 1.6), padding = 1.25) {
   const target = bounds.getCenter(new THREE.Vector3())
   const direction = viewDirection.clone().normalize()
   const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), direction).normalize()
@@ -52,11 +52,21 @@ export function fittedView(bounds: THREE.Box3, aspect: number, fov: number, view
       for (const z of [bounds.min.z, bounds.max.z]) {
         const point = new THREE.Vector3(x, y, z).sub(target)
         const depth = point.dot(direction)
-        distance = Math.max(distance, depth + Math.abs(point.dot(right)) * 1.25 / horizontal,
-          depth + Math.abs(point.dot(up)) * 1.25 / vertical)
+        distance = Math.max(distance, depth + Math.abs(point.dot(right)) * padding / horizontal,
+          depth + Math.abs(point.dot(up)) * padding / vertical)
       }
     }
   }
   const radius = bounds.getSize(new THREE.Vector3()).length() / 2
   return { target, position: target.clone().addScaledVector(direction, distance), distance, radius }
+}
+
+/** Small motors/belts need surrounding space to keep the camera outside guards. */
+export function deviceView(bounds: THREE.Box3, lineBounds: THREE.Box3, aspect: number, fov: number) {
+  const size = bounds.getSize(new THREE.Vector3())
+  const lineSpan = Math.max(...lineBounds.getSize(new THREE.Vector3()).toArray())
+  const context = Math.max(lineSpan * .28, size.length() * .5)
+  size.max(new THREE.Vector3(context, context * .8, context * .8))
+  const frame = new THREE.Box3().setFromCenterAndSize(bounds.getCenter(new THREE.Vector3()), size)
+  return fittedView(frame, aspect, fov, new THREE.Vector3(0, 1, 1.6), 1.4)
 }

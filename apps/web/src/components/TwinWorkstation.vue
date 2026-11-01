@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { ArrowUpRight, Crosshair, Expand, Layers3, Pause, Play, RotateCcw } from '@lucide/vue'
 import ThreeScene from './ThreeScene.vue'
+import { processModels } from './modelBindings'
 import { isDynamicMetric, metricName, metricUnit, statusLabel, useFactoryStore } from '../stores/factory'
 import { commandErrorMessage } from '../services/api'
 
@@ -18,6 +19,7 @@ const lineStatus = computed(() => store.lineStatus(store.selectedLine))
 const mode = computed(() => String(store.safetyController?.metrics.mode || 'AUTO'))
 const metrics = computed(() => Object.entries(device.value?.metrics || {}).filter(([key, value]) => isDynamicMetric(key, value)).slice(0, 4))
 const selectedHasModel = computed(() => mappedCodes.value.includes(selected.value))
+const selectedIsRegion = computed(() => Boolean(processModels[selected.value]?.region))
 const acknowledgement = computed(() => store.currentLine.sourceLines.map(code => store.commandAcks[code]).filter(ack => ack && ack.command === sentCommand.value && Date.parse(ack.timestamp) >= sentAt.value))
 const ackText = computed(() => {
   if (!sentAt.value) return ''
@@ -52,10 +54,10 @@ onBeforeUnmount(() => { if (timeout) clearTimeout(timeout) })
 <template>
   <section ref="workspace" class="workstation" :class="{compact}">
     <div class="digital-stage">
-      <ThreeScene ref="scene" :running="lineStatus==='RUNNING'" :fault="lineStatus==='FAULT'" :devices="store.devices" :connected="store.connected" :selected-code="selected" @select="choose" @ready="ready"/>
+      <ThreeScene ref="scene" :compact="compact" :running="lineStatus==='RUNNING'" :fault="lineStatus==='FAULT'" :devices="store.devices" :connected="store.connected" :selected-code="selected" @select="choose" @ready="ready"/>
       <div class="stage-caption"><span class="eyebrow">DIGITAL TWIN / LIVE</span><h2>压印分拣包装产线</h2><p>设备状态驱动 · 实时工序联动</p></div>
       <div class="stage-top-actions"><span :class="['status',lineStatus]">{{ statusLabel(lineStatus) }}</span><button class="stage-icon" title="全屏查看产线" @click="fullscreen"><Expand/></button></div>
-      <div v-if="selected" class="asset-caption"><Crosshair/><div><b>{{ device?.deviceName || selected }}</b><small>{{ selectedHasModel ? '模型已定位 · 实时参数同步' : '当前模型尚未交付此工序，显示遥测数据' }}</small></div><button title="取消设备选择" @click="selected=''">×</button></div>
+      <div v-if="selected" class="asset-caption"><Crosshair/><div><b>{{ device?.deviceName || selected }}</b><small>{{ selectedHasModel ? (selectedIsRegion ? '工序区域已定位 · 实时参数同步' : '模型已定位 · 实时参数同步') : '暂无模型映射，显示遥测数据' }}</small></div><button title="取消设备选择" @click="selected=''">×</button></div>
       <div class="camera-dock" aria-label="模型视角"><span><Layers3/>视角</span><button v-for="item in (['overview','front','top'] as const)" :key="item" :class="{active:view===item}" @click="changeView(item)">{{ {overview:'全线',front:'正视',top:'俯视'}[item] }}</button><button class="reset-view" title="复位视角" @click="changeView('overview')"><RotateCcw/></button><RouterLink v-if="compact" to="/twin">进入工作台 <ArrowUpRight/></RouterLink></div>
       <span class="orbit-hint">拖动旋转 · 滚轮缩放 · 点击定位</span>
     </div>
@@ -65,9 +67,9 @@ onBeforeUnmount(() => { if (timeout) clearTimeout(timeout) })
       <div class="rail-kpis"><div><span>累计产量</span><b>{{ store.lineMetrics(store.selectedLine).output.toLocaleString() }}<small>件</small></b></div><div><span>设备综合效率</span><b>{{ store.oeeRate }}<small>%</small></b></div><div><span>输送速度</span><b>{{ store.lineMetrics(store.selectedLine).speed }}<small>m/s</small></b></div><div><span>一次检验合格率</span><b>{{ store.passRate ?? '—' }}<small>%</small></b></div></div>
       <template v-if="!compact">
         <div class="rail-section"><div class="section-label"><span>生产控制</span><b>{{ {AUTO:'自动',MANUAL:'手动',MAINTENANCE:'检修'}[mode] || mode }}</b></div><div class="rail-controls"><button class="btn primary" :disabled="!!pending||!store.connected||mode!=='AUTO'||['RUNNING','FAULT','INTERLOCK','OFFLINE'].includes(lineStatus)" @click="control('START')"><Play/>启动产线</button><button class="btn" :disabled="!!pending||!store.connected||!['RUNNING','FAULT','INTERLOCK'].includes(lineStatus)" @click="control('STOP')"><Pause/>停止</button></div><p v-if="feedback||ackText" class="command-response" role="status">{{ feedback || ackText }}</p><RouterLink class="rail-link" to="/lines">完整控制与故障诊断 <ArrowUpRight/></RouterLink></div>
-        <div v-if="device" class="rail-section"><div class="section-label"><span>{{ device.deviceName }}</span><span :class="['status',device.status]">{{ statusLabel(device.status) }}</span></div><div v-if="metrics.length" class="selected-metrics"><div v-for="([key,value]) in metrics" :key="key"><span>{{ metricName(key) }}</span><b>{{ format(value) }} <small>{{ metricUnit(key,device.deviceType) }}</small></b></div></div><p v-else class="rail-note">等待该设备动态遥测</p><p v-if="!selectedHasModel" class="rail-note">此设备暂无对应模型部件，待建模交付后接入定位。</p><RouterLink class="rail-link" :to="{path:'/devices',query:{device:selected}}">查看设备历史趋势 <ArrowUpRight/></RouterLink></div>
+        <div v-if="device" class="rail-section"><div class="section-label"><span>{{ device.deviceName }}</span><span :class="['status',device.status]">{{ statusLabel(device.status) }}</span></div><div v-if="metrics.length" class="selected-metrics"><div v-for="([key,value]) in metrics" :key="key"><span>{{ metricName(key) }}</span><b>{{ format(value) }} <small>{{ metricUnit(key,device.deviceType) }}</small></b></div></div><p v-else class="rail-note">等待该设备动态遥测</p><p v-if="!selectedHasModel" class="rail-note">此设备尚未配置模型对应关系，当前显示实时数据。</p><RouterLink class="rail-link" :to="{path:'/devices',query:{device:selected}}">查看设备历史趋势 <ArrowUpRight/></RouterLink></div>
       </template>
-      <div class="rail-section equipment-section"><div class="section-label"><span>工序设备</span><b>{{ store.lineDevices.length }} 台</b></div><div class="equipment-list"><button v-for="item in store.lineDevices" :key="item.deviceCode" :class="{selected:selected===item.deviceCode}" @click="choose(item.deviceCode)"><i :class="item.status"></i><span>{{ item.deviceName }}<small>{{ item.deviceCode }}</small></span><b>{{ mappedCodes.includes(item.deviceCode) ? '定位' : '数据' }}</b></button><p v-if="!store.lineDevices.length" class="rail-note">等待设备遥测接入</p></div></div>
+      <div class="rail-section equipment-section"><div class="section-label"><span>工序设备</span><b>{{ store.lineDevices.length }} 台</b></div><div class="equipment-list"><button v-for="item in store.lineDevices" :key="item.deviceCode" :class="{selected:selected===item.deviceCode}" @click="choose(item.deviceCode)"><i :class="item.status"></i><span>{{ item.deviceName }}<small>{{ item.deviceCode }}</small></span><b>{{ mappedCodes.includes(item.deviceCode) ? (processModels[item.deviceCode]?.region ? '工序区域' : '定位') : '数据' }}</b></button><p v-if="!store.lineDevices.length" class="rail-note">等待设备遥测接入</p></div></div>
       <footer><i></i> 模型动画由设备实时状态驱动</footer>
     </aside>
   </section>
