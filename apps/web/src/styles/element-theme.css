@@ -1,0 +1,18 @@
+:root {
+  --el-color-primary: #27d7c7;
+  --el-color-success: #38d69f;
+  --el-color-warning: #f0b957;
+  --el-color-danger: #ff6677;
+  --el-color-error: #ff6677;
+  --el-color-info: #8299ab;
+  --el-text-color-primary: #e6f1f8;
+  --el-text-color-regular: #b8cddb;
+  --el-text-color-secondary: #8299ab;
+  --el-bg-color: #101e2e;
+  --el-bg-color-overlay: #122235;
+  --el-fill-color-blank: #101e2e;
+  --el-border-color: #2b455c;
+  --el-border-color-lighter: #21364a;
+  --el-border-radius-base: 2px;
+  --el-font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+}
