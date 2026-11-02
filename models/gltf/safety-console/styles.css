@@ -384,3 +384,427 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .incident-outcome__signals { margin-left: auto; display: flex; align-items: center; gap: 5px; }
 .outcome-signal { padding: 4px 7px; border: 1px solid rgba(66, 227, 164, .17); border-radius: 5px; color: #a9eed4; background: rgba(66, 227, 164, .055); font-family: var(--mono); font-size: 6.5px; white-space: nowrap; }
 .outcome-signal.is-warning { border-color: rgba(255, 181, 71, .18); color: #f4d39e; background: rgba(255, 181, 71, .05); }
+/* --------------------------------------------------------------------------
+ * Readability pass v2
+ * Designed for an IDE/browser content area around 1600-1920 px wide.
+ * Do not scale the whole canvas: use native px sizes and scroll when needed.
+ * ------------------------------------------------------------------------ */
+html, body { height: auto; min-height: 100%; overflow: auto; }
+.viewport { width: 100%; height: auto; min-height: 100vh; overflow: visible; }
+.app-shell {
+  width: 100%; height: auto; min-height: 100vh; padding: 22px 26px 26px;
+  transform: none !important;
+}
+.topbar { height: 72px; flex-basis: 72px; }
+.brand-mark { width: 50px; height: 50px; margin-right: 15px; }
+.brand-mark svg { width: 28px; height: 28px; }
+.brand-copy h1 { font-size: 28px; }
+.eyebrow, .section-kicker { font-size: 11px; letter-spacing: .13em; }
+.top-status { font-size: 13px; gap: 9px; }
+.top-status b, .clock { font-size: 15px; }
+.topbar-center { height: 42px; padding: 0 20px; gap: 18px; }
+.topbar-right { gap: 20px; }
+.shift-chip { font-size: 11px; }
+.clock { font-size: 23px; }
+.date, .operator span { font-size: 10px; }
+.operator b { font-size: 13px; }
+.avatar { width: 38px; height: 38px; font-size: 15px; }
+.dashboard-grid { margin-top: 16px; grid-template-rows: 680px 370px; gap: 16px; }
+.card-head h2 { font-size: 21px; }
+.compact-head h2 { font-size: 19px; }
+.controller-card, .reset-card { padding: 20px; }
+.incident-card { padding: 21px 23px; }
+.policy-card, .evidence-card { padding: 18px 20px; }
+.device-identity { height: 68px; padding: 10px 12px; }
+.device-icon { width: 43px; height: 43px; }
+.device-model { font-size: 18px; }
+.device-name { font-size: 10.5px; }
+.device-addr { font-size: 10px; }
+.plc-health-row { height: 68px; }
+.health-metric { padding: 10px 11px; }
+.health-metric span { font-size: 10.5px; }
+.health-metric b { font-size: 15px; }
+.health-metric small { font-size: 9px; }
+.rack-labels { font-size: 10.5px; margin-top: 12px; }
+.rack-labels span:last-child { font-size: 9.5px; }
+.io-rack { height: 78px; gap: 7px; }
+.io-module { padding: 9px 7px 7px; }
+.io-module svg { width: 22px; height: 22px; }
+.io-module b { font-size: 11px; }
+.io-module span { font-size: 9px; }
+.loop-title { height: 27px; margin-top: 11px; font-size: 10.5px; }
+.loop-live { font-size: 9.5px !important; }
+.safety-loop { height: 102px; gap: 14px; padding-top: 11px; }
+.loop-node__icon { width: 36px; height: 36px; }
+.loop-node__icon svg { width: 19px; height: 19px; }
+.loop-node:not(:last-child)::after { top: 24px; }
+.loop-node:not(:last-child)::before { top: 21px; }
+.loop-node b { margin-top: 7px; font-size: 9.5px; }
+.loop-node span { font-size: 9px; }
+.task-grid { height: 68px; margin-top: 10px; gap: 7px; }
+.task-cell { padding: 9px; }
+.task-cell span { font-size: 8.5px; }
+.task-cell b { font-size: 12px; }
+.task-cell small { font-size: 8px; }
+.card-footnote { height: 40px; font-size: 9.5px; }
+.card-footnote b { font-size: 8.5px; }
+.incident-heading h2 { font-size: 23px; }
+.event-level { width: 54px; height: 54px; font-size: 21px; }
+.incident-meta .event-id { font-size: 9.5px; }
+.live-badge { font-size: 10px; }
+.incident-summary { height: 92px; margin-top: 15px; }
+.summary-cell { padding: 14px 16px; }
+.summary-label { font-size: 10px; }
+.summary-cell strong { margin-top: 8px; font-size: 14px; }
+.summary-cell small { margin-top: 6px; font-size: 9px; }
+.summary-cell--accent strong { font-size: 20px; }
+.phase-wrap { height: 116px; margin-top: 14px; padding: 14px 18px 0; }
+.phase-track { height: 86px; }
+.phase-node { width: 32px; height: 32px; }
+.phase-node svg { width: 16px; height: 16px; }
+.phase-track::before, .phase-progress-line { top: 15px; }
+.phase-step b { margin-top: 9px; font-size: 11px; }
+.phase-step span { margin-top: 4px; font-size: 8.5px; }
+.action-head { height: 56px; }
+.action-head h3 { font-size: 13px; }
+.action-head p { font-size: 9px; }
+.action-legend { font-size: 9px; gap: 14px; }
+.action-grid { height: 248px; gap: 10px; }
+.action-item { padding: 13px 13px 11px; }
+.action-item__icon { width: 32px; height: 32px; flex-basis: 32px; }
+.action-item__icon svg { width: 17px; height: 17px; }
+.action-item__title b { font-size: 12px; }
+.action-item__title span { margin-top: 4px; font-size: 8.5px; }
+.action-state { width: 20px; height: 20px; flex-basis: 20px; }
+.action-state svg { width: 13px; height: 13px; }
+.action-item__bottom { margin-top: 14px; }
+.action-value b { font-size: 12.5px; }
+.action-value span { margin-top: 4px; font-size: 8.3px; }
+.action-latency { font-size: 8.5px; }
+.action-latency b { font-size: 10px; }
+.incident-outcome { height: 46px; margin-top: 8px; padding: 0 13px; }
+.incident-outcome__lock { font-size: 10px; }
+.incident-outcome__note { font-size: 8.5px; }
+.outcome-signal { padding: 5px 8px; font-size: 8px; }
+.lock-state { font-size: 9.5px; padding: 6px 9px; }
+.restart-progress { height: 96px; margin-top: 13px; padding: 9px 13px; }
+.progress-ring { width: 70px; height: 70px; flex-basis: 70px; }
+.progress-ring b { font-size: 17px; }
+.progress-ring span { font-size: 7px; }
+.restart-copy h3 { font-size: 15px; }
+.restart-copy p { font-size: 9px; }
+.condition-list { margin-top: 11px; gap: 6px; }
+.condition-item { min-height: 40px; padding: 6px 9px; }
+.condition-check { width: 22px; height: 22px; flex-basis: 22px; }
+.condition-copy b { font-size: 10.5px; }
+.condition-copy span { font-size: 8px; }
+.condition-status { font-size: 8.5px; }
+.authorize-button { height: 36px; margin-top: 9px; font-size: 9.5px; }
+.reset-button { height: 56px; margin-top: 9px; }
+.reset-button span { font-size: 12px; }
+.reset-button small { font-size: 7.5px; }
+.blocked-title { font-size: 9.5px; }
+.blocked-chip { padding: 5px 7px; font-size: 8px; }
+.sequence-head { font-size: 8.5px; }
+.sequence-step { font-size: 7.5px; }
+.policy-table-head { height: 28px; font-size: 8.5px; }
+.policy-row { padding: 9px 11px; }
+.policy-level { width: 34px; height: 34px; flex-basis: 34px; font-size: 11px; }
+.policy-name b { font-size: 10.5px; }
+.policy-name span { font-size: 7.7px; }
+.policy-action-chip { padding: 4px 6px; font-size: 8px; }
+.policy-timing b { font-size: 10px; }
+.policy-timing span { font-size: 7.7px; }
+.evidence-total span { font-size: 9.5px; }
+.evidence-total b { font-size: 23px; }
+.evidence-track { min-height: 160px; padding-top: 24px; }
+.evidence-track::before { top: 50px; }
+.evidence-node::before { width: 11px; height: 11px; margin-top: 7px; }
+.evidence-time { margin-top: 14px; font-size: 9px; }
+.evidence-node b { margin-top: 9px; font-size: 10.5px; }
+.evidence-node small { margin-top: 5px; font-size: 8px; max-width: 145px; }
+.evidence-footer { height: 108px; }
+.evidence-stat { padding: 10px 12px; }
+.evidence-stat span { font-size: 9px; }
+.evidence-stat b { font-size: 16px; }
+.evidence-stat small { font-size: 8px; }
+.audit-button { height: 40px; font-size: 9.5px; }
+.safety-console-back { font-size: 14px; padding: 10px 17px; }
+.toast { font-size: 12px; }
+@media (max-width: 1500px) {
+  .app-shell { padding: 18px 20px 22px; }
+  .dashboard-grid { grid-template-rows: 660px 360px; }
+  .brand-copy h1 { font-size: 25px; }
+  .topbar-center { gap: 13px; padding-inline: 14px; }
+  .shift-chip { display: none; }
+  .card-head h2 { font-size: 19px; }
+  .action-item__title b { font-size: 11px; }
+  .summary-cell strong { font-size: 13px; }
+}
+/* --------------------------------------------------------------------------
+ * Factory HMI readability pass v3
+ * Minimum body text is intentionally kept around 13px at native size.
+ * ------------------------------------------------------------------------ */
+html, body { overflow: auto; }
+.viewport { overflow: visible; }
+.app-shell { min-width: 1500px; padding: 24px 30px 34px; }
+.topbar { height: 84px; flex-basis: 84px; }
+.brand-block { min-width: 610px; }
+.brand-mark { width: 56px; height: 56px; margin-right: 17px; border-radius: 14px; }
+.brand-mark svg { width: 31px; height: 31px; }
+.brand-copy h1 { margin-top: 5px; font-size: 32px; }
+.eyebrow, .section-kicker { font-size: 12px; letter-spacing: .12em; }
+.topbar-center { height: 48px; padding: 0 22px; gap: 19px; border-radius: 12px; }
+.top-status { font-size: 15px; gap: 10px; }
+.top-status b { font-size: 16px; }
+.mini-label { font-size: 11px; }
+.clock { font-size: 27px; }
+.date { font-size: 11px; }
+.shift-chip { padding: 10px 13px; font-size: 12px; }
+.shift-chip b { font-size: 14px; }
+.operator { gap: 11px; }
+.avatar { width: 43px; height: 43px; font-size: 17px; }
+.operator b { font-size: 15px; }
+.operator span { font-size: 11px; }
+.dashboard-grid { margin-top: 20px; grid-template-rows: 870px 500px; gap: 20px; }
+.card { border-radius: 18px; }
+.card-head h2 { margin-top: 6px; font-size: 25px; }
+.compact-head h2 { font-size: 23px; }
+.controller-card, .reset-card { padding: 23px; }
+.incident-card { padding: 24px 26px; }
+.policy-card, .evidence-card { padding: 22px 24px; }
+.state-pill { padding: 8px 11px; font-size: 13px; border-radius: 8px; }
+.device-identity { height: 82px; padding: 12px 14px; border-radius: 13px; }
+.device-icon { width: 50px; height: 50px; margin-right: 13px; }
+.device-icon svg { width: 28px; height: 28px; }
+.device-model { font-size: 21px; }
+.device-name { margin-top: 4px; font-size: 12px; }
+.device-addr { font-size: 12px; }
+.plc-health-row { height: 82px; gap: 9px; margin-top: 10px; }
+.health-metric { padding: 12px 13px; border-radius: 10px; }
+.health-metric span { font-size: 13px; }
+.health-metric b { margin-top: 5px; font-size: 19px; }
+.health-metric small { margin-top: 3px; font-size: 11px; }
+.rack-labels { height: 30px; margin-top: 15px; font-size: 13px; }
+.rack-labels span:last-child { font-size: 12px; }
+.io-rack { height: 96px; gap: 9px; }
+.io-module { padding: 12px 8px 9px; border-radius: 10px; }
+.io-module svg { width: 27px; height: 27px; }
+.io-module b { margin-top: 5px; font-size: 13px; }
+.io-module span { margin-top: 3px; font-size: 11px; }
+.loop-title { height: 34px; margin-top: 14px; font-size: 13px; }
+.loop-live { font-size: 11px !important; }
+.safety-loop { height: 128px; padding: 15px 10px 0; border-radius: 12px; gap: 15px; }
+.loop-node__icon { width: 44px; height: 44px; border-radius: 10px; }
+.loop-node__icon svg { width: 23px; height: 23px; }
+.loop-node:not(:last-child)::after { top: 30px; left: calc(50% + 28px); width: calc(100% - 34px); }
+.loop-node:not(:last-child)::before { top: 27px; right: 11px; width: 7px; height: 7px; }
+.loop-node b { margin-top: 9px; font-size: 12px; }
+.loop-node span { margin-top: 4px; font-size: 11px; }
+.task-grid { height: 82px; margin-top: 12px; gap: 9px; }
+.task-cell { padding: 11px; border-radius: 10px; }
+.task-cell span { font-size: 10px; }
+.task-cell b { margin-top: 4px; font-size: 15px; }
+.task-cell small { margin-top: 3px; font-size: 10px; }
+.card-footnote { height: 48px; margin: 12px -23px 0; padding: 0 23px; font-size: 11px; }
+.card-footnote svg { width: 17px; height: 17px; }
+.card-footnote b { font-size: 10px; }
+.event-level { width: 62px; height: 62px; font-size: 24px; border-radius: 14px; }
+.incident-heading { gap: 16px; }
+.incident-heading h2 { font-size: 27px; }
+.event-id { font-size: 11px; }
+.live-badge { padding: 7px 10px; font-size: 12px; }
+.incident-summary { height: 112px; margin-top: 18px; border-radius: 12px; }
+.summary-cell { padding: 17px 19px; }
+.summary-label { font-size: 12px; }
+.summary-cell strong { margin-top: 10px; font-size: 17px; }
+.summary-cell small { margin-top: 7px; font-size: 11px; }
+.summary-cell--accent strong { font-size: 25px; }
+.phase-wrap { height: 144px; margin-top: 17px; padding: 18px 20px 0; border-radius: 12px; }
+.phase-track { height: 107px; }
+.phase-track::before, .phase-progress-line { top: 18px; }
+.phase-node { width: 40px; height: 40px; }
+.phase-node svg { width: 20px; height: 20px; }
+.phase-step b { margin-top: 11px; font-size: 14px; }
+.phase-step span { margin-top: 5px; font-size: 11px; }
+.action-head { height: 68px; }
+.action-head h3 { font-size: 16px; }
+.action-head p { margin-top: 6px; font-size: 11px; }
+.action-legend { font-size: 11px; gap: 17px; }
+.legend-dot { width: 7px; height: 7px; }
+.action-grid { height: 320px; gap: 12px; }
+.action-item { padding: 16px 16px 14px; border-radius: 11px; }
+.action-item::before { left: 15px; right: 15px; height: 2px; }
+.action-item__top { gap: 10px; }
+.action-item__icon { width: 40px; height: 40px; flex-basis: 40px; border-radius: 9px; }
+.action-item__icon svg { width: 21px; height: 21px; }
+.action-item__title b { font-size: 15px; }
+.action-item__title span { margin-top: 5px; font-size: 10px; }
+.action-state { width: 25px; height: 25px; flex-basis: 25px; }
+.action-state svg { width: 16px; height: 16px; }
+.action-item__bottom { margin-top: 19px; }
+.action-value b { font-size: 16px; }
+.action-value span { margin-top: 5px; font-size: 10px; }
+.action-latency { font-size: 10px; }
+.action-latency b { margin-bottom: 4px; font-size: 12px; }
+.incident-outcome { height: 58px; margin-top: 10px; padding: 0 16px; border-radius: 10px; }
+.incident-outcome__lock { gap: 8px; font-size: 12px; }
+.incident-outcome__lock svg { width: 18px; height: 18px; }
+.incident-outcome__note { font-size: 10px; }
+.outcome-signal { padding: 6px 9px; font-size: 10px; }
+.lock-state { gap: 7px; padding: 8px 10px; font-size: 12px; }
+.lock-state svg { width: 16px; height: 16px; }
+.restart-progress { height: 130px; margin-top: 17px; padding: 12px 15px; border-radius: 12px; gap: 17px; }
+.progress-ring { width: 92px; height: 92px; flex-basis: 92px; }
+.progress-ring b { font-size: 22px; }
+.progress-ring span { margin-top: 3px; font-size: 9px; }
+.restart-copy h3 { margin-top: 5px; font-size: 19px; }
+.restart-copy .section-kicker { font-size: 11px; }
+.restart-copy p { margin-top: 6px; font-size: 11px; line-height: 1.6; }
+.condition-list { margin-top: 15px; gap: 8px; }
+.condition-item { min-height: 54px; padding: 8px 11px; border-radius: 9px; gap: 10px; }
+.condition-check { width: 29px; height: 29px; flex-basis: 29px; }
+.condition-check svg { width: 15px; height: 15px; }
+.condition-copy b { font-size: 14px; }
+.condition-copy span { margin-top: 4px; font-size: 10px; }
+.condition-status { font-size: 11px; }
+.authorize-button { height: 46px; margin-top: 12px; padding: 0 14px; border-radius: 9px; font-size: 13px; gap: 9px; }
+.authorize-button svg { width: 18px; height: 18px; }
+.reset-button { height: 70px; margin-top: 11px; padding: 0 15px; grid-template-columns: 36px 1fr; column-gap: 11px; border-radius: 10px; }
+.reset-button svg { width: 31px; height: 31px; }
+.reset-button span { font-size: 15px; }
+.reset-button small { margin-top: 5px; font-size: 9px; }
+.blocked-section { margin-top: 13px; padding-top: 12px; }
+.blocked-title { gap: 8px; font-size: 12px; }
+.blocked-title svg { width: 17px; height: 17px; }
+.blocked-actions { margin-top: 10px; gap: 7px; }
+.blocked-chip { padding: 6px 9px; font-size: 10px; border-radius: 6px; }
+.recovery-sequence { padding-top: 12px; }
+.sequence-head { font-size: 10px; }
+.sequence-head b { font-size: 10px; }
+.sequence-track { margin-top: 10px; }
+.sequence-step { padding-top: 17px; font-size: 9px; }
+.sequence-step::before { top: 3px; width: 8px; height: 8px; }
+.sequence-step:not(:last-child)::after { top: 6px; }
+.policy-hint { font-size: 10px; }
+.policy-table-head { height: 34px; margin-top: 10px; font-size: 10px; }
+.policy-list { margin-top: 8px; gap: 8px; }
+.policy-row { padding: 12px 13px; border-radius: 9px; }
+.policy-level { width: 43px; height: 43px; flex-basis: 43px; font-size: 14px; border-radius: 8px; }
+.policy-trigger { gap: 11px; }
+.policy-name b { font-size: 13px; }
+.policy-name span { margin-top: 4px; font-size: 9.5px; }
+.policy-actions { padding-left: 20px; gap: 6px; }
+.policy-action-chip { padding: 5px 7px; font-size: 10.5px; border-radius: 5px; }
+.policy-timing b { font-size: 12px; }
+.policy-timing span { margin-top: 4px; font-size: 9.5px; }
+.evidence-total span { font-size: 12px; }
+.evidence-total b { font-size: 30px; }
+.evidence-track { min-height: 250px; padding: 31px 24px 0; border-radius: 12px; }
+.evidence-track::before { top: 66px; }
+.evidence-node::before { width: 14px; height: 14px; margin-top: 9px; border-width: 3px; }
+.evidence-time { margin-top: 19px; font-size: 12px; }
+.evidence-node b { margin-top: 11px; font-size: 14px; }
+.evidence-node small { margin-top: 7px; font-size: 10.5px; max-width: 170px; line-height: 1.55; }
+.evidence-footer { height: 150px; padding-top: 16px; }
+.evidence-stats { gap: 10px; }
+.evidence-stat { padding: 13px 15px; border-radius: 9px; }
+.evidence-stat span { font-size: 11px; }
+.evidence-stat b { margin-top: 6px; font-size: 22px; }
+.evidence-stat small { margin-top: 5px; font-size: 10px; }
+.audit-button { height: 49px; padding: 0 16px; font-size: 12px; border-radius: 9px; }
+.audit-button svg { width: 18px; height: 18px; }
+.toast { font-size: 14px; padding: 13px 19px; }
+@media (max-width: 1700px) {
+  .app-shell { padding: 20px 24px 28px; }
+  .dashboard-grid { grid-template-rows: 850px 490px; }
+  .brand-copy h1 { font-size: 29px; }
+  .topbar-center { gap: 13px; padding-inline: 15px; }
+  .shift-chip { display: none; }
+  .card-head h2 { font-size: 23px; }
+  .incident-heading h2 { font-size: 24px; }
+  .summary-cell strong { font-size: 15px; }
+  .action-item__title b { font-size: 14px; }
+  .policy-action-chip { font-size: 10px; }
+}
+/* Keep action names readable without ellipsis in the factory version. */
+.action-item__title b,
+.action-item__title span {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+.action-item__title b { line-height: 1.28; }
+.action-item__title span { line-height: 1.35; }
+.action-item__title { padding-top: 1px; }
+/* --------------------------------------------------------------------------
+ * Responsive HMI layout
+ * Desktop first, then scales its information architecture for control-room
+ * monitors instead of uniformly shrinking or enlarging the whole canvas.
+ * ------------------------------------------------------------------------ */
+.app-shell { width: 100%; min-width: 1180px; }
+@media (max-width: 1799px) {
+  .app-shell { padding: 18px 22px 30px; }
+  .topbar { height: 78px; flex-basis: 78px; }
+  .brand-block { min-width: 0; }
+  .brand-copy h1 { font-size: 29px; }
+  .topbar-center { height: 44px; padding-inline: 16px; gap: 13px; }
+  .topbar-center .top-status:first-child { display: none; }
+  .topbar-center .top-divider:first-of-type { display: none; }
+  .clock { font-size: 23px; }
+  .dashboard-grid { margin-top: 16px; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: none; gap: 16px; align-items: start; }
+  .controller-card { grid-column: span 4; height: 790px; }
+  .incident-card { grid-column: span 8; height: 790px; }
+  .reset-card { grid-column: span 4; height: 640px; }
+  .policy-card { grid-column: span 8; height: 640px; }
+  .evidence-card { grid-column: 1 / -1; height: 500px; }
+  .action-grid { height: 292px; }
+  .phase-wrap { height: 132px; }
+  .incident-summary { height: 104px; }
+  .policy-list { height: calc(100% - 74px); }
+  .policy-row { min-height: 0; }
+}
+@media (max-width: 1320px) {
+  .topbar-center { display: none; }
+  .controller-card { grid-column: span 5; }
+  .incident-card { grid-column: span 7; }
+  .reset-card { grid-column: span 5; }
+  .policy-card { grid-column: span 7; }
+  .policy-actions { gap: 4px; }
+  .policy-action-chip { font-size: 9.5px; }
+}
+@media (max-width: 980px) {
+  html, body { overflow-x: auto; }
+  .app-shell { min-width: 900px; }
+  .controller-card, .incident-card, .reset-card, .policy-card, .evidence-card { grid-column: 1 / -1; height: auto; min-height: 620px; }
+  .action-grid { height: 330px; }
+  .evidence-card { min-height: 460px; }
+}
+@media (min-width: 2200px) {
+  .app-shell { padding: 22px 30px 24px; }
+  .topbar { height: 82px; flex-basis: 82px; }
+  .brand-copy h1 { font-size: 36px; }
+  .card-head h2 { font-size: 28px; }
+  .incident-heading h2 { font-size: 31px; }
+  .dashboard-grid { grid-template-rows: 780px 450px; gap: 18px; margin-top: 16px; }
+  .controller-card { grid-column: span 3; }
+  .incident-card { grid-column: span 6; }
+  .reset-card { grid-column: span 3; }
+  .policy-card { grid-column: span 5; }
+  .evidence-card { grid-column: span 7; }
+  .incident-summary { height: 100px; }
+  .phase-wrap { height: 124px; padding-top: 14px; }
+  .phase-track { height: 92px; }
+  .action-head { height: 60px; }
+  .action-grid { height: 280px; }
+  .action-item { padding: 13px 14px 11px; }
+  .action-item__bottom { margin-top: 14px; }
+  .incident-outcome { height: 50px; }
+  .policy-table-head { height: 31px; }
+  .policy-list { margin-top: 6px; gap: 6px; }
+  .policy-row { padding-block: 10px; }
+  .policy-level { width: 39px; height: 39px; flex-basis: 39px; }
+  .condition-item { min-height: 51px; }
+  .evidence-track { min-height: 190px; }
+  .evidence-footer { height: 130px; }
+}

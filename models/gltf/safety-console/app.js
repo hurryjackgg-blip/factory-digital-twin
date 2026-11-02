@@ -792,11 +792,10 @@ function updateClock() {
 }
 
 function fitShell() {
+  // Use native CSS pixels for readability. The browser page scrolls if needed,
+  // instead of shrinking all labels when the host viewport is smaller than 1920px.
   const shell = byId("appShell");
-  const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
-  const offsetX = (window.innerWidth - 1920 * scale) / 2;
-  const offsetY = (window.innerHeight - 1080 * scale) / 2;
-  shell.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+  shell.style.transform = "none";
 }
 
 function bindEvents() {
