@@ -1,0 +1,62 @@
+[
+  {
+    "id": "silo",
+    "archive": "E:\\System_Folder\\Downloads\\BaiduNetdiskDownload\\015--流水线生产线设备99\\自动化生产线用16工位旋转料仓.zip",
+    "entries": [
+      {
+        "source_entry": "╫╘╢»╗»╔·▓·╧▀╙├16╣ñ╬╗╨²╫¬┴╧▓╓/╫╘╢»╗»╔·▓·╧▀╙├16╣ñ╬╗╨²╫¬┴╧▓╓ú¿═╢▓·╔Φ▒╕ú¼╘¡┤┤ú⌐/═╝╓╜/16╣ñ╬╗┴╧▓╓╫▄│╔.STEP",
+        "file": "精细CAD建模\\source\\supplement\\silo\\silo.step",
+        "bytes": 43556390,
+        "sha256": "0a5751a0879d6b5bf4a29b0c2dfe2ecf437bcc1f8e7379eee168b774193c8ca0"
+      }
+    ]
+  },
+  {
+    "id": "rotary",
+    "archive": "E:\\System_Folder\\Downloads\\BaiduNetdiskDownload\\015--流水线生产线设备99\\转盘式组装线.zip",
+    "entries": [
+      {
+        "source_entry": "╫¬┼╠╩╜╫Θ╫░╧▀/1.stp",
+        "file": "精细CAD建模\\source\\supplement\\rotary\\rotary.stp",
+        "bytes": 17717906,
+        "sha256": "b81c383ff43af7ae977e320f049c592ee1db42fe1aa2b2aee102b6d00d70ceff"
+      }
+    ]
+  },
+  {
+    "id": "accessories",
+    "archive": "E:\\System_Folder\\Downloads\\BaiduNetdiskDownload\\015--流水线生产线设备99\\【STP】【转】流水线配件.zip",
+    "entries": [
+      {
+        "source_entry": "í╛STPí┐í╛╫¬í┐┴≈╦«╧▀┼Σ╝■/┴≈╦«╧▀┼Σ╝■/┴≈╦«╧▀┼Σ╝■.stp",
+        "file": "精细CAD建模\\source\\supplement\\accessories\\accessories.stp",
+        "bytes": 4031129,
+        "sha256": "561cc75ae8d5343a79809256acd66a8701bdc2d7a801018cf281f6ff6d172a6f"
+      }
+    ]
+  },
+  {
+    "id": "belt",
+    "archive": "E:\\System_Folder\\Downloads\\BaiduNetdiskDownload\\015--流水线生产线设备99\\皮带输送生产线3D模型图纸 PROE设计 附igs stp格式.zip",
+    "entries": [
+      {
+        "source_entry": "╞ñ┤°╩Σ╦═╔·▓·╧▀3D─ú╨══╝╓╜ PROE╔Φ╝╞ ╕╜igs stp╕±╩╜/╞ñ┤°╩Σ╦═╔·▓·╧▀/step╕±╩╜/pd-sspt-zu_asm.stp",
+        "file": "精细CAD建模\\source\\supplement\\belt\\belt.stp",
+        "bytes": 4104961,
+        "sha256": "bbaca3ea102b47caead237bcdbc9879f83cf2730274c34c06520e8e2a599bf77"
+      }
+    ]
+  },
+  {
+    "id": "assembly",
+    "archive": "E:\\System_Folder\\Downloads\\BaiduNetdiskDownload\\015--流水线生产线设备99\\【STP】【转】某自动化生产流水线.zip",
+    "entries": [
+      {
+        "source_entry": "í╛STPí┐í╛╫¬í┐─│╫╘╢»╗»╔·▓·┴≈╦«╧▀/─│╫╘╢»╗»╔·▓·┴≈╦«╧▀/─│╫╘╢»╗»╔·▓·┴≈╦«╧▀.STEP",
+        "file": "精细CAD建模\\source\\supplement\\assembly\\assembly.step",
+        "bytes": 77268021,
+        "sha256": "3193500016107c2294682b21a51084c46bc5712a616f21f902ed0274c4be6f69"
+      }
+    ]
+  }
+]

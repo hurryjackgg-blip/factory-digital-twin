@@ -1,0 +1,143 @@
+{
+  "file": "E:\\System_Folder\\Desktop\\model\\精细CAD建模\\完整厂房_连续工艺联动.blend",
+  "blender_version": "5.2.3 LTS",
+  "frames": [
+    1,
+    6337
+  ],
+  "fps": 24,
+  "units": {
+    "system": "METRIC",
+    "scale_length": 1.0
+  },
+  "objects": 7221,
+  "meshes": 4579,
+  "collections": [
+    {
+      "name": "01 · 输送与支撑系统",
+      "objects": 320
+    },
+    {
+      "name": "02 · TP80 高速机器人",
+      "objects": 18
+    },
+    {
+      "name": "03 · UR 协作机器人",
+      "objects": 82
+    },
+    {
+      "name": "04 · 双泵增压机组",
+      "objects": 65
+    },
+    {
+      "name": "05 · 双立式循环泵",
+      "objects": 112
+    },
+    {
+      "name": "06 · 上游设备",
+      "objects": 61
+    },
+    {
+      "name": "07 · 卧式泵测试台",
+      "objects": 14
+    },
+    {
+      "name": "08 · 末端电机工位",
+      "objects": 14
+    },
+    {
+      "name": "09 · 悬臂吊与提升装置",
+      "objects": 6
+    },
+    {
+      "name": "10 · 定位夹持机构",
+      "objects": 43
+    },
+    {
+      "name": "11 · 夹具驱动减速机",
+      "objects": 8
+    },
+    {
+      "name": "CAD | accessories",
+      "objects": 245
+    },
+    {
+      "name": "CAD | assembly",
+      "objects": 1220
+    },
+    {
+      "name": "CAD | belt",
+      "objects": 159
+    },
+    {
+      "name": "CAD | silo",
+      "objects": 1354
+    },
+    {
+      "name": "CAD | 真实设备 · 按装配整理",
+      "objects": 765
+    },
+    {
+      "name": "Continuous | 连续工单与桁架交接 · 项目适配",
+      "objects": 93
+    },
+    {
+      "name": "Environment | 工业装配车间 · 补建",
+      "objects": 7
+    },
+    {
+      "name": "Extension | 泵组测试与吊装联动",
+      "objects": 276
+    },
+    {
+      "name": "Hall | CAD柱网与梁板",
+      "objects": 165
+    },
+    {
+      "name": "Hall | CAD设备机构动作",
+      "objects": 18
+    },
+    {
+      "name": "Hall | 仓储备件与检修",
+      "objects": 744
+    },
+    {
+      "name": "Hall | 地坪道路与标识",
+      "objects": 75
+    },
+    {
+      "name": "Hall | 墙体门窗与屋面",
+      "objects": 457
+    },
+    {
+      "name": "Hall | 控制与配电附属用房",
+      "objects": 248
+    },
+    {
+      "name": "Hall | 机电消防与照明",
+      "objects": 760
+    },
+    {
+      "name": "Motion | TP80 · CAD 轴心",
+      "objects": 4
+    },
+    {
+      "name": "Motion | 联动控制与工序",
+      "objects": 8
+    },
+    {
+      "name": "Product | CAD 电机工件与托盘",
+      "objects": 126
+    },
+    {
+      "name": "Studio | 展示灯光与地面",
+      "objects": 5
+    },
+    {
+      "name": "Supplement | 工艺与安全设施 · 补建",
+      "objects": 371
+    }
+  ],
+  "external_resources": [],
+  "unpacked_dependencies": []
+}
