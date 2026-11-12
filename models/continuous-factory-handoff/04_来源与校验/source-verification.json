@@ -1,0 +1,9 @@
+{
+  "source": "motor-production-line.step",
+  "bytes": 145981250,
+  "sha256": "77317e1518cfb9ad27ecee998f9416478a9264a0c0cfcd781a0c073330fb60ad",
+  "schema": " 'AUTOMOTIVE_DESIGN' ",
+  "product_records": 611,
+  "assembly_usage_records": 278,
+  "rgb_records": 9525
+}

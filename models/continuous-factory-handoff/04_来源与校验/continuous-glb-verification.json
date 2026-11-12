@@ -1,0 +1,65 @@
+[
+  {
+    "file": "motor-production-core",
+    "unchanged_meshes": 1414,
+    "unaltered_geometry_buffers": 5153,
+    "animations": 78,
+    "full_264_second_timeline": true
+  },
+  {
+    "file": "assets-overview/silo-active",
+    "unchanged_meshes": 1353,
+    "unaltered_geometry_buffers": 4059,
+    "animations": 16,
+    "full_264_second_timeline": true
+  },
+  {
+    "file": "assets-overview/assembly-active",
+    "unchanged_meshes": 1219,
+    "unaltered_geometry_buffers": 3657,
+    "animations": 64,
+    "full_264_second_timeline": true
+  },
+  {
+    "file": "assets-overview/accessories-active",
+    "unchanged_meshes": 245,
+    "unaltered_geometry_buffers": 777,
+    "animations": 3,
+    "full_264_second_timeline": true
+  },
+  {
+    "file": "assets-overview/belt-active",
+    "unchanged_meshes": 182,
+    "unaltered_geometry_buffers": 570,
+    "animations": 1,
+    "full_264_second_timeline": true
+  },
+  {
+    "file": "assets/silo-active",
+    "unchanged_meshes": 1353,
+    "unaltered_geometry_buffers": 4059,
+    "animations": 16,
+    "full_264_second_timeline": true
+  },
+  {
+    "file": "assets/assembly-active",
+    "unchanged_meshes": 1219,
+    "unaltered_geometry_buffers": 3657,
+    "animations": 64,
+    "full_264_second_timeline": true
+  },
+  {
+    "file": "assets/accessories-active",
+    "unchanged_meshes": 245,
+    "unaltered_geometry_buffers": 735,
+    "animations": 3,
+    "full_264_second_timeline": true
+  },
+  {
+    "file": "assets/belt-active",
+    "unchanged_meshes": 182,
+    "unaltered_geometry_buffers": 570,
+    "animations": 60,
+    "full_264_second_timeline": true
+  }
+]

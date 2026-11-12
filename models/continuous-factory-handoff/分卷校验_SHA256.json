@@ -1,0 +1,56 @@
+[
+  {
+    "original": "01_主模型/完整厂房_连续工艺联动.blend",
+    "bytes": 422903702,
+    "sha256": "402cd0dbe782c93e0be962e0914d6c405dcd82a5655744f732307eeb025aa634",
+    "parts": [
+      {
+        "file": "models/continuous-factory-handoff/01_主模型/完整厂房_连续工艺联动.blend.part-001",
+        "bytes": 83886080,
+        "sha256": "466f0194af6a2a8f770f79e20c74c1c347e4589d8079f0b8751751ecf6514a8a"
+      },
+      {
+        "file": "models/continuous-factory-handoff/01_主模型/完整厂房_连续工艺联动.blend.part-002",
+        "bytes": 83886080,
+        "sha256": "ef57592041a532c20fa804589762d596e05f949ba598d21c4e9e5cd2ca44a34e"
+      },
+      {
+        "file": "models/continuous-factory-handoff/01_主模型/完整厂房_连续工艺联动.blend.part-003",
+        "bytes": 83886080,
+        "sha256": "f9dc7b3f8a7c24dc9a59a260efb22e5b102a1c23793eb1339bbe54427c125fff"
+      },
+      {
+        "file": "models/continuous-factory-handoff/01_主模型/完整厂房_连续工艺联动.blend.part-004",
+        "bytes": 83886080,
+        "sha256": "96b21bfef3af965057ebc7f48f458b2dc62ddd85b2b8287210d4e74edcac9c1b"
+      },
+      {
+        "file": "models/continuous-factory-handoff/01_主模型/完整厂房_连续工艺联动.blend.part-005",
+        "bytes": 83886080,
+        "sha256": "903cc8c6c115293565cc67ea32300adf5ecb2fd24aeee6bf63e98b64911a3022"
+      },
+      {
+        "file": "models/continuous-factory-handoff/01_主模型/完整厂房_连续工艺联动.blend.part-006",
+        "bytes": 3473302,
+        "sha256": "7726dd0f73be9f5fe135296481ac6cbc33cd49fbe8bcb9086ef7796054464605"
+      }
+    ]
+  },
+  {
+    "original": "02_CAD源图/01_原电机生产线/motor-production-line.step",
+    "bytes": 145981250,
+    "sha256": "77317e1518cfb9ad27ecee998f9416478a9264a0c0cfcd781a0c073330fb60ad",
+    "parts": [
+      {
+        "file": "models/continuous-factory-handoff/02_CAD源图/01_原电机生产线/motor-production-line.step.part-001",
+        "bytes": 83886080,
+        "sha256": "1dce02bdbea1d2fcc2b1fcdde1f97d58f6a7a3d25210bda0e153869f326e5637"
+      },
+      {
+        "file": "models/continuous-factory-handoff/02_CAD源图/01_原电机生产线/motor-production-line.step.part-002",
+        "bytes": 62095170,
+        "sha256": "1ba076b5c3b60ec8df0bfd328e19a67b5165273af39692bdf939a8c57d7500ab"
+      }
+    ]
+  }
+]

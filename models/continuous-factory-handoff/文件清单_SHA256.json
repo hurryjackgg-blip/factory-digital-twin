@@ -1,0 +1,142 @@
+[
+  {
+    "file": "00_交接说明.md",
+    "bytes": 4417,
+    "sha256": "7da0855c0504f052d53d50b0ae90088c0ce06d17fb497e2a573f8d52fd981121"
+  },
+  {
+    "file": "01_主模型/完整厂房_连续工艺联动.blend",
+    "bytes": 422903702,
+    "sha256": "402cd0dbe782c93e0be962e0914d6c405dcd82a5655744f732307eeb025aa634"
+  },
+  {
+    "file": "02_CAD源图/01_原电机生产线/motor-production-line.step",
+    "bytes": 145981250,
+    "sha256": "77317e1518cfb9ad27ecee998f9416478a9264a0c0cfcd781a0c073330fb60ad"
+  },
+  {
+    "file": "02_CAD源图/02_16工位料仓/silo.step",
+    "bytes": 43556390,
+    "sha256": "0a5751a0879d6b5bf4a29b0c2dfe2ecf437bcc1f8e7379eee168b774193c8ca0"
+  },
+  {
+    "file": "02_CAD源图/03_自动化七工位/assembly.step",
+    "bytes": 77268021,
+    "sha256": "3193500016107c2294682b21a51084c46bc5712a616f21f902ed0274c4be6f69"
+  },
+  {
+    "file": "02_CAD源图/04_气动配件模块/accessories.stp",
+    "bytes": 4031129,
+    "sha256": "561cc75ae8d5343a79809256acd66a8701bdc2d7a801018cf281f6ff6d172a6f"
+  },
+  {
+    "file": "02_CAD源图/05_皮带输送线/belt.stp",
+    "bytes": 4104961,
+    "sha256": "bbaca3ea102b47caead237bcdbc9879f83cf2730274c34c06520e8e2a599bf77"
+  },
+  {
+    "file": "02_CAD源图/06_厂房建筑图/长42米 宽12米 单层507.25米机修动力车间建施【平立剖 电缆沟及设备基础图 门窗 设计说明】.dwg",
+    "bytes": 399776,
+    "sha256": "58cb40d7a527a26351731acf5ca0e43fbff71a190e6da57d4ef41b66364d276b"
+  },
+  {
+    "file": "03_工艺与参考/厂房CAD_plan.png",
+    "bytes": 93821,
+    "sha256": "c0c5f89ba11d89b33f7b116bad84bdaee52fc3cded550d0a708ac3b5e57e1160"
+  },
+  {
+    "file": "03_工艺与参考/厂房CAD_section.png",
+    "bytes": 43918,
+    "sha256": "a9fd6bdf81772f59a104d2783adfb7b35f4003aa8292348bbb108c52b8daa37a"
+  },
+  {
+    "file": "03_工艺与参考/厂房CAD_门窗表.png",
+    "bytes": 125136,
+    "sha256": "34c79a212d2e7823830c3276fafa3909c921208b1008f2a9c5ac626a57149366"
+  },
+  {
+    "file": "03_工艺与参考/多源CAD细节_accessories.png",
+    "bytes": 1774569,
+    "sha256": "cf646d9942bbe8e0ba9b3efa94910bb783f9d3a80839bf8c18f2f5adc7789b61"
+  },
+  {
+    "file": "03_工艺与参考/多源CAD细节_assembly.png",
+    "bytes": 1914244,
+    "sha256": "820e4834f44f3b40de5d3b966c886cd14672c3f4436b47a0f6538ae39387b1b5"
+  },
+  {
+    "file": "03_工艺与参考/多源CAD细节_silo.png",
+    "bytes": 1962471,
+    "sha256": "f0c12eea4f0e6f8f6ce96510b5f62b101c8770f265e363f3fa6c8785f855aa14"
+  },
+  {
+    "file": "03_工艺与参考/完整厂房_多源CAD全景.png",
+    "bytes": 2659670,
+    "sha256": "4103641961402be68bdf5a9da6c912a7230c753b46bd84539ace6a6ee52aa10c"
+  },
+  {
+    "file": "03_工艺与参考/连续工艺联动说明.md",
+    "bytes": 5261,
+    "sha256": "df3e73f9bf7ace30629e2539c17052d31d06962e8189378955b337a5f63e9758"
+  },
+  {
+    "file": "04_来源与校验/accessories-源零件清单.json",
+    "bytes": 136303,
+    "sha256": "f75369bdadf47be893dfdfca0c665e2a70ca0575bef5a704102df74fd861bf1c"
+  },
+  {
+    "file": "04_来源与校验/assembly-源零件清单.json",
+    "bytes": 661779,
+    "sha256": "3c952811a8102b3ac3d44182cc05d85037696eca0eb375edac9ab68770da0936"
+  },
+  {
+    "file": "04_来源与校验/belt-源零件清单.json",
+    "bytes": 83242,
+    "sha256": "a216f0c926dd0704bc1727c7a17d54856ffbd07e349a52a2843b51b890c73141"
+  },
+  {
+    "file": "04_来源与校验/continuous-flow-verification.json",
+    "bytes": 14692,
+    "sha256": "2662cd9ce3f25de8bb3ee40d599c00cccc18658d14d95321ff84a0be9b319c34"
+  },
+  {
+    "file": "04_来源与校验/continuous-glb-verification.json",
+    "bytes": 1664,
+    "sha256": "d9bc28bb8076da144a8fc0b806623983ca6b653c0980c2d38b483f4de256e545"
+  },
+  {
+    "file": "04_来源与校验/continuous-process.json",
+    "bytes": 21204,
+    "sha256": "c1a022a2abf32328f10db588d5a97c99d990cb27760b981330f09a346d613377"
+  },
+  {
+    "file": "04_来源与校验/factory-drawing-source.json",
+    "bytes": 361,
+    "sha256": "b0c555d2bb43be1ba38aa20167dba330b5492bc55350df2dab0857e75f355f45"
+  },
+  {
+    "file": "04_来源与校验/handoff-dependency-audit.json",
+    "bytes": 2968,
+    "sha256": "de42d15e84bf8842e3cae419eae976c5a8bd06eeeb3102e222ad25fe55ad618f"
+  },
+  {
+    "file": "04_来源与校验/silo-源零件清单.json",
+    "bytes": 723310,
+    "sha256": "414532b29410a6d0a91dd9f70db8070bf3d5ecac1b8d3a4a53e6430801c1be10"
+  },
+  {
+    "file": "04_来源与校验/source-verification.json",
+    "bytes": 273,
+    "sha256": "03dedb572bb6454c22ca87c53f66b1e8b1b2e3da3d95bd675374a9ea5595ba16"
+  },
+  {
+    "file": "04_来源与校验/supplement-sources.json",
+    "bytes": 2992,
+    "sha256": "eee60402e3605b5b126d83190537682756fcd2518642ed926a9e7cecebd5afc5"
+  },
+  {
+    "file": "05_原项目文件导航.md",
+    "bytes": 3820,
+    "sha256": "7fffac7dddc08a44005211df7b29d9a559a5bffb0fa20633cc70aad5907bce30"
+  }
+]

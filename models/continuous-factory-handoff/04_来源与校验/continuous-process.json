@@ -1,0 +1,787 @@
+{
+  "duration": 264,
+  "fps": 24,
+  "work_order": "WO-001",
+  "material": "AX-001",
+  "companion": "DR-001",
+  "product": "精密轴件与驱动配套套件",
+  "stages": [
+    {
+      "start": 0,
+      "end": 8,
+      "label": "01 料仓分度",
+      "equipment": "cad_silo",
+      "state": "毛坯出库",
+      "detail": "AX-001 随14号原CAD载具前进254 mm，到位后才允许抓取。"
+    },
+    {
+      "start": 8,
+      "end": 18,
+      "label": "02 桁架取料",
+      "equipment": "cad_silo",
+      "state": "毛坯转运",
+      "detail": "补建XYZ桁架夹爪闭合、提升、移送，工件连续跟随夹爪。"
+    },
+    {
+      "start": 18,
+      "end": 24,
+      "label": "03 入口夹紧校正",
+      "equipment": "cad_assembly",
+      "state": "入口夹紧校正",
+      "detail": "AX-001 到第1工位；仅本工位夹爪/活塞杆动作，完成并退回后移送。"
+    },
+    {
+      "start": 24,
+      "end": 28,
+      "label": "03 工位交接",
+      "equipment": "cad_assembly",
+      "state": "抬升移送",
+      "detail": "夹爪松开，桁架抓紧AX-001后提升并移至下一位置。"
+    },
+    {
+      "start": 28,
+      "end": 34,
+      "label": "04 端面定位",
+      "equipment": "cad_assembly",
+      "state": "端面定位",
+      "detail": "AX-001 到第2工位；仅本工位夹爪/活塞杆动作，完成并退回后移送。"
+    },
+    {
+      "start": 34,
+      "end": 38,
+      "label": "04 工位交接",
+      "equipment": "cad_assembly",
+      "state": "抬升移送",
+      "detail": "夹爪松开，桁架抓紧AX-001后提升并移至下一位置。"
+    },
+    {
+      "start": 38,
+      "end": 44,
+      "label": "05 轴向尺寸复核",
+      "equipment": "cad_assembly",
+      "state": "轴向尺寸复核",
+      "detail": "AX-001 到第3工位；仅本工位夹爪/活塞杆动作，完成并退回后移送。"
+    },
+    {
+      "start": 44,
+      "end": 48,
+      "label": "05 工位交接",
+      "equipment": "cad_assembly",
+      "state": "抬升移送",
+      "detail": "夹爪松开，桁架抓紧AX-001后提升并移至下一位置。"
+    },
+    {
+      "start": 48,
+      "end": 54,
+      "label": "06 配合段旋转检查",
+      "equipment": "cad_assembly",
+      "state": "配合段旋转检查",
+      "detail": "AX-001 到第4工位；仅本工位夹爪/活塞杆动作，完成并退回后移送。"
+    },
+    {
+      "start": 54,
+      "end": 58,
+      "label": "06 工位交接",
+      "equipment": "cad_assembly",
+      "state": "抬升移送",
+      "detail": "夹爪松开，桁架抓紧AX-001后提升并移至下一位置。"
+    },
+    {
+      "start": 58,
+      "end": 64,
+      "label": "07 工具进给复核",
+      "equipment": "cad_assembly",
+      "state": "工具进给复核",
+      "detail": "AX-001 到第5工位；仅本工位夹爪/活塞杆动作，完成并退回后移送。"
+    },
+    {
+      "start": 64,
+      "end": 68,
+      "label": "07 工位交接",
+      "equipment": "cad_assembly",
+      "state": "抬升移送",
+      "detail": "夹爪松开，桁架抓紧AX-001后提升并移至下一位置。"
+    },
+    {
+      "start": 68,
+      "end": 74,
+      "label": "08 出口夹紧复核",
+      "equipment": "cad_assembly",
+      "state": "出口夹紧复核",
+      "detail": "AX-001 到第6工位；仅本工位夹爪/活塞杆动作，完成并退回后移送。"
+    },
+    {
+      "start": 74,
+      "end": 78,
+      "label": "08 工位交接",
+      "equipment": "cad_assembly",
+      "state": "抬升移送",
+      "detail": "夹爪松开，桁架抓紧AX-001后提升并移至下一位置。"
+    },
+    {
+      "start": 78,
+      "end": 84,
+      "label": "09 工位放行",
+      "equipment": "cad_assembly",
+      "state": "工位放行",
+      "detail": "AX-001 到第7工位；仅本工位夹爪/活塞杆动作，完成并退回后移送。"
+    },
+    {
+      "start": 84,
+      "end": 88,
+      "label": "09 工位交接",
+      "equipment": "cad_assembly",
+      "state": "抬升移送",
+      "detail": "夹爪松开，桁架抓紧AX-001后提升并移至下一位置。"
+    },
+    {
+      "start": 88,
+      "end": 100,
+      "label": "10 跨区转运",
+      "equipment": "cad_accessories",
+      "state": "定位模块入料",
+      "detail": "AX-001 由桁架越过设备外壳，落入气动模块适配V形座。"
+    },
+    {
+      "start": 100,
+      "end": 110,
+      "label": "11 双缸定位检验",
+      "equipment": "cad_accessories",
+      "state": "轴向定位完成",
+      "detail": "真实CAD双气缸和杆端接头动作，项目适配定位座承托AX-001。"
+    },
+    {
+      "start": 110,
+      "end": 122,
+      "label": "12 精密夹具交接",
+      "equipment": "bli100_c40_100____",
+      "state": "夹具待检",
+      "detail": "夹爪取出工件，送入原CAD夹持机构的项目适配V形座。"
+    },
+    {
+      "start": 122,
+      "end": 132,
+      "label": "13 夹持复核",
+      "equipment": "bli100_c40_100____",
+      "state": "定位复核通过",
+      "detail": "原夹持机构及减速机承担定位复核，合格后开放配套工序。"
+    },
+    {
+      "start": 132,
+      "end": 144,
+      "label": "14 配套合流",
+      "equipment": "product",
+      "state": "轴件＋驱动件配套",
+      "detail": "AX-001 放入托盘侧座，与DR-001真实CAD电机配套；两件保持独立，没有虚构装入电机内部。"
+    },
+    {
+      "start": 144,
+      "end": 154,
+      "label": "15 主线送料与扫描",
+      "equipment": "ur5",
+      "state": "套件进入主线",
+      "detail": "同一托盘带着AX-001与DR-001进入主线，协作臂执行到位扫描。"
+    },
+    {
+      "start": 154,
+      "end": 173,
+      "label": "16 驱动件取放复核",
+      "equipment": "tp80_he",
+      "state": "配套件检测",
+      "detail": "TP80取出DR-001放入侧检测座、检测并送回；AX-001留在同一托盘。"
+    },
+    {
+      "start": 173,
+      "end": 188,
+      "label": "17 终检与横移",
+      "equipment": "inspection",
+      "state": "套件终检放行",
+      "detail": "套件沿原CAD输送道前行、终检停稳，随后横移至交接台。"
+    },
+    {
+      "start": 188,
+      "end": 200,
+      "label": "18 成品输送交接",
+      "equipment": "cad_belt",
+      "state": "带式输送入料",
+      "detail": "桁架搬运整套托盘到原CAD主皮带，保留AX-001 / DR-001身份。"
+    },
+    {
+      "start": 200,
+      "end": 216,
+      "label": "19 输送分流入库",
+      "equipment": "cad_belt",
+      "state": "套件入库",
+      "detail": "主带输送、双杆推料、支带转运，最终进入原CAD周转箱；不重置飞回。"
+    },
+    {
+      "start": 216,
+      "end": 224,
+      "label": "20 测试许可与循环准备",
+      "equipment": "_4142626",
+      "state": "批次功能验证",
+      "detail": "套件入库后才启动同工单的泵样机验证。储液、循环泵、卧式泵与供回水共同参与。"
+    },
+    {
+      "start": 224,
+      "end": 238,
+      "label": "21 泵样机吊装对接",
+      "equipment": "pump_test",
+      "state": "样机到位",
+      "detail": "保留原CAD泵样机BOM：并非把小轴组件变成大型泵。吊具移送泵样机并快接对接。"
+    },
+    {
+      "start": 238,
+      "end": 248,
+      "label": "22 增压功能测试",
+      "equipment": "_4164922",
+      "state": "功能测试通过",
+      "detail": "原CAD双泵增压机组、储液及回路对泵样机执行概念测试；结果写入同一工单。"
+    },
+    {
+      "start": 248,
+      "end": 264,
+      "label": "23 泄压回送与结单",
+      "equipment": "_4164923",
+      "state": "工单完成",
+      "detail": "先泄压断开，再起吊回送；合格套件仍留在周转箱中，周期结束停机，复位后重新演示。"
+    }
+  ],
+  "station_x": [
+    -9.66205,
+    -9.17945,
+    -8.69685,
+    -8.21425,
+    -7.73165,
+    -7.24905,
+    -6.76645
+  ],
+  "limitations": [
+    "项目工艺适配，未认定源CAD为原厂完整加工线",
+    "未连接PLC；压力与合格判定是本地演示",
+    "未验证工程级全场机械碰撞、节拍及泵样机性能",
+    "轴件与驱动件配套，不声称完成真实电机或泵内部装配"
+  ],
+  "membership": {
+    "assembly_Actuator_Part__Feature033": [
+      [
+        -0.6794500350952148,
+        -0.05715000629425049,
+        1.1812397241592407
+      ],
+      [
+        -0.6794500350952148,
+        -0.05715000629425049,
+        1.1702923774719238
+      ]
+    ],
+    "assembly_Actuator_Part__Feature040": [
+      [
+        -0.6794500350952148,
+        -0.965362548828125,
+        0.9255125522613525
+      ]
+    ],
+    "assembly_Actuator_Part__Feature105": [
+      [
+        0.2857503890991211,
+        -0.05715000629425049,
+        1.1692397594451904
+      ],
+      [
+        0.2857503890991211,
+        -0.05715000629425049,
+        1.1582924127578735
+      ]
+    ],
+    "assembly_Actuator_Part__Feature112": [
+      [
+        0.2857503890991211,
+        -0.9859875440597534,
+        0.9255125522613525
+      ]
+    ],
+    "assembly_Actuator_Part__Feature335": [
+      [
+        -0.19684982299804688,
+        0.13811254501342773,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Actuator_Part__Feature337": [
+      [
+        -0.19684982299804688,
+        -0.30275022983551025,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Actuator_Part__Feature368": [
+      [
+        -0.26035022735595703,
+        -0.038893699645996094,
+        1.8563600778579712
+      ]
+    ],
+    "assembly_Actuator_Part__Feature372": [
+      [
+        -0.26035022735595703,
+        -0.19764375686645508,
+        1.8664849996566772
+      ]
+    ],
+    "assembly_Actuator_Part__Feature376": [
+      [
+        -0.13335037231445312,
+        -0.038893699645996094,
+        1.8683600425720215
+      ]
+    ],
+    "assembly_Actuator_Part__Feature380": [
+      [
+        -0.13335037231445312,
+        -0.19764375686645508,
+        1.8623600006103516
+      ]
+    ],
+    "assembly_Actuator_Part__Feature459": [
+      [
+        0.7683501243591309,
+        -0.7918374538421631,
+        0.9255125522613525
+      ]
+    ],
+    "assembly_Actuator_Part__Feature484": [
+      [
+        0.7683501243591309,
+        -0.05715000629425049,
+        1.1881150007247925
+      ],
+      [
+        0.7683501243591309,
+        -0.05715000629425049,
+        1.1759865283966064
+      ]
+    ],
+    "assembly_Actuator_Part__Feature541": [
+      [
+        -1.1620502471923828,
+        0.2984499931335449,
+        1.0992954969406128
+      ]
+    ],
+    "assembly_Actuator_Part__Feature543": [
+      [
+        -0.6694498062133789,
+        0.30480003356933594,
+        1.1030230522155762
+      ]
+    ],
+    "assembly_Actuator_Part__Feature545": [
+      [
+        -0.6794500350952148,
+        0.30480003356933594,
+        1.0358892679214478
+      ]
+    ],
+    "assembly_Actuator_Part__Feature593": [
+      [
+        0.2888755798339844,
+        0.2984499931335449,
+        1.0992954969406128
+      ]
+    ],
+    "assembly_Actuator_Part__Feature600": [
+      [
+        -0.19684982299804688,
+        0.30480003356933594,
+        1.1030230522155762
+      ]
+    ],
+    "assembly_Actuator_Part__Feature602": [
+      [
+        -0.19684982299804688,
+        0.30480003356933594,
+        1.0298893451690674
+      ]
+    ],
+    "assembly_Actuator_Part__Feature658": [
+      [
+        0.748349666595459,
+        0.2984499931335449,
+        1.0992954969406128
+      ]
+    ],
+    "assembly_Actuator_Part__Feature660": [
+      [
+        1.1493501663208008,
+        0.3015749454498291,
+        1.0992954969406128
+      ]
+    ],
+    "assembly_Actuator_Part__Feature667": [
+      [
+        0.8611650466918945,
+        0.31432509422302246,
+        0.99961256980896
+      ]
+    ],
+    "assembly_Actuator_Part__Feature751": [
+      [
+        -1.1620502471923828,
+        0.11065006256103516,
+        0.998537540435791
+      ]
+    ],
+    "assembly_Actuator_Part__Feature758": [
+      [
+        -1.1620502471923828,
+        -0.26158440113067627,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Actuator_Part__Feature777": [
+      [
+        -1.878647804260254,
+        -0.082550048828125,
+        0.8661989569664001
+      ],
+      [
+        -1.878647804260254,
+        -0.08254992961883545,
+        0.877146303653717
+      ]
+    ],
+    "assembly_Actuator_Part__Feature780": [
+      [
+        -1.5630521774291992,
+        -0.082550048828125,
+        0.8643239736557007
+      ],
+      [
+        -1.5630521774291992,
+        -0.08254992961883545,
+        0.8752713203430176
+      ]
+    ],
+    "assembly_Actuator_Part__Feature787": [
+      [
+        -1.353109359741211,
+        -0.08254992961883545,
+        0.8191500306129456
+      ]
+    ],
+    "assembly_Actuator_Part__Feature868": [
+      [
+        1.2509498596191406,
+        0.3184499740600586,
+        1.0992954969406128
+      ]
+    ],
+    "assembly_Actuator_Part__Feature870": [
+      [
+        1.6319503784179688,
+        0.3015749454498291,
+        1.0992954969406128
+      ]
+    ],
+    "assembly_Actuator_Part__Feature877": [
+      [
+        1.3437652587890625,
+        0.31432509422302246,
+        0.99961256980896
+      ]
+    ],
+    "assembly_Jaw_Part__Feature518": [
+      [
+        -0.6400117874145508,
+        0.09279632568359375,
+        1.0842626094818115
+      ]
+    ],
+    "assembly_Jaw_Part__Feature519": [
+      [
+        -0.7188882827758789,
+        0.09279632568359375,
+        1.0842626094818115
+      ]
+    ],
+    "assembly_Jaw_Part__Feature523": [
+      [
+        -1.1226110458374023,
+        0.09279632568359375,
+        1.0842626094818115
+      ]
+    ],
+    "assembly_Jaw_Part__Feature524": [
+      [
+        -1.2014884948730469,
+        0.09279632568359375,
+        1.0842626094818115
+      ]
+    ],
+    "assembly_Jaw_Part__Feature566": [
+      [
+        0.32518863677978516,
+        0.09279632568359375,
+        1.0842626094818115
+      ]
+    ],
+    "assembly_Jaw_Part__Feature567": [
+      [
+        0.24631118774414062,
+        0.09279632568359375,
+        1.0842626094818115
+      ]
+    ],
+    "assembly_Jaw_Part__Feature571": [
+      [
+        -0.12769031524658203,
+        0.1073530912399292,
+        1.0842626094818115
+      ]
+    ],
+    "assembly_Jaw_Part__Feature572": [
+      [
+        -0.2660093307495117,
+        0.1073530912399292,
+        1.0842626094818115
+      ]
+    ],
+    "assembly_Jaw_Part__Feature623": [
+      [
+        1.290389060974121,
+        0.09279632568359375,
+        1.0842626094818115
+      ]
+    ],
+    "assembly_Jaw_Part__Feature624": [
+      [
+        1.2115116119384766,
+        0.09279632568359375,
+        1.0842626094818115
+      ]
+    ],
+    "assembly_Jaw_Part__Feature628": [
+      [
+        0.8375091552734375,
+        0.1073530912399292,
+        1.0842626094818115
+      ]
+    ],
+    "assembly_Jaw_Part__Feature629": [
+      [
+        0.6991910934448242,
+        0.1073530912399292,
+        1.0842626094818115
+      ]
+    ],
+    "assembly_Jaw_Part__Feature833": [
+      [
+        1.7729887962341309,
+        0.09279632568359375,
+        1.0842626094818115
+      ]
+    ],
+    "assembly_Jaw_Part__Feature834": [
+      [
+        1.6941118240356445,
+        0.09279632568359375,
+        1.0842626094818115
+      ]
+    ],
+    "assembly_Jaw_Part__Feature838": [
+      [
+        1.3201093673706055,
+        0.1073530912399292,
+        1.0842626094818115
+      ]
+    ],
+    "assembly_Jaw_Part__Feature839": [
+      [
+        1.1817913055419922,
+        0.1073530912399292,
+        1.0842626094818115
+      ]
+    ],
+    "assembly_Shaft_Part__Feature": [
+      [
+        -0.6794500350952148,
+        -0.08140695095062256,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Shaft_Part__Feature072": [
+      [
+        0.2857503890991211,
+        -0.08140695095062256,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Shaft_Part__Feature144": [
+      [
+        -0.19684982299804688,
+        -0.0750570297241211,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Shaft_Part__Feature418": [
+      [
+        0.7683501243591309,
+        -0.059181928634643555,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Shaft_Part__Feature486": [
+      [
+        1.2509498596191406,
+        -0.059181928634643555,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Shaft_Part__Feature505": [
+      [
+        -0.6794500350952148,
+        -0.059181928634643555,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Shaft_Part__Feature564": [
+      [
+        0.2857503890991211,
+        -0.059181928634643555,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Shaft_Part__Feature621": [
+      [
+        1.2509498596191406,
+        -0.059181928634643555,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Shaft_Part__Feature688": [
+      [
+        -1.1620502471923828,
+        -0.08140695095062256,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Shaft_Part__Feature759": [
+      [
+        -1.3080997467041016,
+        -0.059181928634643555,
+        1.058862566947937
+      ]
+    ],
+    "assembly_Shaft_Part__Feature760": [
+      [
+        -1.4097003936767578,
+        -0.06235694885253906,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Shaft_Part__Feature761": [
+      [
+        -1.5113000869750977,
+        -0.06553196907043457,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Shaft_Part__Feature762": [
+      [
+        -1.6128997802734375,
+        -0.06870698928833008,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Shaft_Part__Feature763": [
+      [
+        -1.7145004272460938,
+        -0.07188200950622559,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Shaft_Part__Feature764": [
+      [
+        -1.8161001205444336,
+        -0.0750570297241211,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Shaft_Part__Feature765": [
+      [
+        -1.9176998138427734,
+        -0.08140695095062256,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Shaft_Part__Feature816": [
+      [
+        1.7335500717163086,
+        -0.08140695095062256,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Shaft_Part__Feature817": [
+      [
+        1.7335500717163086,
+        0.5413069725036621,
+        1.036637544631958
+      ]
+    ],
+    "assembly_Shaft_Part__Feature831": [
+      [
+        1.7335500717163086,
+        -0.059181928634643555,
+        1.036637544631958
+      ]
+    ]
+  },
+  "phases": {
+    "assembly_Actuator_Part__Feature033": 0.0,
+    "assembly_Actuator_Part__Feature040": 1.5,
+    "assembly_Actuator_Part__Feature105": 3.0,
+    "assembly_Actuator_Part__Feature112": 4.5,
+    "assembly_Actuator_Part__Feature335": 0.0,
+    "assembly_Actuator_Part__Feature337": 1.5,
+    "assembly_Actuator_Part__Feature368": 3.0,
+    "assembly_Actuator_Part__Feature372": 4.5,
+    "assembly_Actuator_Part__Feature376": 0.0,
+    "assembly_Actuator_Part__Feature380": 1.5,
+    "assembly_Actuator_Part__Feature459": 3.0,
+    "assembly_Actuator_Part__Feature484": 4.5,
+    "assembly_Actuator_Part__Feature541": 0.0,
+    "assembly_Actuator_Part__Feature543": 1.5,
+    "assembly_Actuator_Part__Feature545": 3.0,
+    "assembly_Actuator_Part__Feature593": 4.5,
+    "assembly_Actuator_Part__Feature600": 0.0,
+    "assembly_Actuator_Part__Feature602": 1.5,
+    "assembly_Actuator_Part__Feature658": 3.0,
+    "assembly_Actuator_Part__Feature660": 4.5,
+    "assembly_Actuator_Part__Feature667": 0.0,
+    "assembly_Actuator_Part__Feature751": 1.5,
+    "assembly_Actuator_Part__Feature758": 3.0,
+    "assembly_Actuator_Part__Feature777": 4.5,
+    "assembly_Actuator_Part__Feature780": 0.0,
+    "assembly_Actuator_Part__Feature787": 1.5,
+    "assembly_Actuator_Part__Feature868": 3.0,
+    "assembly_Actuator_Part__Feature870": 4.5,
+    "assembly_Actuator_Part__Feature877": 0.0,
+    "assembly_Jaw_Part__Feature518": 2,
+    "assembly_Jaw_Part__Feature519": 2,
+    "assembly_Jaw_Part__Feature523": 2,
+    "assembly_Jaw_Part__Feature524": 2,
+    "assembly_Jaw_Part__Feature566": 2,
+    "assembly_Jaw_Part__Feature567": 2,
+    "assembly_Jaw_Part__Feature623": 2,
+    "assembly_Jaw_Part__Feature624": 2,
+    "assembly_Jaw_Part__Feature833": 2,
+    "assembly_Jaw_Part__Feature834": 2,
+    "assembly_Jaw_Part__Feature571": 2,
+    "assembly_Jaw_Part__Feature572": 2,
+    "assembly_Jaw_Part__Feature628": 2,
+    "assembly_Jaw_Part__Feature629": 2,
+    "assembly_Jaw_Part__Feature838": 2,
+    "assembly_Jaw_Part__Feature839": 2
+  }
+}
