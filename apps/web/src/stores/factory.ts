@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { Client, type IMessage } from '/node_modules/@stomp/stompjs/esm6/index.js'
 import { api } from '../services/api'
+import { CONTINUOUS_DEVICE_LABELS, CONTINUOUS_LINE } from '../data/continuousFactory'
 
 export type Telemetry = { deviceCode: string; deviceName?: string; deviceType: string; status: string; metrics: Record<string, any>; timestamp: string; lineCode?: string }
 export type TelemetryHistoryPoint = { timestamp: string; status: string; metrics: Record<string, any> }
@@ -12,7 +13,7 @@ export type CommandAck = { lineCode: string; deviceCode: string; command: string
 export type LineInfo = { code: string; sourceLines: string[]; displayCode: string; name: string; product: string; color: string; capacity: number; shift: string }
 
 export const lines: LineInfo[] = [
-  { code: 'LINE_001', sourceLines: ['LINE_001', 'LINE_002'], displayCode: 'LINE_001 + LINE_002', name: '压印分拣包装产线', product: '压印包装件', color: '#48cce8', capacity: 1580, shift: 'A 班' },
+  { code: 'LINE_001', sourceLines: ['LINE_001', 'LINE_002'], displayCode: CONTINUOUS_LINE.displayCode, name: CONTINUOUS_LINE.name, product: CONTINUOUS_LINE.product, color: '#48cce8', capacity: 1580, shift: 'A 班' },
 ]
 export const visibleLineCodes = new Set(lines.flatMap(line => line.sourceLines))
 
@@ -32,15 +33,10 @@ export const isDynamicMetric = (key: string, value: unknown): value is number =>
 
 export const deviceNames: Record<string, string> = {
   FEEDER: '自动上料机', CONVEYOR: '主输送机', MOTOR: '驱动电机', TEMP: '温度传感器', PHOTO: '光电传感器',
-  VISION: '压印质检机', ROBOT: '压印成型单元', WEIGH: '动态称重机', SORTER: '自动分拣机', PACKER: '自动包装机', PALLETIZER: '码垛工作站',
+  VISION: '在线检测工位', ROBOT: '装配与定位单元', WEIGH: '动态称重机', SORTER: '配套分拣单元', PACKER: '分流入库单元', PALLETIZER: '码垛工作站',
 }
 
-const deviceDisplayNames: Record<string, string> = {
-  FEEDER_001: '压印上料机', CONVEYOR_001: '压印输送机', MOTOR_001: '压印驱动电机',
-  VISION_001: '压印质检机', ROBOT_001: '压印成型单元', PACKER_001: '压印收料机',
-  FEEDER_002: '分拣上料机', CONVEYOR_002: '分拣输送机', MOTOR_002: '分拣驱动电机',
-  WEIGH_002: '成品称重机', SORTER_002: '自动分拣机', PACKER_002: '分拣包装机',
-}
+const deviceDisplayNames: Record<string, string> = CONTINUOUS_DEVICE_LABELS
 
 export function deviceDisplayName(deviceCode: string, fallback: string, deviceType: string) {
   return deviceDisplayNames[deviceCode] || fallback || deviceNames[deviceType] || deviceCode

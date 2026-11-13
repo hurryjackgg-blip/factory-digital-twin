@@ -1,7 +1,27 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import { ArrowUpRight } from '@lucide/vue'
-import TwinWorkstation from '../components/TwinWorkstation.vue'
+import { ArrowLeft } from '@lucide/vue'
 </script>
-<template><div class="page twin-page"><div class="page-head"><div><span class="eyebrow">3D DIGITAL TWIN</span><h1>三维数字孪生</h1><p>展示产线三维模型、设备实时状态与工序定位</p></div><RouterLink to="/lines" class="btn">生产线控制台 <ArrowUpRight class="icon"/></RouterLink></div><TwinWorkstation/></div></template>
-<style scoped>.twin-page{padding-bottom:24px}.twin-page .page-head h1{font-size:25px}@media(max-width:680px){.twin-page .page-head h1{font-size:21px}}</style>
+
+<template>
+  <div class="continuous-twin">
+    <iframe
+      class="continuous-twin__frame"
+      src="/continuous-factory-web/cell.html"
+      title="精密机电连续制造数字孪生"
+      loading="eager"
+      allowfullscreen
+    ></iframe>
+    <RouterLink class="continuous-twin__back" to="/overview">
+      <ArrowLeft />
+      返回系统总览
+    </RouterLink>
+  </div>
+</template>
+
+<style scoped>
+.continuous-twin{position:fixed;inset:0;z-index:100;background:#07111a}
+.continuous-twin__frame{display:block;width:100vw;height:100vh;border:0;background:#07111a}
+.continuous-twin__back{position:fixed;right:22px;bottom:18px;z-index:101;display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border:1px solid rgba(39,215,199,.38);border-radius:5px;background:rgba(6,20,30,.9);color:#6cebdd;text-decoration:none;font-size:13px;backdrop-filter:blur(8px)}
+.continuous-twin__back svg{width:16px;height:16px}
+</style>

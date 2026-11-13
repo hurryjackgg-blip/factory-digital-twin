@@ -3,6 +3,16 @@ import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+function showModelLoadError(error){
+ const loading=$('loading');if(!loading)return;
+ $('loadText').textContent='模型加载失败，请检查网络或模型文件后重试';
+ if(!$('retryModel')){
+  const retry=document.createElement('button');retry.id='retryModel';retry.textContent='重新加载';retry.style.cssText='margin-top:18px;padding:10px 18px;border:1px solid #6ce8cf;border-radius:5px;background:#0d2b32;color:#9ff8e7;cursor:pointer;font:600 14px sans-serif';
+  retry.onclick=()=>location.reload();loading.append(retry);
+ }
+ console.error('连续工艺模型加载失败',error);
+ try{window.parent.postMessage({type:'continuous-twin-error',message:'模型加载失败'},location.origin)}catch{}
+}
 const $=id=>document.getElementById(id),container=$('viewport'),renderer=new T.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;container.append(renderer.domElement);
 const scene=new T.Scene();scene.background=new T.Color('#182a34');scene.fog=new T.Fog('#182a34',100,450);
@@ -32,8 +42,8 @@ new GLTFLoader().load('./motor-production-core-flow.glb',g=>{model=g.scene;scene
 // Facility shell is its exported Blender collection, or identified by explicit asset role.
 model.traverse(o=>{if(o.userData.Facility_Shell===true||o.userData.Facility_Shell===1)facilities.push(o)});
 for(const [key,list] of [...groups].sort((a,b)=>(labels[a[0]]||a[0]).localeCompare(labels[b[0]]||b[0]))){const opt=document.createElement('option');opt.value=key;opt.textContent=labels[key]||key;$('equipment').append(opt)}
-mixer=new T.AnimationMixer(model);g.animations.forEach(clip=>mixer.clipAction(clip).play());duration=264;loaded=false;setTime(0);home();console.info('CELL_READY',JSON.stringify({parts:parts.length,meshes:meshes.length,clips:g.animations.length,equipment:[...groups.keys()]}));$('loading').remove();for(const id of ['play','step','reset','timeline'])$(id).disabled=true;$('systemState').textContent='准备就绪';$('partCount').textContent=`${parts.length} 个对象`;loadFactoryAssets();
-},e=>{if(e.total){const percent=Math.round(e.loaded/e.total*100);$('loadText').textContent=`载入精细 CAD 资产 ${percent}%`;$('loadbar').style.width=percent+'%'}},e=>{$('loadText').textContent='模型载入失败，请刷新重试';console.error(e)});
+mixer=new T.AnimationMixer(model);g.animations.forEach(clip=>mixer.clipAction(clip).play());duration=264;loaded=false;setTime(0);home();console.info('CELL_READY',JSON.stringify({parts:parts.length,meshes:meshes.length,clips:g.animations.length,equipment:[...groups.keys()]}));$('loading').remove();try{window.parent.postMessage({type:'continuous-twin-ready',parts:parts.length,equipment:[...groups.keys()]},location.origin)}catch{}for(const id of ['play','step','reset','timeline'])$(id).disabled=true;$('systemState').textContent='准备就绪';$('partCount').textContent=`${parts.length} 个对象`;loadFactoryAssets();
+},e=>{if(e.total){const percent=Math.round(e.loaded/e.total*100);$('loadText').textContent=`载入精细 CAD 资产 ${percent}%`;$('loadbar').style.width=percent+'%'}},e=>showModelLoadError(e));
 $('play').onclick=()=>{if(!loaded)return;if(time>=duration-.01){$('reset').click();}resetExplode();if(running){pause();return}running=true;$('play').innerHTML='<span>Ⅱ</span> 暂停产线';$('systemState').textContent='运行中';updateUI()};
 $('reset').onclick=()=>{pause();resetExplode();total=0;completed=0;setTime(0);$('play').innerHTML='<span>▶</span> 启动产线';$('systemState').textContent='准备就绪'};
 $('timeline').oninput=()=>{const targetTime=Number($('timeline').value);pause();resetExplode();setTime(targetTime)};
@@ -82,8 +92,17 @@ $('flowToggle').onclick=()=>{const show=$('flowToggle').getAttribute('aria-press
 
 function guide(){if(guideMode!=='all'&&processUI){processUI.follow(time);return}if(guideMode==='all'){runDeviceTour();return}if(guideMode==='pump'){const key=time<8?'water':time<20?'lift':time<32?'wet':'returnPump';if(key===lastShot)return;lastShot=key;focusItems(key==='water'?[...(groups.get('_4142626')||[]),...(groups.get('_4109891')||[])]:[...(groups.get('pump_test')||[]),...(groups.get('_4164923')||[]),...(groups.get('schmalz_14_05_01_00361_b95elr09jfij2v89i0ccmte0b')||[])],new T.Vector3(.65,.65,1));return}const key=time<10?'feed':time<29?'robot':time<44?'inspection':'out';if(key===lastShot)return;lastShot=key;const pickItems=key==='feed'?(groups.get('conveyor')||[]):key==='robot'?[...(groups.get('tp80_he')||[]),...(groups.get('inspection')||[]).filter(o=>o.getWorldPosition(new T.Vector3()).x<0)]:key==='inspection'?(groups.get('inspection')||[]).filter(o=>new T.Box3().setFromObject(o).getCenter(new T.Vector3()).x>0):[...(groups.get('outfeed')||[]),...parts.filter(o=>o.name==='Carrier_Cycle'||o.name==='Motor_Cycle')];focusItems(pickItems,new T.Vector3(.35,.7,1));}
 $('guide').onclick=()=>{guided=!guided;lastShot='';$('guide').classList.toggle('active',guided);if(guided){restoreVisibility();guide()}};
-let last=performance.now(),ticks=0,elapsed=0,uiTimer=0;
-function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.1);last=now;if(running&&mixer){const next=time+dt*speed;total+=dt*speed;if(next>=duration){completed++;pause();setTime(duration-.001);$('systemState').textContent='工单完成 · 套件已入库';$('play').innerHTML='<span>✓</span> 工单完成';}else{time=next;mixer.setTime(time+1/24);extraMixers.forEach(m=>m.setTime((extraAssets.get('hall')?.mix===m?time%48:time)+1/24));model.updateMatrixWorld(true)}uiTimer+=dt;if(uiTimer>.12){updateUI();uiTimer=0}}processUI?.animate(time);if(guided&&loaded){if(guideMode==='all'&&running)tourClock+=dt;guide()}controls.update();renderer.render(scene,camera);ticks++;elapsed+=dt;if(elapsed>2){$('fps').textContent=`${Math.round(ticks/elapsed)} fps`;ticks=0;elapsed=0}}requestAnimationFrame(frame);
+let last=performance.now(),ticks=0,elapsed=0,uiTimer=0,stopped=false;
+function frame(now){if(stopped)return;requestAnimationFrame(frame);if(document.hidden){last=now;return;}const dt=Math.min((now-last)/1000,.1);last=now;if(running&&mixer){const next=time+dt*speed;total+=dt*speed;if(next>=duration){completed++;pause();setTime(duration-.001);$('systemState').textContent='工单完成 · 套件已入库';$('play').innerHTML='<span>✓</span> 工单完成';}else{time=next;mixer.setTime(time+1/24);extraMixers.forEach(m=>m.setTime((extraAssets.get('hall')?.mix===m?time%48:time)+1/24));model.updateMatrixWorld(true)}uiTimer+=dt;if(uiTimer>.12){updateUI();uiTimer=0}}processUI?.animate(time);if(guided&&loaded){if(guideMode==='all'&&running)tourClock+=dt;guide()}controls.update();renderer.render(scene,camera);ticks++;elapsed+=dt;if(elapsed>2){$('fps').textContent=`${Math.round(ticks/elapsed)} fps`;ticks=0;elapsed=0}}requestAnimationFrame(frame);
+function disposeViewer(){
+ if(stopped)return;stopped=true;running=false;controls.dispose();
+ const geometries=new Set(),materials=new Set(),textures=new Set();
+ scene.traverse(o=>{if(!o.isMesh)return;if(o.geometry)geometries.add(o.geometry);const list=Array.isArray(o.material)?o.material:[o.material];for(const mat of list){if(!mat)continue;materials.add(mat);for(const value of Object.values(mat))if(value?.isTexture)textures.add(value)}});
+ geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());
+ renderer.dispose();
+}
+addEventListener('pagehide',disposeViewer,{once:true});
+
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 
 const extraMixers=[],extraAssets=new Map(),preciseAssets=new Set(),detailLoading=new Set();let cutaway=true,showRoof=false,hideCovers=false;

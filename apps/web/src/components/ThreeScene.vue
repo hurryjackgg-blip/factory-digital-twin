@@ -7,6 +7,7 @@ import { deviceView, equipmentBounds, fittedView, normalizeEquipment } from './m
 import { bindProcessModels } from './modelBindings'
 import { createModelMotion, modelDeviceCode, type MotionDevice } from './modelMotion'
 import lineModelUrl from '../../../../models/LINE_001_demo.glb?url'
+import factoryHallUrl from '../../../../models/continuous-factory-web/factory-hall-active.glb?url'
 
 const props = withDefaults(defineProps<{running:boolean;fault:boolean;lineCode?:string;merged?:boolean;compact?:boolean;selectedCode?:string;devices?:MotionDevice[];connected?:boolean}>(), { selectedCode:'', devices:()=>[], connected:false })
 const emit = defineEmits<{select:[code:string];ready:[codes:string[]]}>()
@@ -14,7 +15,10 @@ const host=ref<HTMLDivElement>(), loading=ref(true), error=ref('')
 let renderer:THREE.WebGLRenderer|undefined, camera:THREE.PerspectiveCamera|undefined, controls:OrbitControls|undefined
 let scene:THREE.Scene|undefined, model:THREE.Object3D|undefined, bounds:THREE.Box3|undefined, selection:THREE.Box3Helper|undefined
 let motion:ReturnType<typeof createModelMotion>|undefined, observer:ResizeObserver|undefined, frame=0, disposed=false, request=0, lastOutlineUpdate=0
+let environment:THREE.Object3D|undefined, environmentMixer:THREE.AnimationMixer|undefined, environmentActions:THREE.AnimationAction[]=[]
 const assets=new Map<string,THREE.Object3D[]>()
+const environmentLightNode=/LED灯板|应急出口灯箱/
+const fireSafetyNode=/灭火器|消火栓|消防|喷淋|报警/
 function assetBounds(code:string){
   const box=new THREE.Box3()
   for(const asset of assets.get(code)||[])box.union(equipmentBounds(asset))
@@ -65,6 +69,80 @@ function disposeObject(root:THREE.Object3D){
     }
   })
   geometries.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());textures.forEach(x=>x.dispose())
+}
+function prepareEnvironment(root:THREE.Object3D){
+  root.name='CAD_FACTORY_ENVIRONMENT'
+  root.updateWorldMatrix(true,true)
+  const structureBounds=new THREE.Box3()
+  const materialCopies=new Map<THREE.Material,THREE.Material>()
+  const cloneMaterial=(material:THREE.Material,configure:(copy:THREE.Material)=>void)=>{
+    let copy=materialCopies.get(material)
+    if(!copy){
+      copy=material.clone()
+      configure(copy)
+      copy.needsUpdate=true
+      materialCopies.set(material,copy)
+    }
+    return copy
+  }
+  const translucent=(material:THREE.Material)=>cloneMaterial(material,copy=>{
+    copy.transparent=true
+    copy.opacity=Math.min(copy.opacity,.3)
+    copy.depthWrite=false
+  })
+  const illuminated=(material:THREE.Material,exitLight:boolean)=>cloneMaterial(material,copy=>{
+    if(copy instanceof THREE.MeshStandardMaterial){
+      copy.emissive.set(exitLight?'#30e5ad':'#e5f3ff')
+      copy.emissiveIntensity=exitLight?1.8:2.2
+      copy.toneMapped=false
+    }
+  })
+  root.traverse(node=>{
+    if(!(node instanceof THREE.Mesh))return
+    const layer=String(node.userData.Hall_Layer||'')
+    const itemBounds=new THREE.Box3().setFromObject(node)
+    const isFireSafety=fireSafetyNode.test(node.name)
+    const isLighting=environmentLightNode.test(node.name)
+    const isExitLight=node.name.startsWith('应急出口灯箱')
+    // Keep the CAD-derived building shell and roof-level ventilation, while
+    // hiding unrelated interior equipment that would overlap LINE_001. Low-level
+    // extinguishers, hydrants and alarms are safety equipment and must stay visible.
+    if(layer==='roof'||layer==='rooms'||layer==='storage'
+        ||(layer==='services'&&itemBounds.min.y<3.35&&!isFireSafety&&!isLighting)){
+      node.visible=false
+      return
+    }
+    if(layer==='structure'&&itemBounds.max.y>4.9){
+      node.visible=false
+      return
+    }
+    if(layer==='structure')structureBounds.union(itemBounds)
+    node.receiveShadow=true
+    node.castShadow=layer!=='envelope'
+    if(isLighting){
+      node.material=Array.isArray(node.material)?node.material.map(material=>illuminated(material,isExitLight)):illuminated(node.material,isExitLight)
+    }else if(layer==='envelope'){
+      node.material=Array.isArray(node.material)?node.material.map(translucent):translucent(node.material)
+    }
+  })
+  const center=structureBounds.isEmpty()?new THREE.Box3().setFromObject(root).getCenter(new THREE.Vector3()):structureBounds.getCenter(new THREE.Vector3())
+  // The DWG-derived hall is in real metres. LINE_001 is normalised to a
+  // 12-metre display span, so centre the same CAD shell around the line origin.
+  root.position.set(-center.x,-.035,-center.z)
+  root.updateWorldMatrix(true,true)
+}
+function loadEnvironment(){
+  new GLTFLoader().load(factoryHallUrl,gltf=>{
+    if(disposed){disposeObject(gltf.scene);return}
+    prepareEnvironment(gltf.scene)
+    environment=gltf.scene
+    scene?.add(environment)
+    if(gltf.animations.length){
+      environmentMixer=new THREE.AnimationMixer(environment)
+      environmentActions=gltf.animations.map(clip=>environmentMixer!.clipAction(clip).play())
+      environmentMixer.update(0)
+    }
+  },undefined,error=>console.warn('外部厂房 CAD 模型加载失败',error))
 }
 function loadModel(){
   loading.value=true;error.value=''
@@ -133,6 +211,7 @@ onMounted(()=>{
   floor.rotation.x=-Math.PI/2;floor.position.y=-.025;floor.receiveShadow=true;scene.add(floor)
   const grid=new THREE.GridHelper(80,80,'#38556c','#25394c');grid.position.y=-.02;grid.material.transparent=true;grid.material.opacity=.4;scene.add(grid)
   renderer.domElement.addEventListener('pointerdown',onPointerDown);renderer.domElement.addEventListener('click',onPick)
+  loadEnvironment()
   observer=new ResizeObserver(()=>{
     if(!host.value||!renderer||!camera)return
     const width=Math.max(host.value.clientWidth,1),height=Math.max(host.value.clientHeight,1)
@@ -142,7 +221,10 @@ onMounted(()=>{
   const clock=new THREE.Clock()
   const animate=()=>{
     if(disposed)return
-    frame=requestAnimationFrame(animate);motion?.update(Math.min(clock.getDelta(),.05),props.devices,props.connected)
+    frame=requestAnimationFrame(animate)
+    const delta=Math.min(clock.getDelta(),.05)
+    motion?.update(delta,props.devices,props.connected)
+    environmentMixer?.update(delta*(props.running&&!props.fault?1:0))
     if(flight&&camera&&controls){
       const t=Math.min(1,(performance.now()-flight.start)/700),ease=t*t*(3-2*t)
       camera.position.lerpVectors(flight.from,flight.to,ease);controls.target.lerpVectors(flight.targetFrom,flight.targetTo,ease)
@@ -153,14 +235,16 @@ onMounted(()=>{
   };animate()
 })
 onUnmounted(()=>{
-  disposed=true;cancelAnimationFrame(frame);observer?.disconnect();motion?.dispose();controls?.dispose()
+  disposed=true;cancelAnimationFrame(frame);observer?.disconnect();motion?.dispose()
+  environmentMixer?.stopAllAction();environmentMixer?.uncacheRoot(environment!);environmentActions=[]
+  controls?.dispose()
   if(scene)disposeObject(scene)
   renderer?.domElement.removeEventListener('pointerdown',onPointerDown);renderer?.domElement.removeEventListener('click',onPick)
   renderer?.dispose();renderer?.domElement.remove();assets.clear()
 })
 </script>
 <template>
-  <div ref="host" class="three-host" :aria-busy="loading" aria-label="压印分拣包装产线三维交互视图">
+  <div ref="host" class="three-host" :aria-busy="loading" aria-label="精密机电连续制造线三维交互视图">
     <div v-if="loading||error" class="scene-message" role="status"><i v-if="loading" class="scene-spinner"></i><b>{{error||'正在构建数字产线'}}</b><span v-if="loading">加载模型、材质与设备动画</span><button v-if="error&&renderer" class="btn" @click="loadModel">重新加载模型</button></div>
   </div>
 </template>
