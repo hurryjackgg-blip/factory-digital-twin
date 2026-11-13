@@ -11,3 +11,8 @@ __pycache__/
 .env
 *.log
 models/**/*.blend1
+
+# Restored from tracked split parts by models/continuous-factory-web/恢复前端资源.ps1
+models/continuous-factory-web/motor-production-core-flow.glb
+models/continuous-factory-web/assets/assembly-active-flow.glb
+models/continuous-factory-web/assets/silo-active-flow.glb
