@@ -17,6 +17,8 @@ let scene:THREE.Scene|undefined, model:THREE.Object3D|undefined, bounds:THREE.Bo
 let motion:ReturnType<typeof createModelMotion>|undefined, observer:ResizeObserver|undefined, frame=0, disposed=false, request=0, lastOutlineUpdate=0
 let environment:THREE.Object3D|undefined, environmentMixer:THREE.AnimationMixer|undefined, environmentActions:THREE.AnimationAction[]=[]
 const assets=new Map<string,THREE.Object3D[]>()
+const environmentLightNode=/LED灯板|应急出口灯箱/
+const fireSafetyNode=/灭火器|消火栓|消防|喷淋|报警/
 function assetBounds(code:string){
   const box=new THREE.Box3()
   for(const asset of assets.get(code)||[])box.union(equipmentBounds(asset))
@@ -73,25 +75,40 @@ function prepareEnvironment(root:THREE.Object3D){
   root.updateWorldMatrix(true,true)
   const structureBounds=new THREE.Box3()
   const materialCopies=new Map<THREE.Material,THREE.Material>()
-  const translucent=(material:THREE.Material)=>{
+  const cloneMaterial=(material:THREE.Material,configure:(copy:THREE.Material)=>void)=>{
     let copy=materialCopies.get(material)
     if(!copy){
       copy=material.clone()
-      copy.transparent=true
-      copy.opacity=Math.min(copy.opacity,.3)
-      copy.depthWrite=false
+      configure(copy)
       copy.needsUpdate=true
       materialCopies.set(material,copy)
     }
     return copy
   }
+  const translucent=(material:THREE.Material)=>cloneMaterial(material,copy=>{
+    copy.transparent=true
+    copy.opacity=Math.min(copy.opacity,.3)
+    copy.depthWrite=false
+  })
+  const illuminated=(material:THREE.Material,exitLight:boolean)=>cloneMaterial(material,copy=>{
+    if(copy instanceof THREE.MeshStandardMaterial){
+      copy.emissive.set(exitLight?'#30e5ad':'#e5f3ff')
+      copy.emissiveIntensity=exitLight?1.8:2.2
+      copy.toneMapped=false
+    }
+  })
   root.traverse(node=>{
     if(!(node instanceof THREE.Mesh))return
     const layer=String(node.userData.Hall_Layer||'')
     const itemBounds=new THREE.Box3().setFromObject(node)
+    const isFireSafety=fireSafetyNode.test(node.name)
+    const isLighting=environmentLightNode.test(node.name)
+    const isExitLight=node.name.startsWith('应急出口灯箱')
     // Keep the CAD-derived building shell and roof-level ventilation, while
-    // hiding unrelated interior equipment that would overlap LINE_001.
-    if(layer==='roof'||layer==='rooms'||layer==='storage'||(layer==='services'&&itemBounds.min.y<3.35)){
+    // hiding unrelated interior equipment that would overlap LINE_001. Low-level
+    // extinguishers, hydrants and alarms are safety equipment and must stay visible.
+    if(layer==='roof'||layer==='rooms'||layer==='storage'
+        ||(layer==='services'&&itemBounds.min.y<3.35&&!isFireSafety&&!isLighting)){
       node.visible=false
       return
     }
@@ -102,7 +119,9 @@ function prepareEnvironment(root:THREE.Object3D){
     if(layer==='structure')structureBounds.union(itemBounds)
     node.receiveShadow=true
     node.castShadow=layer!=='envelope'
-    if(layer==='envelope'){
+    if(isLighting){
+      node.material=Array.isArray(node.material)?node.material.map(material=>illuminated(material,isExitLight)):illuminated(node.material,isExitLight)
+    }else if(layer==='envelope'){
       node.material=Array.isArray(node.material)?node.material.map(translucent):translucent(node.material)
     }
   })
