@@ -55,7 +55,7 @@ onBeforeUnmount(() => { if (timeout) clearTimeout(timeout) })
   <section ref="workspace" class="workstation" :class="{compact}">
     <div class="digital-stage">
       <ThreeScene ref="scene" :compact="compact" :running="lineStatus==='RUNNING'" :fault="lineStatus==='FAULT'" :devices="store.devices" :connected="store.connected" :selected-code="selected" @select="choose" @ready="ready"/>
-      <div class="stage-caption"><span class="eyebrow">DIGITAL TWIN / LIVE</span><h2>压印分拣包装产线</h2><p>设备状态驱动 · 实时工序联动</p></div>
+      <div class="stage-caption"><span class="eyebrow">DIGITAL TWIN / LIVE</span><h2>压印分拣包装产线</h2><p>设备状态驱动 · 42 × 12 m 厂房环境</p></div>
       <div class="stage-top-actions"><span :class="['status',lineStatus]">{{ statusLabel(lineStatus) }}</span><button class="stage-icon" title="全屏查看产线" @click="fullscreen"><Expand/></button></div>
       <div v-if="selected" class="asset-caption"><Crosshair/><div><b>{{ device?.deviceName || selected }}</b><small>{{ selectedHasModel ? (selectedIsRegion ? '工序区域已定位 · 实时参数同步' : '模型已定位 · 实时参数同步') : '暂无模型映射，显示遥测数据' }}</small></div><button title="取消设备选择" @click="selected=''">×</button></div>
       <div class="camera-dock" aria-label="模型视角"><span><Layers3/>视角</span><button v-for="item in (['overview','front','top'] as const)" :key="item" :class="{active:view===item}" @click="changeView(item)">{{ {overview:'全线',front:'正视',top:'俯视'}[item] }}</button><button class="reset-view" title="复位视角" @click="changeView('overview')"><RotateCcw/></button><RouterLink v-if="compact" to="/twin">进入工作台 <ArrowUpRight/></RouterLink></div>
