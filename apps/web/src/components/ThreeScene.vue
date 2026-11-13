@@ -7,6 +7,7 @@ import { deviceView, equipmentBounds, fittedView, normalizeEquipment } from './m
 import { bindProcessModels } from './modelBindings'
 import { createModelMotion, modelDeviceCode, type MotionDevice } from './modelMotion'
 import lineModelUrl from '../../../../models/LINE_001_demo.glb?url'
+import factoryHallUrl from '../../../../models/continuous-factory-web/factory-hall-active.glb?url'
 
 const props = withDefaults(defineProps<{running:boolean;fault:boolean;lineCode?:string;merged?:boolean;compact?:boolean;selectedCode?:string;devices?:MotionDevice[];connected?:boolean}>(), { selectedCode:'', devices:()=>[], connected:false })
 const emit = defineEmits<{select:[code:string];ready:[codes:string[]]}>()
@@ -14,6 +15,7 @@ const host=ref<HTMLDivElement>(), loading=ref(true), error=ref('')
 let renderer:THREE.WebGLRenderer|undefined, camera:THREE.PerspectiveCamera|undefined, controls:OrbitControls|undefined
 let scene:THREE.Scene|undefined, model:THREE.Object3D|undefined, bounds:THREE.Box3|undefined, selection:THREE.Box3Helper|undefined
 let motion:ReturnType<typeof createModelMotion>|undefined, observer:ResizeObserver|undefined, frame=0, disposed=false, request=0, lastOutlineUpdate=0
+let environment:THREE.Object3D|undefined, environmentMixer:THREE.AnimationMixer|undefined, environmentActions:THREE.AnimationAction[]=[]
 const assets=new Map<string,THREE.Object3D[]>()
 function assetBounds(code:string){
   const box=new THREE.Box3()
@@ -65,6 +67,63 @@ function disposeObject(root:THREE.Object3D){
     }
   })
   geometries.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());textures.forEach(x=>x.dispose())
+}
+function prepareEnvironment(root:THREE.Object3D){
+  root.name='CAD_FACTORY_ENVIRONMENT'
+  root.updateWorldMatrix(true,true)
+  const structureBounds=new THREE.Box3()
+  const materialCopies=new Map<THREE.Material,THREE.Material>()
+  const translucent=(material:THREE.Material)=>{
+    let copy=materialCopies.get(material)
+    if(!copy){
+      copy=material.clone()
+      copy.transparent=true
+      copy.opacity=Math.min(copy.opacity,.3)
+      copy.depthWrite=false
+      copy.needsUpdate=true
+      materialCopies.set(material,copy)
+    }
+    return copy
+  }
+  root.traverse(node=>{
+    if(!(node instanceof THREE.Mesh))return
+    const layer=String(node.userData.Hall_Layer||'')
+    const itemBounds=new THREE.Box3().setFromObject(node)
+    // Keep the CAD-derived building shell and roof-level ventilation, while
+    // hiding unrelated interior equipment that would overlap LINE_001.
+    if(layer==='roof'||layer==='rooms'||layer==='storage'||(layer==='services'&&itemBounds.min.y<3.35)){
+      node.visible=false
+      return
+    }
+    if(layer==='structure'&&itemBounds.max.y>4.9){
+      node.visible=false
+      return
+    }
+    if(layer==='structure')structureBounds.union(itemBounds)
+    node.receiveShadow=true
+    node.castShadow=layer!=='envelope'
+    if(layer==='envelope'){
+      node.material=Array.isArray(node.material)?node.material.map(translucent):translucent(node.material)
+    }
+  })
+  const center=structureBounds.isEmpty()?new THREE.Box3().setFromObject(root).getCenter(new THREE.Vector3()):structureBounds.getCenter(new THREE.Vector3())
+  // The DWG-derived hall is in real metres. LINE_001 is normalised to a
+  // 12-metre display span, so centre the same CAD shell around the line origin.
+  root.position.set(-center.x,-.035,-center.z)
+  root.updateWorldMatrix(true,true)
+}
+function loadEnvironment(){
+  new GLTFLoader().load(factoryHallUrl,gltf=>{
+    if(disposed){disposeObject(gltf.scene);return}
+    prepareEnvironment(gltf.scene)
+    environment=gltf.scene
+    scene?.add(environment)
+    if(gltf.animations.length){
+      environmentMixer=new THREE.AnimationMixer(environment)
+      environmentActions=gltf.animations.map(clip=>environmentMixer!.clipAction(clip).play())
+      environmentMixer.update(0)
+    }
+  },undefined,error=>console.warn('外部厂房 CAD 模型加载失败',error))
 }
 function loadModel(){
   loading.value=true;error.value=''
@@ -133,6 +192,7 @@ onMounted(()=>{
   floor.rotation.x=-Math.PI/2;floor.position.y=-.025;floor.receiveShadow=true;scene.add(floor)
   const grid=new THREE.GridHelper(80,80,'#38556c','#25394c');grid.position.y=-.02;grid.material.transparent=true;grid.material.opacity=.4;scene.add(grid)
   renderer.domElement.addEventListener('pointerdown',onPointerDown);renderer.domElement.addEventListener('click',onPick)
+  loadEnvironment()
   observer=new ResizeObserver(()=>{
     if(!host.value||!renderer||!camera)return
     const width=Math.max(host.value.clientWidth,1),height=Math.max(host.value.clientHeight,1)
@@ -142,7 +202,10 @@ onMounted(()=>{
   const clock=new THREE.Clock()
   const animate=()=>{
     if(disposed)return
-    frame=requestAnimationFrame(animate);motion?.update(Math.min(clock.getDelta(),.05),props.devices,props.connected)
+    frame=requestAnimationFrame(animate)
+    const delta=Math.min(clock.getDelta(),.05)
+    motion?.update(delta,props.devices,props.connected)
+    environmentMixer?.update(delta*(props.running&&!props.fault?1:0))
     if(flight&&camera&&controls){
       const t=Math.min(1,(performance.now()-flight.start)/700),ease=t*t*(3-2*t)
       camera.position.lerpVectors(flight.from,flight.to,ease);controls.target.lerpVectors(flight.targetFrom,flight.targetTo,ease)
@@ -153,7 +216,9 @@ onMounted(()=>{
   };animate()
 })
 onUnmounted(()=>{
-  disposed=true;cancelAnimationFrame(frame);observer?.disconnect();motion?.dispose();controls?.dispose()
+  disposed=true;cancelAnimationFrame(frame);observer?.disconnect();motion?.dispose()
+  environmentMixer?.stopAllAction();environmentMixer?.uncacheRoot(environment!);environmentActions=[]
+  controls?.dispose()
   if(scene)disposeObject(scene)
   renderer?.domElement.removeEventListener('pointerdown',onPointerDown);renderer?.domElement.removeEventListener('click',onPick)
   renderer?.dispose();renderer?.domElement.remove();assets.clear()
