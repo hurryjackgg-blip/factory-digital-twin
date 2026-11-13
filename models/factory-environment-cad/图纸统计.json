@@ -1,0 +1,19 @@
+{
+  "drawing": "当前厂房_照明消防排风布置.dxf",
+  "units": "mm",
+  "factoryStructureM": {
+    "length": 42.62,
+    "width": 12.62
+  },
+  "symbols": {
+    "LED": 14,
+    "EXIT": 4,
+    "SPK": 20,
+    "EXT": 8,
+    "HYD": 4,
+    "ALM": 4,
+    "SND": 4,
+    "FAN": 4
+  },
+  "note": "Generated from the current CAD-derived web environment; schematic layout, not construction approval."
+}
