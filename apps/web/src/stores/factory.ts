@@ -145,6 +145,61 @@ export const useFactoryStore = defineStore('factory', () => {
     return { output: Math.round(output), speed: Number(speed.toFixed(3)), temperature: temperature == null ? '--' : Number(temperature.toFixed(1)) }
   }
 
+  // —— 开发预览：本地模拟遥测（localStorage.dt_mock === '1'，或开发模式的 ?demo=1）——
+  // 仅用于没有后端/模拟器时检查页面展示，不参与生产链路。
+  let mockTimer: number | undefined
+  const mockEnabled = () => localStorage.getItem('dt_mock') === '1'
+  function startMockTelemetry() {
+    let tickIndex = 0
+    const output: Record<string, number> = { LINE_001: 268, LINE_002: 214 }
+    const jitter = (base: number, spread: number) => Number((base + (Math.random() - .5) * spread).toFixed(2))
+    const processMetricsFor = (type: string, lineCode: string): Record<string, any> => {
+      output[lineCode] += type === 'CONVEYOR' ? (lineCode === 'LINE_001' ? 3 : 2) : 0
+      return ({
+        CONVEYOR: { speed: jitter(1.65, .12), productCount: output[lineCode], cycleTime: jitter(4.4, .2) },
+        MOTOR: { temperature: jitter(58, 3), current: jitter(5.6, .4), speed: jitter(1450, 24), power: jitter(3.7, .3) },
+        FEEDER: { speed: jitter(29, 2), detected: true },
+        VISION: { passRate: jitter(99.2, .25), detected: tickIndex % 3 !== 0 },
+        ROBOT: { cycleTime: jitter(4.0, .18), pressure: jitter(.58, .02) },
+        WEIGH: { weight: jitter(2.45, .04), passRate: 99.1 },
+        SORTER: { cycleTime: jitter(2.8, .1), pressure: .6 },
+        PACKER: { productCount: output[lineCode], cycleTime: jitter(5.4, .2) },
+      } as Record<string, any>)[type] || { detected: true }
+    }
+    const safetyMetricsFor = (type: string): Record<string, any> => {
+      const metrics: Record<string, any> = {
+        PHOTOELECTRIC: { blocked: false, responseMs: 18 },
+        PRESSURE: { load: jitter(34, 3), threshold: 70 },
+        METAL_DETECTOR: { metalDetected: false, sensitivity: 92 },
+        LIGHT_CURTAIN: { blocked: false, responseMs: 12, safetyLevel: 'Type 4' },
+        SMOKE: { smoke: 3, threshold: 35 },
+        HEAT: { temperature: 30, threshold: 68 },
+        GAS: { lel: 1, threshold: 20 },
+        POWER_MONITOR: { voltage: jitter(380, 2), frequency: 50, upsActive: false, stateSaved: false },
+        LEAKAGE: { leakageCurrent: jitter(2.1, .3), tripThreshold: 30, rcdTripped: false },
+        SAFETY_PLC: { mode: 'AUTO', safetyEvent: 'NONE', priority: 'P4', interlockActive: false, mainPower: true, upsActive: false, stateSaved: false, manualResetRequired: false, alarmHorn: false, fireExhaust: false, sprinkler: false, cause: '安全系统正常，全部回路待命' },
+      }
+      return metrics[type] || {}
+    }
+    const tick = () => {
+      const now = new Date().toISOString()
+      tickIndex += 1
+      for (const [lineCode, types] of Object.entries(lineEquipmentTypes)) {
+        types.forEach(type => {
+          const code = `${type}_${lineCode.slice(-3)}`
+          update({ deviceCode: code, deviceName: deviceDisplayName(code, '', type), deviceType: type, lineCode, status: 'RUNNING', metrics: processMetricsFor(type, lineCode), timestamp: now })
+        })
+      }
+      for (const type of safetyEquipmentTypes) {
+        const code = `${type}_001`
+        update({ deviceCode: code, deviceName: type, deviceType: type, lineCode: 'LINE_001', status: 'RUNNING', metrics: safetyMetricsFor(type), timestamp: now })
+      }
+    }
+    connected.value = true
+    tick()
+    mockTimer = window.setInterval(tick, 1000)
+  }
+
   function update(data: Telemetry) {
     if (data.lineCode && !visibleLineCodes.has(data.lineCode)) return
     let record = records.value.find(item => item.deviceCode === data.deviceCode)
@@ -187,6 +242,7 @@ export const useFactoryStore = defineStore('factory', () => {
     await refreshAlarms()
     polling = window.setInterval(refreshAlarms, 5000)
     clockTimer = window.setInterval(() => { clock.value = Date.now() }, 1000)
+    if (mockEnabled()) { startMockTelemetry(); return }
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     client = new Client({ brokerURL: import.meta.env.VITE_WS_URL || `${protocol}//${location.host}/ws`, reconnectDelay: 3000 })
     client.onConnect = () => {
@@ -218,7 +274,7 @@ export const useFactoryStore = defineStore('factory', () => {
     .map(source => commandAcks.value[source])
     .filter((ack): ack is CommandAck => Boolean(ack))
     .sort((left, right) => (Date.parse(right.timestamp) || 0) - (Date.parse(left.timestamp) || 0))[0]
-  function destroy() { client?.deactivate(); if (polling) window.clearInterval(polling); if (clockTimer) window.clearInterval(clockTimer); initialized.value = false }
+  function destroy() { client?.deactivate(); if (polling) window.clearInterval(polling); if (clockTimer) window.clearInterval(clockTimer); if (mockTimer) window.clearInterval(mockTimer); mockTimer = undefined; initialized.value = false }
   return { records, devices, lineDevices, safetyDevices, safetyControllers, safetyController, telemetry, telemetryHistory, alarms, commandAcks, connected, initialized, selectedLine, currentLine, events, init, destroy, lineStatus, lineMetrics, command, deviceCommand, refreshAlarms, resolveAlarm, lastCommandAck }
 })
 

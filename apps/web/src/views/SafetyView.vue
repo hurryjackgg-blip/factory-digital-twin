@@ -27,3 +27,45 @@ const readable = (value:any, key:string, type:string) => typeof value === 'boole
 .mode-row .selected{border-color:var(--teal);color:var(--teal);background:#eaf5f4}.mode-detail{padding:12px 13px;background:#f4f8f8;border-left:3px solid var(--teal)}.mode-detail>b{font-size:12px}.mode-detail dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:11px 0}.mode-detail dl div{padding-top:7px;border-top:1px solid #dce6e7}.mode-detail dt{font-size:9px;color:var(--muted)}.mode-detail dd{font-size:10px;margin:4px 0 0}.mode-detail p{font-size:10px;color:var(--muted);line-height:1.5;margin:0}@media(max-width:680px){.mode-detail dl{grid-template-columns:1fr}}
 </style>
 
+<style scoped>
+/* —— v2 视觉：安全横幅与传感器卡片 —— */
+.safety-banner{padding:24px 26px;border-left:3px solid rgba(13,148,102,.65);background:linear-gradient(120deg,rgba(255,255,255,.9),rgba(237,249,245,.62) 55%,rgba(255,255,255,.72))}
+.safety-banner.danger{border-left-color:rgba(205,66,80,.7);background:linear-gradient(120deg,rgba(255,255,255,.92),rgba(253,240,241,.7) 55%,rgba(255,255,255,.74))}
+.safety-banner h2{font-size:23px;margin:7px 0 6px;letter-spacing:-.015em}
+.safety-banner p{font-size:11.5px}
+.banner-state b{font-size:15px;margin-top:4px}
+.banner-state .status{margin-bottom:8px}
+.safety-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:16px;align-items:start}
+.sensor-card{padding:16px;border-radius:var(--radius-lg);transition:transform .18s ease,box-shadow .18s ease}
+.sensor-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md)}
+.sensor-card header{gap:10px;position:relative;padding-right:56px;min-height:38px}
+.sensor-card header>.status{position:absolute;right:0;top:3px;margin-left:0}
+.sensor-icon{width:36px;height:36px;border-radius:12px;background:linear-gradient(150deg,rgba(11,139,140,.16),rgba(11,139,140,.06));color:var(--teal);box-shadow:0 1px 0 rgba(255,255,255,.7) inset}
+.sensor-icon svg{width:18px}
+.sensor-card b{font-size:11.5px}
+.sensor-card small{font-size:9px;margin-top:5px}
+.sensor-metrics{margin-top:13px}
+.sensor-metrics div{padding:7px 0;border-top:1px solid rgba(12,48,56,.06)}
+.sensor-metrics span{font-size:9.5px}
+.sensor-metrics b{font-size:10.5px;font-variant-numeric:tabular-nums}
+.safety-bottom{margin-top:16px}
+.mode-row{padding-bottom:17px;border-bottom:1px solid rgba(12,48,56,.07)}
+.mode-row>b{font-size:11.5px;margin-right:10px}
+.mode-row .selected{border-color:rgba(11,139,140,.45);color:var(--teal-strong);background:linear-gradient(150deg,rgba(11,139,140,.16),rgba(255,255,255,.7))}
+.mode-detail{margin-top:15px;padding:15px 16px;border-left:3px solid rgba(11,139,140,.5);border-radius:0 14px 14px 0;background:linear-gradient(150deg,rgba(11,139,140,.09),rgba(255,255,255,.45))}
+.mode-detail>b{font-size:12.5px}
+.mode-detail dl div{border-top:1px solid rgba(12,48,56,.08)}
+.mode-detail p{font-size:10.5px;line-height:1.6}
+.banner-state .status{display:inline-flex;width:auto;margin-bottom:8px}
+.feedback{border-radius:12px;border:1px dashed rgba(12,48,56,.14);background:rgba(255,255,255,.42)}
+@media(max-width:1100px){.safety-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:680px){
+  .safety-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .safety-banner{display:block;padding:20px}
+  .banner-state{text-align:left;margin-top:14px}
+  .banner-state b{font-size:14px}
+  .sensor-card{padding:14px}
+}
+@media(max-width:430px){.safety-grid{grid-template-columns:1fr}}
+</style>
+

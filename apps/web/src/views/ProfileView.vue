@@ -36,3 +36,22 @@ async function changePassword(){
 
 <style scoped>.profile-grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:14px;align-items:start}.profile-main{display:grid;gap:14px}.identity{text-align:center;padding:28px}.avatar{width:72px;height:72px;margin:auto;display:grid;place-items:center;border-radius:50%;background:#e8f4f3;color:var(--teal)}.avatar svg{width:34px}.identity h2{font-size:19px;margin:14px 0 4px}.identity>p{font-size:10px;color:var(--muted)}.role{display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:6px 9px;background:#edf7f6;color:var(--teal);font-size:10px}.role svg{width:14px}.permission{text-align:left;margin:24px 0 18px;padding-top:15px;border-top:1px solid var(--line)}.permission b{display:block;font-size:11px;margin-bottom:9px}.permission span{display:inline-block;padding:5px 7px;margin:0 5px 5px 0;background:#f3f6f7;color:#60747d;font-size:9px}.account-actions{display:flex;justify-content:center;gap:8px}.account-actions svg,.security .btn svg,.contact .panel-head svg,.role-note .panel-head svg{width:15px}.identity-state{display:grid;grid-template-columns:auto 1fr;gap:4px 7px;text-align:left;margin-top:24px;padding:12px;background:#f5f8f9;color:#526873;font-size:10px}.identity-state small{grid-column:2;color:var(--muted);font-size:9px}.state-dot{width:7px;height:7px;margin-top:3px;border-radius:50%;background:var(--green)}.panel-head h2{display:flex;align-items:center;gap:7px}.security form,.contact-form{max-width:620px;padding:22px}.security label,.contact label{display:block;font-size:10px;font-weight:600;margin-bottom:14px}.security input,.contact input{width:100%;height:39px;margin-top:6px;border:1px solid var(--line);border-radius:4px;padding:0 11px;outline:none}.security input:focus,.contact input:focus{border-color:var(--teal)}.message{padding:9px;background:#eef7f6;color:var(--teal);font-size:10px}.security-note{margin:0 22px 22px;padding:13px;background:#f5f8f9}.security-note b{font-size:10px}.security-note p,.role-note>p{font-size:9px;color:var(--muted);line-height:1.6;margin:5px 0 0}.contact-form{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}.contact-form .btn,.contact-form .message{grid-column:1/-1;justify-self:start}.role-note{padding-bottom:16px}.role-note>p{padding:0 22px}.notice-grid{display:flex;gap:8px;padding:12px 22px 0;flex-wrap:wrap}.notice-grid span{padding:6px 8px;background:#f3f6f7;color:#60747d;font-size:9px}@media(max-width:800px){.profile-grid{grid-template-columns:1fr}.contact-form{grid-template-columns:1fr}} 
 </style>
+
+<style scoped>
+/* —— v2 视觉：个人中心信息层级 —— */
+.profile-grid{grid-template-columns:352px minmax(0,1fr);gap:16px}
+.identity{padding:34px 28px;border-radius:var(--radius-xl)}
+.avatar{width:86px;height:86px;background:linear-gradient(150deg,#d9f0ec,#bcdfda);box-shadow:0 18px 34px -22px rgba(11,139,140,.9),0 1px 0 rgba(255,255,255,.85) inset}
+.avatar svg{width:38px}
+.identity h2{font-size:21px;margin:16px 0 5px}
+.role{padding:7px 12px;border-radius:var(--pill);font-size:10.5px;background:rgba(11,139,140,.10)}
+.permission{margin:26px 0 20px;padding-top:17px;border-top:1px solid rgba(12,48,56,.07)}
+.permission b{font-size:11.5px;margin-bottom:10px}
+.permission span{padding:6px 10px;border-radius:var(--pill);background:rgba(12,48,56,.05);font-size:9.5px;margin:0 6px 6px 0}
+.identity-state{margin-top:26px;padding:14px;border-radius:14px;background:rgba(12,48,56,.04);font-size:10.5px}
+.security input,.contact input{height:42px;border-radius:12px;border:1px solid rgba(12,48,56,.11);background:rgba(255,255,255,.68);padding:0 13px;font-size:12px}
+.security input:focus,.contact input:focus{border-color:rgba(11,139,140,.45);box-shadow:0 0 0 3px rgba(11,139,140,.10);outline:0}
+.security-note{border-radius:14px;background:rgba(12,48,56,.04);padding:15px}
+.message{border-radius:10px}
+.notice-grid span{padding:6px 10px;border-radius:var(--pill);background:rgba(12,48,56,.05);font-size:9.5px}
+</style>

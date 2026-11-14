@@ -214,3 +214,36 @@ watch(chartableKeys, keys => {
 <style scoped>
 .filters{min-height:64px;padding:12px 15px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}.search{height:36px;min-width:260px;display:flex;align-items:center;border:1px solid #ccd7dc;border-radius:4px;background:#fff;padding:0 10px}.search svg{width:16px;color:#829098}.search input{border:0;outline:0;padding-left:8px;width:100%;font-size:11px}.filter-count{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:10px;color:var(--muted)}.filter-count svg{width:14px}.table-hint{height:36px;padding:0 16px;display:flex;align-items:center;gap:7px;border-bottom:1px solid #edf1f3;background:#fbfcfc;color:#7b8c94;font-size:10px}.table-hint svg{width:14px;color:var(--teal)}.data-table tbody tr{cursor:pointer}.data-table tbody tr.selected td{background:#eef8f7}.data-table tbody tr.selected td:first-child{box-shadow:inset 3px 0 var(--teal)}.data-table td:first-child b,.data-table td:first-child small{display:block}.data-table td:first-child b{font-size:12px;margin-bottom:4px}.history-panel{margin-top:14px;overflow:hidden}.history-head{padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line)}.history-head h2{font-size:17px;margin:4px 0}.history-head p{font-size:10px;color:var(--muted);margin:0}.history-tools{display:flex;align-items:center;gap:10px}.history-tools .btn svg{width:15px}.source-tag{display:flex;align-items:center;gap:6px;color:var(--teal);font-size:10px}.source-tag svg{width:13px}.spinning{animation:spin .8s linear infinite}.metric-tabs{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;padding:14px 20px;background:#f8fbfb;border-bottom:1px solid var(--line)}.metric-tabs button{min-width:86px;padding:8px 10px;border:1px solid #d5e0e3;border-radius:4px;background:#fff;text-align:left;cursor:pointer}.metric-tabs button.active{border-color:var(--teal);background:#eef8f7;box-shadow:inset 0 0 0 1px #0f89891f}.metric-tabs span,.metric-tabs small{display:block}.metric-tabs span{font-size:10px;color:var(--ink)}.metric-tabs small{font-size:8px;color:var(--muted);margin-top:4px}.no-metrics{align-self:center;font-size:10px;color:var(--muted)}.history-body{padding:18px 20px 6px}.compare-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}.compare-grid>div{padding:11px 13px;border:1px solid #e2e9eb;background:#fafcfc}.compare-grid span,.compare-grid b,.compare-grid small{display:block}.compare-grid span{font-size:9px;color:var(--muted)}.compare-grid b{font-size:16px;margin-top:5px;display:flex;align-items:center;gap:5px}.compare-grid b svg{width:15px}.compare-grid small{font-size:9px;color:#89979d;margin-top:4px}.change-card.up b{color:var(--amber)}.change-card.down b{color:var(--blue)}.chart-empty{min-height:240px}.history-warning{margin:8px 0 0;padding:8px 10px;background:#fff8e9;color:#a66d16;font-size:10px}.history-note{margin:0;padding:11px 20px;border-top:1px solid #edf1f3;background:#fbfcfc;color:#84939a;font-size:9px}@keyframes spin{to{transform:rotate(360deg)}}@media(max-width:900px){.compare-grid{grid-template-columns:1fr 1fr}}@media(max-width:750px){.filters{align-items:stretch;flex-direction:column}.search{min-width:0}.filter-count{margin-left:0}.history-head{align-items:flex-start;flex-direction:column}.history-tools{width:100%;justify-content:space-between}.data-table{min-width:850px}}@media(max-width:480px){.compare-grid{grid-template-columns:1fr}.history-body{padding-inline:13px}.metric-tabs{padding-inline:13px}}
 </style>
+
+<style scoped>
+/* —— v2 视觉：筛选条、设备表与趋势对比 —— */
+.filters{min-height:72px;padding:16px 18px;gap:12px;border-bottom:1px solid rgba(12,48,56,.07)}
+.search{height:40px;min-width:300px;padding:0 12px;border:1px solid rgba(12,48,56,.11);border-radius:var(--radius-md);background:rgba(255,255,255,.62);box-shadow:0 1px 0 rgba(255,255,255,.75) inset;transition:border-color .18s ease,box-shadow .18s ease}
+.search:focus-within{border-color:rgba(11,139,140,.45);box-shadow:0 0 0 3px rgba(11,139,140,.10)}
+.search input{font-size:12px}
+.search svg{color:var(--muted)}
+.filter-count{font-size:10.5px;padding:6px 11px;border-radius:var(--pill);background:rgba(12,48,56,.05);color:#5f747d}
+.table-hint{height:40px;padding:0 18px;background:rgba(11,139,140,.045);border-bottom:1px solid rgba(12,48,56,.06);color:#6b7f88;font-size:10.5px}
+.data-table tbody tr.selected td{background:rgba(11,139,140,.085)}
+.data-table tbody tr.selected td:first-child{box-shadow:inset 3px 0 var(--teal)}
+.data-table td:first-child b{font-size:12.5px}
+.history-panel{margin-top:16px;border-radius:var(--radius-xl)}
+.history-head{padding:22px 24px;border-bottom:1px solid rgba(12,48,56,.07)}
+.history-head h2{font-size:19px;margin:5px 0 4px;letter-spacing:-.01em}
+.history-head p{font-size:11px}
+.source-tag{font-size:10.5px;padding:5px 10px;border-radius:var(--pill);background:rgba(11,139,140,.08)}
+.metric-tabs{padding:16px 24px;gap:9px;background:rgba(255,255,255,.30);border-bottom:1px solid rgba(12,48,56,.07)}
+.metric-tabs button{min-width:98px;padding:9px 12px;border:1px solid rgba(12,48,56,.10);border-radius:12px;background:rgba(255,255,255,.62);transition:border-color .18s ease,background .18s ease,transform .18s ease}
+.metric-tabs button:hover{border-color:rgba(11,139,140,.35);transform:translateY(-1px)}
+.metric-tabs button.active{border-color:rgba(11,139,140,.50);background:linear-gradient(150deg,rgba(11,139,140,.15),rgba(255,255,255,.82));box-shadow:0 8px 18px -14px rgba(9,38,44,.55)}
+.metric-tabs span{font-size:11px}
+.metric-tabs small{font-size:9px;margin-top:5px}
+.history-body{padding:20px 24px 8px}
+.compare-grid{gap:12px;margin-bottom:16px}
+.compare-grid>div{padding:14px 15px;border:1px solid rgba(255,255,255,.72);border-radius:14px;background:linear-gradient(155deg,rgba(255,255,255,.78),rgba(246,250,250,.55));box-shadow:var(--shadow-sm)}
+.compare-grid span{font-size:10px;letter-spacing:.02em}
+.compare-grid b{font-size:18px;margin-top:7px;font-variant-numeric:tabular-nums}
+.compare-grid small{font-size:9.5px}
+.history-warning{border-radius:10px}
+.history-note{padding:12px 24px;border-top:1px solid rgba(12,48,56,.06);background:rgba(255,255,255,.30);font-size:9.5px}
+</style>

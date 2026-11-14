@@ -42,10 +42,9 @@ export function fittedView(bounds: THREE.Box3, aspect: number, fov: number): Fit
   const vertical = THREE.MathUtils.degToRad(fov)
   const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * Math.max(aspect, .1))
   const limiting = Math.max(Math.min(vertical, horizontal), .15)
-  const distance = radius / Math.sin(limiting / 2) * 1.18
-  const direction = new THREE.Vector3(1, .72, 1.12).normalize()
+  const distance = radius / Math.sin(limiting / 2) * 1.02
+  const direction = new THREE.Vector3(1, .62, 1.1).normalize()
   const target = center.clone()
-  target.y = Math.max(center.y, bounds.min.y + size.y * .34)
   const position = target.clone().addScaledVector(direction, distance)
   return { position, target, radius, distance }
 }
