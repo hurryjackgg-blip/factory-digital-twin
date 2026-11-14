@@ -27,22 +27,22 @@
   --amber: #bd7c16;
   --red: #cd4250;
 
-  --surface: rgba(255, 255, 255, 0.72);
-  --surface-strong: rgba(255, 255, 255, 0.90);
-  --surface-soft: rgba(255, 255, 255, 0.48);
-  --panel-border: rgba(255, 255, 255, 0.78);
-  --panel-fill: linear-gradient(158deg, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.62));
+  --surface: rgba(255, 255, 255, 0.82);
+  --surface-strong: rgba(255, 255, 255, 0.95);
+  --surface-soft: rgba(255, 255, 255, 0.55);
+  --panel-border: rgba(255, 255, 255, 0.92);
+  --panel-fill: linear-gradient(158deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.86));
 
-  --radius-xl: 24px;
-  --radius-lg: 18px;
-  --radius-md: 13px;
-  --radius-sm: 10px;
+  --radius-xl: 20px;
+  --radius-lg: 16px;
+  --radius-md: 11px;
+  --radius-sm: 9px;
   --pill: 999px;
 
-  --shadow-sm: 0 1px 1px rgba(255, 255, 255, 0.7) inset, 0 1px 2px rgba(9, 38, 44, 0.04), 0 14px 30px -24px rgba(9, 38, 44, 0.45);
-  --shadow-md: 0 1px 1px rgba(255, 255, 255, 0.8) inset, 0 3px 8px rgba(9, 38, 44, 0.05), 0 26px 50px -30px rgba(9, 38, 44, 0.45);
+  --shadow-sm: 0 1px 1px rgba(255, 255, 255, 0.8) inset, 0 1px 2px rgba(9, 38, 44, 0.04), 0 16px 34px -28px rgba(9, 38, 44, 0.45);
+  --shadow-md: 0 1px 1px rgba(255, 255, 255, 0.9) inset, 0 3px 8px rgba(9, 38, 44, 0.05), 0 28px 54px -34px rgba(9, 38, 44, 0.42);
   --shadow-float: 0 18px 40px -22px rgba(9, 38, 44, 0.5);
-  --blur: 18px;
+  --blur: 14px;
 
   background: #e9f0f1;
   font-family: var(--font-sans);
@@ -65,10 +65,10 @@ body {
   position: relative;
   overflow-x: clip;
   background:
-    radial-gradient(980px 640px at 6% -10%, rgba(150, 226, 214, 0.55), transparent 62%),
-    radial-gradient(1080px 700px at 104% -4%, rgba(172, 203, 245, 0.52), transparent 60%),
-    radial-gradient(820px 640px at 92% 106%, rgba(246, 223, 181, 0.50), transparent 64%),
-    linear-gradient(158deg, #eff5f5 0%, #e9eff2 52%, #edf1ee 100%);
+    radial-gradient(920px 600px at 4% -10%, rgba(166, 214, 240, 0.55), transparent 62%),
+    radial-gradient(1040px 680px at 104% -8%, rgba(176, 199, 246, 0.48), transparent 60%),
+    radial-gradient(780px 620px at 90% 108%, rgba(168, 226, 218, 0.34), transparent 66%),
+    linear-gradient(158deg, #f1f6fb 0%, #e9f0f8 52%, #eaf2f4 100%);
   background-attachment: fixed;
 }
 
@@ -112,22 +112,22 @@ button { letter-spacing: 0; }
 
 /* ---------- 页面骨架 ---------- */
 
-.page { padding: 26px 30px 46px; }
+.page { padding: 24px 26px 42px; }
 .page-head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 18px;
-  margin-bottom: 22px;
+  margin-bottom: 18px;
 }
 .page-head h1 {
-  font-size: 25px;
+  font-size: 23px;
   line-height: 1.2;
-  margin: 0 0 7px;
+  margin: 0 0 6px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
-.page-head p { font-size: 12.5px; color: var(--muted); margin: 0; }
+.page-head p { font-size: 12px; color: var(--muted); margin: 0; }
 
 /* ---------- 玻璃面板 ---------- */
 
@@ -142,25 +142,25 @@ button { letter-spacing: 0; }
 }
 
 .panel-head {
-  min-height: 60px;
-  padding: 0 20px;
+  min-height: 54px;
+  padding: 0 18px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
   border-bottom: 1px solid rgba(12, 48, 56, 0.07);
 }
-.panel-head h2 { font-size: 15.5px; margin: 0; font-weight: 680; letter-spacing: -0.01em; }
-.panel-head span { font-size: 11px; color: var(--muted); }
+.panel-head h2 { font-size: 14.5px; margin: 0; font-weight: 680; letter-spacing: -0.01em; }
+.panel-head span { font-size: 10.5px; color: var(--muted); }
 
 .eyebrow {
   display: block;
-  font-size: 9.5px;
+  font-size: 9px;
   line-height: 1.4;
   color: var(--teal);
   font-weight: 700;
-  letter-spacing: 0.13em;
-  margin-bottom: 4px;
+  letter-spacing: 0.14em;
+  margin-bottom: 3px;
   text-transform: uppercase;
 }
 
@@ -171,8 +171,8 @@ button { letter-spacing: 0; }
   align-items: center;
   align-self: center;
   gap: 6px;
-  padding: 4px 9px;
-  border-radius: var(--pill);
+  padding: 4px 8px;
+  border-radius: 9px;
   background: rgba(122, 142, 151, 0.10);
   color: var(--muted);
   font-size: 10.5px;
@@ -200,8 +200,8 @@ button { letter-spacing: 0; }
 /* ---------- 按钮与表单 ---------- */
 
 .btn {
-  height: 38px;
-  padding: 0 15px;
+  height: 36px;
+  padding: 0 14px;
   border: 1px solid rgba(12, 48, 56, 0.13);
   border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.62);
@@ -240,7 +240,7 @@ button { letter-spacing: 0; }
 .btn:disabled { opacity: 0.42; cursor: not-allowed; transform: none; box-shadow: none; }
 
 .select {
-  height: 38px;
+  height: 36px;
   padding: 0 34px 0 12px;
   border: 1px solid rgba(12, 48, 56, 0.12);
   border-radius: var(--radius-md);
@@ -284,8 +284,8 @@ button { letter-spacing: 0; }
 .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .metric-card {
   position: relative;
-  min-height: 122px;
-  padding: 19px 20px;
+  min-height: 112px;
+  padding: 17px 18px;
   background: var(--panel-fill);
   border: 1px solid var(--panel-border);
   border-radius: var(--radius-xl);
@@ -302,19 +302,19 @@ button { letter-spacing: 0; }
 .metric-card .label { font-size: 12px; color: var(--muted); letter-spacing: 0.01em; }
 .metric-card strong {
   display: block;
-  font-size: 30px;
+  font-size: 28px;
   line-height: 1.15;
-  margin-top: 12px;
+  margin-top: 11px;
   font-weight: 700;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
-.metric-card small { font-size: 11.5px; color: var(--muted); font-weight: 500; }
+.metric-card small { font-size: 11px; color: var(--muted); font-weight: 500; }
 .metric-icon {
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   flex: none;
-  border-radius: 14px;
+  border-radius: 13px;
   display: grid;
   place-items: center;
   background: linear-gradient(150deg, rgba(11, 139, 140, 0.16), rgba(11, 139, 140, 0.06));
@@ -338,7 +338,7 @@ button { letter-spacing: 0; }
 .table-wrap { overflow: auto; border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
 .data-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; }
 .data-table th {
-  height: 44px;
+  height: 42px;
   padding: 0 16px;
   background: rgba(240, 246, 247, 0.72);
   color: #5f737c;
@@ -350,7 +350,7 @@ button { letter-spacing: 0; }
   white-space: nowrap;
 }
 .data-table td {
-  height: 58px;
+  height: 54px;
   padding: 0 16px;
   border-top: 1px solid rgba(12, 48, 56, 0.06);
   white-space: nowrap;
@@ -363,8 +363,8 @@ button { letter-spacing: 0; }
 .tag {
   display: inline-flex;
   align-items: center;
-  padding: 3px 9px;
-  border-radius: var(--pill);
+  padding: 3px 8px;
+  border-radius: 7px;
   background: rgba(12, 48, 56, 0.06);
   color: #4b6570;
   font-size: 10px;
