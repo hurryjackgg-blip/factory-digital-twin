@@ -25,18 +25,18 @@ PLC/机器人/视觉           OPC UA（4840）        ├─ protocol-gateway �
 
 | 产线 | 设备编号 | 设备名称 | 类型 | 模拟指标 |
 | --- | --- | --- | --- | --- |
-| LINE_001 压印段 | FEEDER_001 | 自动上料机 | FEEDER | speed, detected |
-| | CONVEYOR_001 | 主输送机 | CONVEYOR | speed, productCount, cycleTime |
-| | MOTOR_001 | 驱动电机 | MOTOR | temperature, current, speed, power |
-| | VISION_001 | 视觉检测机 | VISION | passRate, detected |
-| | ROBOT_001 | 六轴装配机器人 | ROBOT | cycleTime, pressure |
-| | PACKER_001 | 自动封装机 | PACKER | productCount, cycleTime |
-| LINE_002 分拣包装段 | FEEDER_002 | 自动上料机 | FEEDER | speed, detected |
-| | CONVEYOR_002 | 主输送机 | CONVEYOR | speed, productCount, cycleTime |
-| | MOTOR_002 | 驱动电机 | MOTOR | temperature, current, speed, power |
-| | WEIGH_002 | 动态称重机 | WEIGH | weight, passRate |
-| | SORTER_002 | 伺服分拣机 | SORTER | cycleTime, pressure |
-| | PACKER_002 | 自动封装机 | PACKER | productCount, cycleTime |
+| LINE_001 压印段 | FEEDER_001 | 压印上料机 | FEEDER | speed, detected |
+| | CONVEYOR_001 | 压印输送机 | CONVEYOR | speed, productCount, cycleTime |
+| | MOTOR_001 | 压印驱动电机 | MOTOR | temperature, current, speed, power |
+| | VISION_001 | 压印质检机 | VISION | passRate, detected |
+| | ROBOT_001 | 压印成型单元 | ROBOT | cycleTime, pressure |
+| | PACKER_001 | 压印收料机 | PACKER | productCount, cycleTime |
+| LINE_002 分拣包装段 | FEEDER_002 | 分拣上料机 | FEEDER | speed, detected |
+| | CONVEYOR_002 | 分拣输送机 | CONVEYOR | speed, productCount, cycleTime |
+| | MOTOR_002 | 分拣驱动电机 | MOTOR | temperature, current, speed, power |
+| | WEIGH_002 | 成品称重机 | WEIGH | weight, passRate |
+| | SORTER_002 | 自动分拣机 | SORTER | cycleTime, pressure |
+| | PACKER_002 | 分拣包装机 | PACKER | productCount, cycleTime |
 
 前端把两条源产线合并展示为"压印分拣包装一线"（`displayLines`），但 MQTT 主题仍按源产线 `LINE_001`、`LINE_002` 区分。
 
@@ -58,6 +58,31 @@ PLC/机器人/视觉           OPC UA（4840）        ├─ protocol-gateway �
 | SAFETY_PLC | 安全联锁控制器 | interlockActive, mainPower, upsActive 等 | OPC UA / Modbus TCP |
 
 全系统共 32 台设备，默认 1 s 周期，即约 32 条遥测/秒。
+
+### 2.3 三维模型资产与设备映射（2026-10 模型交付）
+
+`models/gltf/factory_line_scene.glb` 是铭牌压印线的压印段场景，可拾取的资产码直接写在
+节点 `extras.deviceCode` 上：`FEEDER_001`、`CONVEYOR_001`、`MOTOR_001`、`PRESS_001`、
+`VISION_001`、`PLC_001`。
+
+三处资产码与平台设备码并不完全同名，映射统一登记在 `catalog/model-mapping.json`：
+
+| 模型资产码 | 遥测设备码 | 设备类型 | 说明 |
+| --- | --- | --- | --- |
+| FEEDER_001 | FEEDER_001 | FEEDER | 同名直连 |
+| CONVEYOR_001 | CONVEYOR_001 | CONVEYOR | 同名直连 |
+| MOTOR_001 | MOTOR_001 | MOTOR | 同名直连 |
+| PRESS_001 | ROBOT_001 | ROBOT | 压印机资产沿用 `ROBOT_001` 遥测，由 cycleTime / pressure 驱动压头 |
+| VISION_001 | VISION_001 | VISION | 同名直连 |
+| PLC_001 | SAFETY_PLC_001 | SAFETY_PLC | 控制柜资产沿用安全联锁设备码 |
+
+模型自带 30 条动画轨道：上料 `suction_head` / `lift_plate` / `carry_001`、电机轴 `shaft`、
+压头 `press_head`、质检剔除 `ejector`，以及 24 块物料托板 `product_001_*`。物料轨道没有
+`deviceCode`，按 `trackAliases` 归到 `CONVEYOR_001`，由输送机线速度驱动。
+
+前端 `components/modelMotion.ts` 的 `MODEL_DEVICE_ALIASES`、`trackAliases` 与这份配置保持一致，
+`tools/check_device_contract.py` 会解析 GLB 的资产码与动画轨道逐项校验，避免模型换版后
+页面静默丢设备。
 
 ## 3. 协议选型矩阵
 
@@ -206,7 +231,30 @@ PLC/机器人/视觉           OPC UA（4840）        ├─ protocol-gateway �
 
 按件触发，无需 1 s 轮询；若视觉软件只支持 TCP 文本协议，则由适配器解析定长报文。
 
-### 6.4 安全设备
+### 6.4 压印机 → ROBOT_001（模型资产 PRESS_001）
+
+| MQTT 指标 | 来源 | 数据类型 | 换算 |
+| --- | --- | --- | --- |
+| `cycleTime` | 压印节拍，压机控制器 / PLC | float32 | 秒 |
+| `pressure` | 气动压印压力变送器 4–20 mA → PLC | float32 | MPa |
+
+OPC UA 节点按**模型资产码**命名：`ns=2;s=LINE_001.PRESS_001.CycleTime`、
+`ns=2;s=LINE_001.PRESS_001.Pressure`。点位配置中 `device_code` 仍是 `ROBOT_001`，
+`model_code` 写 `PRESS_001`；网关按配置读点、按设备码上送，前端按别名表驱动 `press_head`。
+
+### 6.5 PLC → SAFETY_PLC_001（模型资产 PLC_001）
+
+| MQTT 指标 | 来源 | 数据类型 |
+| --- | --- | --- |
+| `interlockActive` | 安全联锁输出状态 | bool |
+| `mode` | 运行模式 AUTO / MANUAL / MAINTENANCE | string |
+| `mainPower` | 主电源接触器反馈 | bool |
+| `safetyEvent` | 当前安全事件码 | string |
+| `priority` | 安全优先级 P1–P4 | string |
+
+节点前缀 `ns=2;s=LINE_001.PLC_001.*`。网络侧只读，不允许经 MQTT 下发停机命令（见 4.5）。
+
+### 6.6 安全设备
 
 | 设备 | 上报字段 | 采集方式 |
 | --- | --- | --- |
@@ -233,9 +281,13 @@ PLC/机器人/视觉           OPC UA（4840）        ├─ protocol-gateway �
 | 位置 | 现状 |
 | --- | --- |
 | `catalog/device-catalog.json` | 产线与设备唯一权威定义，模拟器、seed、前端共享 |
+| `catalog/model-mapping.json` | 新增：GLB 资产码 ↔ 遥测设备码、动画轨道归属 |
+| `catalog/protocol-mapping.json` | 新增 `model_code` 溯源字段，覆盖模型中的 6 台设备 |
 | `services/device-simulator/simulator/publisher.py` | 连接重试、遗嘱、指令订阅、发布计数 |
 | `services/device-simulator/simulator/payload.py` | 遥测、回执、心跳三类报文的字段契约 |
-| `services/protocol-gateway/gateway/adapters.py` | `MqttAdapter` 已实现；`OpcUaAdapter`、`ModbusTcpAdapter` 为占位 |
+| `services/protocol-gateway/gateway/adapters.py` | `MqttAdapter` 已实现；`OpcUaAdapter`、`ModbusTcpAdapter` 按配置轮询/订阅 |
+| `gateway/config.py` | 解析点位配置，含 `model_code`、`line_code`、`device_name` |
+| `gateway/main.py` | 上送前按配置补齐 `lineCode` / `deviceName`，不再用设备码冒充名称 |
 | `gateway/models.py` | `NormalizedTelemetry` 含 `source_protocol`，用于标记 MQTT / OPC_UA / MODBUS_TCP |
 | `backend/MqttSubscriber` | 订阅 `factory/+/+/telemetry` 与 `factory/+/+/command-ack` |
 | `backend/MqttCommandPublisher` | 发布命令，QoS 1 |
@@ -260,15 +312,18 @@ PLC/机器人/视觉           OPC UA（4840）        ├─ protocol-gateway �
 | 09 | 气动系统（阀组、气缸、气源处理） | **无对应** | 压力开关 4–20 mA / IO-Link |
 | 10 | 传感器与工业视觉检测 | VISION、安全传感器 | GigE Vision（相机内部）+ OPC UA/TCP（结果） |
 
-压印机、冲孔机、气动系统目前没有对应的模拟设备。既然 LINE_001 在产线定义里是"压印段"，
-建议后续补充 `PRESS`、`PUNCH`、`AIR_SUPPLY` 三类设备，点位按上表设计，并按
-`tools/check_device_contract.py` 的要求同步 catalog、seed、前端三处。
+压印机已有三维资产 `PRESS_001`（2026-10 模型交付），但遥测仍沿用 `ROBOT_001`，点位按
+6.4 读取；冲孔机 `PUNCH` 与气动系统 `AIR_SUPPLY` 目前仍没有对应的模拟设备与模型。
+若后续为它们独立建模，应在 `catalog/model-mapping.json` 增加条目，并同步
+`catalog/device-catalog.json`、`database/seed.sql`、前端、模拟器与
+`catalog/protocol-mapping.json` 五处，`tools/check_device_contract.py` 会逐项校验。
 
 ## 10. 待补齐项
 
 1. `ModbusTcpAdapter`、`OpcUaAdapter` 仍为占位实现，需要引入 `pymodbus`、`asyncua` 并配置寄存器/节点映射。
 2. MQTT 无认证与 TLS：当前 1883 明文匿名，生产环境应改 8883 + 用户名密码或客户端证书。
 3. 后端 `cleanSession=true`，设备离线期间 QoS 1 命令仍会丢失；需要持久会话或落库补发。
-4. 压印段缺少压印机、冲孔机、气动系统的设备模型（见第 9 节）。
+4. 压印段仍缺冲孔机、气动系统的设备模型；压印机 `PRESS_001` 目前借用 `ROBOT_001` 遥测，
+   后续独立建模时再拆分为独立设备码。
 5. 视觉、称重按 1 s 周期广播全部指标，真实设备应按事件触发、只上报变化量。
 6. 时钟同步：多协议设备时间戳差异会影响时序分析，建议统一 NTP，报文一律 UTC。

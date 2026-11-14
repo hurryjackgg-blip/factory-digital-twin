@@ -1,13 +1,15 @@
 # 三维模型资产
 
-## 设备清单（21 个 GLB，文件名 = deviceCode）
+## 设备清单（当前交付：1 条线 6 个资产）
 
-| 产线 | 资产 |
+| 场景 | 仓库中的文件 |
 |---|---|
-| LINE_001 | CONVEYOR_001、MOTOR_001、FEEDER_001、VISION_001、ROBOT_001、PACKER_001 |
-| LINE_002 | CONVEYOR_002、MOTOR_002、FEEDER_002、WEIGH_002、SORTER_002、PACKER_002 |
-| LINE_003 | CONVEYOR_003、MOTOR_003、FEEDER_003、ROBOT_003、VISION_003、PALLETIZER_003 |
-| 各线公用 | PLC_001、PLC_002、PLC_003 |
+| LINE_001 压印段 | CONVEYOR_001、FEEDER_001、MOTOR_001、PRESS_001、VISION_001、PLC_001 |
+| 整线场景 | `factory_line_scene.glb`（页面实际加载的资产，含上述 6 个根节点） |
+
+`models/scripts/build_factory.py` 已支持 LINE_002 / LINE_003（含 PUNCH、PALLETIZER 等），但
+`LINES_ENABLED = ["LINE_001"]`，其余产线尚未导出。前端对 LINE_002 仍使用程序化预览模型。
+设备资产码与平台设备码的对应关系见 `catalog/model-mapping.json`。
 
 ## 单位与坐标
 
@@ -41,9 +43,9 @@
    包括吸盘上料、托板升降、压头下压、电机轴旋转、物料输送和质检剔除。
    前端 `apps/web/src/components/modelMotion.ts` 将轨道按设备拆分，依据实时遥测控制播放、暂停与相对速度；
    断线、离线、故障、联锁和点动到期时暂停，恢复运行后从原姿态继续。
-   `PRESS_001` 映射到系统中的 `ROBOT_001`（压印成型单元），不修改原始模型资产。
-   带面原本没有 UV/纹理，前端动态补充条纹纹理并随物料位移滚动，同时旋转带轮。
-   物料在带端逐个循环，上料采用首个完整取放周期，避免导出动画循环时整批物料跳回。
+   `PRESS_001` 映射到系统中的 `ROBOT_001`（压印成型单元），`PLC_001` 映射到 `SAFETY_PLC_001`；
+   权威别名表见 `catalog/model-mapping.json`，不修改原始模型资产。
+   带面没有 UV/纹理，前端暂未补充贴图；物料轨道按 `trackAliases` 归到 `CONVEYOR_001`，随线速度播放。
    目前为可视化联动，不是物理仿真；没有设备位置/工序相位遥测，不能保证真实物料逐件追踪。
 
 ### 前端动作验证

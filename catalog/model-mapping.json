@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "updatedAt": "2026-11-14",
+  "description": "三维模型资产码（GLB extras.deviceCode）与平台遥测设备码的映射。平台内部一律使用 deviceCode；modelCode 仅用于在三维场景中定位资产。别名设备（PRESS_001 / PLC_001）的遥测仍由既有设备码承载，不修改模型资产。",
+  "model": {
+    "file": "models/gltf/factory_line_scene.glb",
+    "scene": "铭牌压印线（压印段）",
+    "lineCode": "LINE_001",
+    "clip": "Animation",
+    "animationTracks": 30,
+    "note": "当前交付 GLB 只包含 LINE_001 压印段；LINE_002 分拣包装段仍由前端程序化预览模型渲染。模型根节点及子节点带 extras.deviceCode，拾取应读 userData.deviceCode。"
+  },
+  "devices": [
+    {
+      "modelCode": "FEEDER_001",
+      "deviceCode": "FEEDER_001",
+      "deviceType": "FEEDER",
+      "deviceName": "压印上料机",
+      "lineCode": "LINE_001",
+      "motionTracks": ["suction_head", "lift_plate", "carry_001"]
+    },
+    {
+      "modelCode": "CONVEYOR_001",
+      "deviceCode": "CONVEYOR_001",
+      "deviceType": "CONVEYOR",
+      "deviceName": "压印输送机",
+      "lineCode": "LINE_001",
+      "motionTracks": []
+    },
+    {
+      "modelCode": "MOTOR_001",
+      "deviceCode": "MOTOR_001",
+      "deviceType": "MOTOR",
+      "deviceName": "压印驱动电机",
+      "lineCode": "LINE_001",
+      "motionTracks": ["shaft"]
+    },
+    {
+      "modelCode": "PRESS_001",
+      "deviceCode": "ROBOT_001",
+      "deviceType": "ROBOT",
+      "deviceName": "压印成型单元",
+      "lineCode": "LINE_001",
+      "motionTracks": ["press_head"],
+      "alias": true,
+      "note": "压印机资产码为 PRESS_001；遥测沿用 ROBOT_001（兼容既有模拟器、后端与告警规则），由 cycleTime / pressure 驱动压头动作。"
+    },
+    {
+      "modelCode": "VISION_001",
+      "deviceCode": "VISION_001",
+      "deviceType": "VISION",
+      "deviceName": "压印质检机",
+      "lineCode": "LINE_001",
+      "motionTracks": ["ejector"]
+    },
+    {
+      "modelCode": "PLC_001",
+      "deviceCode": "SAFETY_PLC_001",
+      "deviceType": "SAFETY_PLC",
+      "deviceName": "安全联锁控制器",
+      "lineCode": "LINE_001",
+      "motionTracks": [],
+      "alias": true,
+      "note": "模型控制柜资产码为 PLC_001；遥测与安全联锁逻辑沿用 SAFETY_PLC_001。"
+    }
+  ],
+  "trackAliases": [
+    {
+      "pattern": "^product_001_\\d+$",
+      "deviceCode": "CONVEYOR_001",
+      "note": "物料托板不带 deviceCode，其位移由输送机线速度驱动。"
+    }
+  ]
+}

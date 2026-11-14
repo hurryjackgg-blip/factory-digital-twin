@@ -22,14 +22,21 @@ python -m pytest services/device-simulator/tests services/protocol-gateway/tests
 其中两个是**契约测试**：指标第一个键不能变、`SAFETY_PLC` 必须包含前端读取的字段。
 修改模拟器指标时如果破坏前端展示，测试会直接失败。
 
-## 2. 设备清单一致性
+## 2. 设备清单与协议映射一致性
 
 ```powershell
 python tools/check_device_contract.py
 ```
 
-校验 `catalog/device-catalog.json`、`database/seed.sql`、`apps/web/src/stores/factory.ts`
-三处副本，以及模拟器产出的每个指标键是否都有前端中文名。CI 中强制执行。
+校验四处副本与两类映射：
+
+- `catalog/device-catalog.json`、`database/seed.sql`、`apps/web/src/stores/factory.ts`
+  的设备类型、顺序、显示名与指标中文名；
+- `catalog/model-mapping.json` 与交付 GLB 的根节点资产码、动画轨道归属；
+- `catalog/protocol-mapping.json` 的设备码、名称、模型资产码与点位指标键；
+- 前端 `modelMotion.ts` 的别名表与模型映射是否一致。
+
+当前 139 项全部通过，CI 中强制执行。
 
 ## 3. 链路冒烟检查
 

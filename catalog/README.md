@@ -22,6 +22,16 @@ python tools/check_device_contract.py
 
 校验失败会返回退出码 1，`README`、`docs/testing.md` 和 CI 都引用了它。
 
+同目录还有两份配套配置：
+
+| 文件 | 作用 |
+| --- | --- |
+| `model-mapping.json` | 三维模型资产码（GLB `extras.deviceCode`）↔ 遥测设备码、动画轨道归属。新模型交付后先改这里。 |
+| `protocol-mapping.json` | Modbus 寄存器 / OPC UA 节点点位，`model_code` 回溯到模型资产码。接真实设备时按手册填地址。 |
+
+三份文件的一致性也由同一个校验脚本检查：GLB 根节点资产码、动画轨道、设备类型与名称、
+点位指标键都会逐项核对。
+
 ## 约定
 
 - **设备编号**：`<类型>_<产线编号后三位>`，例如 `LINE_001` 的 `MOTOR` 是 `MOTOR_001`。编号是前端、后端、三维场景和设备模拟器之间的唯一关联键，不要随意修改。

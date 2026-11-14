@@ -3,15 +3,33 @@ import * as THREE from 'three'
 export type MotionDevice = { deviceCode: string; status: string; metrics: Record<string, any> }
 type MotionAction = { action: THREE.AnimationAction; deviceCode?: string }
 
+/**
+ * 模型资产码 → 遥测设备码。权威定义见 `catalog/model-mapping.json`，
+ * `tools/check_device_contract.py` 会校验两处一致。
+ */
 const MODEL_DEVICE_ALIASES: Record<string, string> = {
   PRESS_001: 'ROBOT_001',
   PLC_001: 'SAFETY_PLC_001',
 }
 
+/** 动画轨道没有独立 deviceCode 时，按节点名归到对应设备（物料随输送机移动）。 */
+const MODEL_TRACK_ALIASES: { pattern: RegExp; deviceCode: string }[] = [
+  { pattern: /^product_001_\d+$/, deviceCode: 'CONVEYOR_001' },
+]
+
+const TELEMETRY_TO_MODEL: Record<string, string> = Object.fromEntries(
+  Object.entries(MODEL_DEVICE_ALIASES).map(([modelCode, deviceCode]) => [deviceCode, modelCode]),
+)
+
 /** GLB extras use model asset codes; keep them aligned with telemetry device codes. */
 export function modelDeviceCode(value: string) {
   const code = value.trim()
   return MODEL_DEVICE_ALIASES[code] || code
+}
+
+/** 遥测设备码对应的模型资产码；没有别名时返回自身，用于页面标注“模型资产”。 */
+export function modelAssetCode(deviceCode: string) {
+  return TELEMETRY_TO_MODEL[deviceCode] || deviceCode
 }
 
 function relativeSpeed(device: MotionDevice | undefined) {
@@ -45,7 +63,8 @@ export function createModelMotion(root: THREE.Object3D, clips: THREE.AnimationCl
     const groups = new Map<string, THREE.KeyframeTrack[]>()
     for (const track of clip.tracks) {
       const parsed = THREE.PropertyBinding.parseTrackName(track.name)
-      const code = codeByNodeName.get(parsed.nodeName) || '__line'
+      const trackCode = MODEL_TRACK_ALIASES.find(rule => rule.pattern.test(parsed.nodeName))?.deviceCode
+      const code = codeByNodeName.get(parsed.nodeName) || trackCode || '__line'
       const list = groups.get(code) || []
       list.push(track)
       groups.set(code, list)

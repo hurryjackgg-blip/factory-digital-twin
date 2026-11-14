@@ -1,7 +1,8 @@
 # 字段与映射核对结果（协议解析）
 
 > 对应《第四阶段任务说明书》5. 协议解析——"核对页面所用字段、设备状态和控制指令的含义"。
-> 核对基准：仓库当前 master（`9711a28`）。
+> 核对基准：仓库 master（`ab6432b`），2026-11-14 按新交付模型更新。
+> 复核命令：`python tools/check_device_contract.py`（当前 139 项全部通过）。
 
 ## 一、核对范围与方法
 
@@ -25,7 +26,7 @@
 | `deviceCode` | 设备唯一标识，规则 `{类型}_{产线序号后3位}`，如 `MOTOR_001` | ✅ |
 | `deviceType` | 设备类型，与 `catalog` 的 type 一致（FEEDER/CONVEYOR/MOTOR/VISION/ROBOT/WEIGH/SORTER/PACKER + 10 类安全设备） | ✅ |
 | `lineCode` | 源产线 `LINE_001` / `LINE_002`；前端另有展示线 `LINE_001`（合并两条源线） | ✅ |
-| `deviceName` | 设备名称（见"不一致项 2"） | ⚠️ 见下 |
+| `deviceName` | 设备名称（见第六节，已统一到清单） | ✅ |
 | `status` | 设备状态（见第三节） | ✅ |
 | `metrics` | 指标键值对（见第四节） | ✅ |
 | `timestamp` | ISO 8601 UTC 时间戳 | ✅ |
@@ -64,51 +65,67 @@
 
 协议配置 `catalog/protocol-mapping.json` 所用指标名（speed/current/temperature/power/weight/passRate/voltage/frequency/cycleTime/pressure/detected/interlockActive）与模拟器 `metrics.py` 键名完全一致，✅ 对接配置与系统字段保持了一致。
 
-## 六、发现的不一致（2 项）
+## 六、已修复的不一致（2026-11-14）
 
-### 不一致 1：展示线名称（CI 检查失败，需修复）
+### 6.1 展示线名称（已修复）
 
-- `catalog/device-catalog.json` `displayLines[0].name` = **"压印分拣包装一线"**
-- 前端 `apps/web/src/stores/factory.ts` `lines[0].name` = **"压印分拣包装产线"**
+`catalog/device-catalog.json` 的 `displayLines[0].name` 与前端 `factory.ts` 的 `lines[0].name`
+统一为 **"压印分拣包装一线"**，`tools/check_device_contract.py` 的展示线校验通过。
 
-`tools/check_device_contract.py` 实测 **1/21 项失败**（仅此项）。修复方案二选一（需组长确认以哪边为准）：
-- 方案 A：改前端 `factory.ts` 第 15 行 → `压印分拣包装一线`；或
-- 方案 B：改 `catalog` 的 `displayLines.name` → `压印分拣包装产线`。
+### 6.2 设备显示名漂移（已修复，并纳入校验）
 
-### 不一致 2：设备显示名漂移（CI 检查不覆盖，需关注）
+原先前端 `deviceDisplayNames` 硬编码压印/分拣新命名，覆盖了 `catalog`/`seed.sql` 的旧命名。
+本轮以页面实际命名为准，一次性同步：
 
-前端 `factory.ts` 的 `deviceDisplayNames` 硬编码了压印线新命名，**覆盖**了 `catalog`/`seed.sql` 的旧命名：
-
-| 设备 | catalog/seed/simulator（旧） | 前端 deviceDisplayNames（新） |
+| 设备 | 旧名称（catalog/seed） | 现名称（三处一致） |
 | --- | --- | --- |
+| FEEDER_001 / FEEDER_002 | 自动上料机 | 压印上料机 / 分拣上料机 |
+| CONVEYOR_001 / CONVEYOR_002 | 主输送机 | 压印输送机 / 分拣输送机 |
+| MOTOR_001 / MOTOR_002 | 驱动电机 | 压印驱动电机 / 分拣驱动电机 |
 | VISION_001 | 视觉检测机 | 压印质检机 |
 | ROBOT_001 | 六轴装配机器人 | 压印成型单元 |
-| PACKER_001 | 自动封装机 | 压印收料机 |
-| FEEDER_001 / CONVEYOR_001 / MOTOR_001 | 自动上料机 / 主输送机 / 驱动电机 | 压印上料机 / 压印输送机 / 压印驱动电机 |
+| PACKER_001 / PACKER_002 | 自动封装机 | 压印收料机 / 分拣包装机 |
+| WEIGH_002 | 动态称重机 | 成品称重机 |
+| SORTER_002 | 伺服分拣机 | 自动分拣机 |
 
-`check_device_contract.py` 只校验设备**类型与顺序**、不校验**名称**，因此该漂移不会被 CI 发现。权威定义（catalog）未随页面命名更新，属于"字段含义"漂移风险。建议：与前端/组长确认最终命名后，同步更新 `catalog/device-catalog.json`、`database/seed.sql` 与模拟器，保持单一权威来源。
+同步范围：`catalog/device-catalog.json`、`database/seed.sql`、前端 `deviceDisplayNames`，
+以及 `catalog/protocol-mapping.json` 的 `device_name`。校验脚本新增"前端显示名 = 清单名称"检查，
+再出现漂移会直接失败。
 
-## 七、与模型交付相关的映射（当前状态）
+## 七、模型资产与协议映射（按新模型更新）
 
-`apps/web/src/components/modelMotion.ts` 定义了模型资产码 → 遥测设备码的别名：
+2026-10 交付的 `models/gltf/factory_line_scene.glb` 只包含 LINE_001 压印段的 6 个资产：
+`FEEDER_001`、`CONVEYOR_001`、`MOTOR_001`、`PRESS_001`、`VISION_001`、`PLC_001`。
+新增 `catalog/model-mapping.json` 作为"模型资产码 ↔ 遥测设备码"的唯一映射：
 
-| 模型资产码 | 遥测设备码 |
-| --- | --- |
-| `PRESS_001` | `ROBOT_001` |
-| `PLC_001` | `SAFETY_PLC_001` |
+| 模型资产码 | 遥测设备码 | 类型 | 说明 |
+| --- | --- | --- | --- |
+| FEEDER_001 | FEEDER_001 | FEEDER | 同名直连 |
+| CONVEYOR_001 | CONVEYOR_001 | CONVEYOR | 同名直连 |
+| MOTOR_001 | MOTOR_001 | MOTOR | 同名直连 |
+| PRESS_001 | ROBOT_001 | ROBOT | 压印机资产借用 ROBOT_001 遥测 |
+| VISION_001 | VISION_001 | VISION | 同名直连 |
+| PLC_001 | SAFETY_PLC_001 | SAFETY_PLC | 控制柜资产借用安全联锁设备码 |
 
-即 GLB 模型的压印单元节点用 `PRESS_001`，由 `ROBOT_001` 的遥测驱动；`PLC_001` 对应 `SAFETY_PLC_001`。协议配置目前使用遥测码（ROBOT_001/SAFETY_PLC_001），与别名表兼容。
+同时明确动画轨道归属：`suction_head` / `lift_plate` / `carry_001` → FEEDER_001，
+`shaft` → MOTOR_001，`press_head` → PRESS_001，`ejector` → VISION_001，
+24 条 `product_001_*` 物料轨道按 `trackAliases` 归到 CONVEYOR_001（由线速度驱动）。
 
-**模型交付后待办**（按任务书"模型交付后调整设备映射"）：
+相应更新：
 
-1. 模型若新增部件/资产码（如冲孔 `PUNCH`、气源 `AIR`），需要：扩展 `MODEL_DEVICE_ALIASES`；同步 `catalog`、`seed`、前端、模拟器、`protocol-mapping.json` 五处。
-2. 核对模型 JSON 控制文件的部件/动作名与设备码、状态、指令的对应关系（模型 JSON 控制文件由三维建模交付）。
-3. 按真实设备手册替换 `protocol-mapping.json` 的占位寄存器地址/节点 ID，配合联调。
+1. `catalog/protocol-mapping.json` 升到 version 2：覆盖模型中的 6 台设备，新增
+   CONVEYOR_001 / FEEDER_001 点位，压印机节点按模型资产码 `LINE_001.PRESS_001.*` 命名，
+   每台设备增加 `model_code` 溯源字段。
+2. 网关 `config.py` 解析 `model_code`；`main.py` 上送前按配置补齐 `lineCode` / `deviceName`
+   （原实现用设备码冒充名称，已修复）。
+3. 前端 `modelMotion.ts` 的 `MODEL_DEVICE_ALIASES` 与 `trackAliases` 与配置保持一致，
+   孪生页选中压印机/控制柜时显示对应模型资产码。
 
 ## 八、核对结论
 
 - ✅ 字段名、状态语义、指令集、指标键：六处一致。
-- ✅ 协议配置与对接方案同系统字段一致，无需改动。
-- ❌ 待修：展示线名称不一致（CI 已失败，建议按方案 A 改前端或方案 B 改 catalog）。
-- ⚠️ 待确认：设备显示名新旧命名漂移，需统一权威来源。
-- 📌 待办：模型交付后的映射扩展与联调（见第七节）。
+- ✅ 设备名称、展示线名称已统一，校验脚本覆盖。
+- ✅ 协议点位覆盖新模型的全部 6 台设备，`model_code` 可双向溯源。
+- ✅ `python tools/check_device_contract.py`：139 项全部通过。
+- 📌 待办：`protocol-mapping.json` 的寄存器地址 / OPC UA 节点仍是占位示例，接真实设备前
+  需按手册核对；压印机的 `PUNCH`、气动系统尚未建模与配置点位。

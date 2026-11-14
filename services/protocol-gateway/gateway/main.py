@@ -4,7 +4,7 @@ import json
 import os
 
 from .adapters import ModbusTcpAdapter, OpcUaAdapter
-from .config import MappingConfig
+from .config import DeviceMapping, MappingConfig
 from .models import NormalizedTelemetry
 
 
@@ -17,11 +17,15 @@ def build_adapter(cfg):
 
 
 class MqttSink:
-    """把 NormalizedTelemetry 发布到 factory/{line}/{device}/telemetry。"""
+    """把 NormalizedTelemetry 发布到 factory/{line}/{device}/telemetry。
 
-    def __init__(self, broker: str, line_lookup: dict[str, str]):
+    点位映射里的 line_code / device_name 在这里补齐，避免上送只有设备码、
+    前端与后端再从别处二次映射。model_code 只用于点位配置溯源，不进入报文。
+    """
+
+    def __init__(self, broker: str, devices: dict[str, DeviceMapping]):
         self.broker = broker
-        self.line_lookup = line_lookup
+        self.devices = devices
         self._client = None
 
     def start(self):
@@ -32,15 +36,20 @@ class MqttSink:
         self._client.connect(parsed.hostname or "localhost", parsed.port or 1883, 60)
         self._client.loop_start()
 
-    def on_data(self, data: NormalizedTelemetry):
-        if self._client is None:
-            print(data.to_dict(), flush=True)
-            return
-        line = self.line_lookup.get(data.device_code, "LINE_001")
+    def build_payload(self, data: NormalizedTelemetry) -> dict:
+        """补齐 lineCode / deviceName，字段与模拟器、后端的遥测契约一致。"""
+        device = self.devices.get(data.device_code)
         payload = data.to_dict()
-        payload["lineCode"] = line
-        payload["deviceName"] = data.device_code
-        self._client.publish(f"factory/{line}/{data.device_code}/telemetry",
+        payload["lineCode"] = (device.line_code if device else None) or "LINE_001"
+        payload["deviceName"] = (device.device_name if device else None) or data.device_code
+        return payload
+
+    def on_data(self, data: NormalizedTelemetry):
+        payload = self.build_payload(data)
+        if self._client is None:
+            print(payload, flush=True)
+            return
+        self._client.publish(f"factory/{payload['lineCode']}/{data.device_code}/telemetry",
                              json.dumps(payload, ensure_ascii=False), qos=0)
 
     def stop(self):
@@ -52,10 +61,9 @@ class MqttSink:
 async def main():
     mapping_path = os.getenv("PROTOCOL_MAPPING", "catalog/protocol-mapping.json")
     config = MappingConfig.load(mapping_path)
-    line_lookup = {d.device_code: d.line_code or "LINE_001"
-                   for a in config.adapters for d in a.devices}
+    devices = {d.device_code: d for a in config.adapters for d in a.devices}
 
-    sink = MqttSink(os.getenv("MQTT_BROKER", "mqtt://localhost:1883"), line_lookup)
+    sink = MqttSink(os.getenv("MQTT_BROKER", "mqtt://localhost:1883"), devices)
     sink.start()
 
     adapters = [build_adapter(cfg) for cfg in config.adapters]

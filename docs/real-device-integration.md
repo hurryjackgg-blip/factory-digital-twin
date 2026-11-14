@@ -54,8 +54,13 @@ PLC / 机器人 / 视觉 ─────OPC UA(4840)───────┤ 采
 
 | 设备 | 指标 | 寄存器偏移 | 类型 | 比例 | 说明 |
 | --- | --- | --- | --- | --- | --- |
+| FEEDER_001 | speed | 0 | uint16 | 0.1 | 取料速度 |
+| | detected | 1 | uint16 | 1 | 料到位（实际多为 DI，可改由 PLC 汇总） |
+| CONVEYOR_001 | speed | 0 | uint16 | 0.01 | 线速度 m/s |
+| | productCount | 2 | uint32 | 1 | 累计计数（两个寄存器） |
+| | cycleTime | 4 | uint16 | 0.01 | 节拍 s |
 | MOTOR_001 | speed | 0 | uint16 | 1 | 运行频率换算转速 |
-| | current | 1 | uint16 | 0.1 | 输出电流 A |
+| | current | 1 | uint16 | 0.01 | 输出电流 A |
 | | temperature | 2 | int16 | 0.1 | 绕组温度 ℃ |
 | | power | 3 | uint16 | 0.01 | 功率 kW |
 | WEIGH_002 | weight | 0 | float32 | 1 | 重量 kg（两个寄存器，大端） |
@@ -63,21 +68,26 @@ PLC / 机器人 / 视觉 ─────OPC UA(4840)───────┤ 采
 | POWER_MONITOR_001 | voltage | 0 | uint16 | 0.1 | 电压 V |
 | | frequency | 1 | uint16 | 0.01 | 频率 Hz |
 
-### 5.2 OPC UA（订阅节点）
+### 5.2 OPC UA（订阅节点，按模型资产码命名）
 
 | 设备 | 指标 | 节点 ID 示例 |
 | --- | --- | --- |
-| ROBOT_001 | cycleTime | `ns=2;s=LINE_001.ROBOT_001.CycleTime` |
-| | pressure | `ns=2;s=LINE_001.ROBOT_001.Pressure` |
+| ROBOT_001（模型资产 PRESS_001） | cycleTime | `ns=2;s=LINE_001.PRESS_001.CycleTime` |
+| | pressure | `ns=2;s=LINE_001.PRESS_001.Pressure` |
 | VISION_001 | passRate | `ns=2;s=LINE_001.VISION_001.PassRate` |
 | | detected | `ns=2;s=LINE_001.VISION_001.Detected` |
-| SAFETY_PLC_001 | interlockActive | `ns=2;s=LINE_001.SAFETY_PLC.InterlockActive` |
+| SAFETY_PLC_001（模型资产 PLC_001） | interlockActive | `ns=2;s=LINE_001.PLC_001.InterlockActive` |
+| | mode / mainPower / safetyEvent / priority | `ns=2;s=LINE_001.PLC_001.*` |
+
+设备码与模型资产码的对应关系见 `catalog/model-mapping.json`；点位配置同时写
+`device_code`（平台设备码）与 `model_code`（模型资产码），网关不需要硬编码别名。
 
 ## 6. 配置结构（`catalog/protocol-mapping.json`）
 
 ```json
 {
-  "version": 1,
+  "version": 2,
+  "modelMapping": "catalog/model-mapping.json",
   "adapters": [
     {
       "name": "modbus-line1",
@@ -88,26 +98,32 @@ PLC / 机器人 / 视觉 ─────OPC UA(4840)───────┤ 采
       "devices": [
         {
           "device_code": "MOTOR_001",
+          "model_code": "MOTOR_001",
           "device_type": "MOTOR",
-          "unit_id": 1,
+          "line_code": "LINE_001",
+          "device_name": "压印驱动电机",
+          "unit_id": 3,
           "points": [
             {"metric": "speed", "address": 0, "type": "uint16", "scale": 1.0},
-            {"metric": "current", "address": 1, "type": "uint16", "scale": 0.1}
+            {"metric": "current", "address": 1, "type": "uint16", "scale": 0.01}
           ]
         }
       ]
     },
     {
-      "name": "opcua-robot",
+      "name": "opcua-press",
       "protocol": "opc_ua",
       "url": "opc.tcp://127.0.0.1:4840",
       "poll_seconds": 0.5,
       "devices": [
         {
           "device_code": "ROBOT_001",
+          "model_code": "PRESS_001",
           "device_type": "ROBOT",
+          "line_code": "LINE_001",
+          "device_name": "压印成型单元",
           "points": [
-            {"metric": "cycleTime", "node": "ns=2;s=LINE_001.ROBOT_001.CycleTime"}
+            {"metric": "cycleTime", "node": "ns=2;s=LINE_001.PRESS_001.CycleTime"}
           ]
         }
       ]
