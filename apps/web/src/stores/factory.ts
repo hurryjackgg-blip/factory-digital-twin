@@ -33,6 +33,9 @@ export const isDynamicMetric = (key: string, value: unknown): value is number =>
 export const deviceNames: Record<string, string> = {
   FEEDER: '自动上料机', CONVEYOR: '主输送机', MOTOR: '驱动电机', TEMP: '温度传感器', PHOTO: '光电传感器',
   VISION: '压印质检机', ROBOT: '压印成型单元', WEIGH: '动态称重机', SORTER: '自动分拣机', PACKER: '自动包装机', PALLETIZER: '码垛工作站',
+  PHOTOELECTRIC: '异物光电传感器', PRESSURE: '皮带压力传感器', METAL_DETECTOR: '金属探测器', LIGHT_CURTAIN: '安全光栅',
+  SMOKE: '烟雾探测器', HEAT: '消防温感探测器', GAS: '可燃气体探测器', POWER_MONITOR: '供电质量监测器',
+  LEAKAGE: '漏电保护器', SAFETY_PLC: '安全联锁控制器',
 }
 
 const deviceDisplayNames: Record<string, string> = {
@@ -192,7 +195,7 @@ export const useFactoryStore = defineStore('factory', () => {
       }
       for (const type of safetyEquipmentTypes) {
         const code = `${type}_001`
-        update({ deviceCode: code, deviceName: type, deviceType: type, lineCode: 'LINE_001', status: 'RUNNING', metrics: safetyMetricsFor(type), timestamp: now })
+        update({ deviceCode: code, deviceName: deviceDisplayName(code, '', type), deviceType: type, lineCode: 'LINE_001', status: 'RUNNING', metrics: safetyMetricsFor(type), timestamp: now })
       }
     }
     connected.value = true

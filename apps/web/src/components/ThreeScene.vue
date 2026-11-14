@@ -4,8 +4,8 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { fittedView, normalizeEquipment } from './modelFraming'
-import { createModelMotion, modelDeviceCode, type MotionDevice } from './modelMotion'
-const props=withDefaults(defineProps<{running:boolean;fault:boolean;lineCode?:string;merged?:boolean;selectedCode?:string;devices?:MotionDevice[];connected?:boolean}>(),{lineCode:'LINE_001',merged:false,selectedCode:'',devices:()=>[],connected:false})
+import { createModelMotion, modelAssetCode, modelDeviceCode, type MotionDevice } from './modelMotion'
+const props=withDefaults(defineProps<{running:boolean;fault:boolean;lineCode?:string;merged?:boolean;selectedCode?:string;devices?:MotionDevice[];connected?:boolean;showLabels?:boolean}>(),{lineCode:'LINE_001',merged:false,selectedCode:'',devices:()=>[],connected:false,showLabels:true})
 const emit=defineEmits<{select:[deviceCode:string]}>();const host=ref<HTMLDivElement>();let renderer:THREE.WebGLRenderer|undefined,camera:THREE.PerspectiveCamera|undefined,controls:OrbitControls|undefined,frame=0,observer:ResizeObserver|undefined
 const rollers:THREE.Mesh[]=[];const products:THREE.Group[]=[];const robotJoints:THREE.Group[]=[];const pressJoints:THREE.Group[]=[];const statusMaterials:THREE.MeshStandardMaterial[]=[];let selectedOutline:THREE.BoxHelper|undefined
 let modelRoot:THREE.Object3D|undefined
@@ -13,6 +13,56 @@ let modelBounds:THREE.Box3|undefined
 let modelFog:THREE.Fog|undefined
 let modelMotion:ReturnType<typeof createModelMotion>|undefined
 let disposed=false
+type SceneLabel={modelCode:string;deviceCode:string;name:string;status:string;x:number;y:number;flip:boolean}
+const labels=ref<SceneLabel[]>([])
+let labelAnchors:{modelCode:string;deviceCode:string;anchor:THREE.Vector3}[]=[]
+let labelClock=0
+const STATUS_TEXT:Record<string,string>={RUNNING:'运行中',STOPPED:'已停止',FAULT:'故障',ALARM:'报警',INTERLOCK:'联锁',OFFLINE:'离线'}
+function buildLabelAnchors(root:THREE.Object3D){
+  labelAnchors=[];const seen=new Set<string>()
+  root.traverse(node=>{
+    const code=String(node.userData?.deviceCode||'')
+    if(!code||seen.has(code))return
+    if(node.parent&&String(node.parent.userData?.deviceCode||'')===code)return
+    const box=new THREE.Box3().setFromObject(node)
+    if(box.isEmpty())return
+    const size=box.getSize(new THREE.Vector3()),assetCode=modelAssetCode(code)
+    const bias:Record<string,[number,number]>={FEEDER_001:[.22,.95],CONVEYOR_001:[.32,.58],MOTOR_001:[.5,.9],PRESS_001:[.5,.95],VISION_001:[.5,.9],PLC_001:[.5,.9]}
+    const [bx,by]=bias[assetCode]||[.5,.9]
+    seen.add(code)
+    labelAnchors.push({modelCode:assetCode,deviceCode:code,anchor:new THREE.Vector3(box.min.x+size.x*bx,box.min.y+size.y*by,box.min.z+size.z*.5)})
+  })
+}
+function updateLabels(){
+  if(!camera||!host.value)return
+  if(!props.showLabels){if(labels.value.length)labels.value=[];return}
+  if(!labelAnchors.length){if(labels.value.length)labels.value=[];return}
+  const width=host.value.clientWidth,height=host.value.clientHeight
+  if(width<1||height<1)return
+  const devices=new Map(props.devices.map(device=>[device.deviceCode,device]))
+  const next:SceneLabel[]=[]
+  for(const item of labelAnchors){
+    const device=devices.get(item.deviceCode)
+    const projected=item.anchor.clone().project(camera)
+    if(projected.z>1||projected.z<-1)continue
+    const x=(projected.x*.5+.5)*width,y=(-projected.y*.5+.5)*height
+    if(x<-30||x>width+30||y<-30||y>height+30)continue
+    next.push({modelCode:item.modelCode,deviceCode:item.deviceCode,name:device?.deviceName||item.modelCode,status:device?.status||'OFFLINE',x,y,flip:x>width*.62})
+  }
+  // 简单纵向避让：标签密集时依次下移，避免互相遮挡。
+  const bodyWidth=(name:string)=>Math.max(92,Math.min(168,30+name.length*11))
+  const rectOf=(label:SceneLabel)=>({x1:label.flip?label.x-25-bodyWidth(label.name):label.x+25,x2:label.flip?label.x-25:label.x+25+bodyWidth(label.name),y1:label.y-20,y2:label.y+15})
+  const overlaps=(a:ReturnType<typeof rectOf>,b:ReturnType<typeof rectOf>)=>a.x1<b.x2+6&&a.x2>b.x1-6&&a.y1<b.y2+4&&a.y2>b.y1-4
+  const placed:ReturnType<typeof rectOf>[]=[]
+  next.sort((a,b)=>a.x-b.x)
+  for(const label of next){
+    let attempt=0
+    while(attempt<5&&placed.some(rect=>overlaps(rectOf(label),rect))){label.y+=36;attempt++}
+    if(label.y>height-24)label.y-=36*attempt
+    placed.push(rectOf(label))
+  }
+  labels.value=next
+}
 const metal=(color:string,metalness=.65,roughness=.32)=>new THREE.MeshStandardMaterial({color,metalness,roughness});const painted=(color:string)=>new THREE.MeshStandardMaterial({color,metalness:.35,roughness:.45})
 function mesh(geometry:THREE.BufferGeometry,material:THREE.Material,position:[number,number,number],name=''){const item=new THREE.Mesh(geometry,material);item.position.set(...position);item.name=name;item.castShadow=true;item.receiveShadow=true;return item}
 function box(size:[number,number,number],position:[number,number,number],material:THREE.Material,name=''){return mesh(new THREE.BoxGeometry(...size),material,position,name)}
@@ -71,6 +121,7 @@ function loadDeliveredModel(scene:THREE.Scene, onFallback:()=>void){
       if(extras.deviceCode) node.userData.deviceCode=modelDeviceCode(String(extras.deviceCode))
     })
     modelMotion=createModelMotion(normalized.root,gltf.animations)
+    buildLabelAnchors(normalized.root)
     scene.add(normalized.root)
     if(scene.fog instanceof THREE.Fog)modelFog=scene.fog
     resetView()
@@ -96,16 +147,52 @@ function resetView(){
   }
 }
 defineExpose({resetView})
-onMounted(()=>{if(!host.value)return;const scene=new THREE.Scene();scene.background=new THREE.Color('#dfe6e8');scene.fog=new THREE.Fog('#dfe6e8',20,45);camera=new THREE.PerspectiveCamera(38,1,.1,100);renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;host.value.appendChild(renderer.domElement);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=8;controls.maxDistance=30;controls.maxPolarAngle=Math.PI/2.05;resetView();scene.add(new THREE.HemisphereLight('#f7fbff','#50666c',2.1));const sun=new THREE.DirectionalLight('#fff7e6',4.2);sun.position.set(-8,14,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);const floor=mesh(new THREE.PlaneGeometry(34,24),new THREE.MeshStandardMaterial({color:'#c9d1d3',roughness:.8}),[0,0,0]);floor.rotation.x=-Math.PI/2;scene.add(floor);const grid=new THREE.GridHelper(34,34,'#94a4a8','#bac5c8');grid.position.y=.006;scene.add(grid);loadDeliveredModel(scene,()=>{createConveyor(scene);createMotor(scene);createFeeder(scene);if(props.merged){createEmbossingStation(scene);createVisionStation(scene);createSortingCell(scene)}else if(props.lineCode==='LINE_001'){createVisionStation(scene);createRobot(scene)}else if(props.lineCode==='LINE_002'){createWeighStation(scene);createSorterStation(scene)}else {createFlexibleCell(scene)}createCabinet(scene);createProducts(scene)});const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();renderer.domElement.addEventListener('click',event=>{const rect=renderer!.domElement.getBoundingClientRect();pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera!);const hit=raycaster.intersectObjects(scene.children,true).find(item=>{let obj:THREE.Object3D|null=item.object;while(obj){if(obj.userData.deviceCode)return true;obj=obj.parent}return false});if(hit){let obj:THREE.Object3D|null=hit.object;while(obj&&!obj.userData.deviceCode)obj=obj.parent;if(obj){emit('select',obj.userData.deviceCode);if(selectedOutline)scene.remove(selectedOutline);selectedOutline=new THREE.BoxHelper(obj,'#00a6a6');scene.add(selectedOutline)}}});const resize=()=>{if(!host.value||!renderer||!camera)return;const width=Math.max(host.value.clientWidth,1),height=Math.max(host.value.clientHeight,1);camera.aspect=width/height;camera.updateProjectionMatrix();renderer.setSize(width,height,false);if(modelBounds)resetView()};observer=new ResizeObserver(resize);observer.observe(host.value);resize();const clock=new THREE.Clock();const animate=()=>{frame=requestAnimationFrame(animate);const d=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;modelMotion?.update(d,props.devices,props.connected);if(!modelMotion&&props.connected&&props.running&&!props.fault){rollers.forEach(r=>r.rotation.z-=d*5);products.forEach(p=>{p.position.x+=d*.9;if(p.position.x>4.7)p.position.x=-4.7});if(robotJoints[0])robotJoints[0].rotation.y=Math.sin(t*.6)*.3;if(robotJoints[2])robotJoints[2].rotation.z=1.05+Math.sin(t*.8)*.12;pressJoints.forEach((ram,i)=>ram.position.y=2.78+Math.sin(t*2.4+i)*.18)}statusMaterials.forEach(m=>m.color.set(props.fault?'#b92f3d':props.running?'#1a7c78':'#67787d'));selectedOutline?.update();controls?.update();renderer!.render(scene,camera!)};animate()})
+onMounted(()=>{if(!host.value)return;const scene=new THREE.Scene();scene.background=new THREE.Color('#e7eef5');scene.fog=new THREE.Fog('#e7eef5',20,45);camera=new THREE.PerspectiveCamera(38,1,.1,100);renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;host.value.appendChild(renderer.domElement);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=8;controls.maxDistance=30;controls.maxPolarAngle=Math.PI/2.05;resetView();scene.add(new THREE.HemisphereLight('#f7fbff','#50666c',2.1));const sun=new THREE.DirectionalLight('#fff7e6',4.2);sun.position.set(-8,14,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);const floor=mesh(new THREE.PlaneGeometry(34,24),new THREE.MeshStandardMaterial({color:'#d2dbe4',roughness:.8}),[0,0,0]);floor.rotation.x=-Math.PI/2;scene.add(floor);const grid=new THREE.GridHelper(34,34,'#9dafbd','#c5d0da');grid.position.y=.006;scene.add(grid);loadDeliveredModel(scene,()=>{createConveyor(scene);createMotor(scene);createFeeder(scene);if(props.merged){createEmbossingStation(scene);createVisionStation(scene);createSortingCell(scene)}else if(props.lineCode==='LINE_001'){createVisionStation(scene);createRobot(scene)}else if(props.lineCode==='LINE_002'){createWeighStation(scene);createSorterStation(scene)}else {createFlexibleCell(scene)}createCabinet(scene);createProducts(scene)});const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();renderer.domElement.addEventListener('click',event=>{const rect=renderer!.domElement.getBoundingClientRect();pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera!);const hit=raycaster.intersectObjects(scene.children,true).find(item=>{let obj:THREE.Object3D|null=item.object;while(obj){if(obj.userData.deviceCode)return true;obj=obj.parent}return false});if(hit){let obj:THREE.Object3D|null=hit.object;while(obj&&!obj.userData.deviceCode)obj=obj.parent;if(obj){emit('select',obj.userData.deviceCode);if(selectedOutline)scene.remove(selectedOutline);selectedOutline=new THREE.BoxHelper(obj,'#00a6a6');scene.add(selectedOutline)}}});const resize=()=>{if(!host.value||!renderer||!camera)return;const width=Math.max(host.value.clientWidth,1),height=Math.max(host.value.clientHeight,1);camera.aspect=width/height;camera.updateProjectionMatrix();renderer.setSize(width,height,false);if(modelBounds)resetView()};observer=new ResizeObserver(resize);observer.observe(host.value);resize();const clock=new THREE.Clock();const animate=()=>{frame=requestAnimationFrame(animate);const d=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;modelMotion?.update(d,props.devices,props.connected);if(!modelMotion&&props.connected&&props.running&&!props.fault){rollers.forEach(r=>r.rotation.z-=d*5);products.forEach(p=>{p.position.x+=d*.9;if(p.position.x>4.7)p.position.x=-4.7});if(robotJoints[0])robotJoints[0].rotation.y=Math.sin(t*.6)*.3;if(robotJoints[2])robotJoints[2].rotation.z=1.05+Math.sin(t*.8)*.12;pressJoints.forEach((ram,i)=>ram.position.y=2.78+Math.sin(t*2.4+i)*.18)}statusMaterials.forEach(m=>m.color.set(props.fault?'#b92f3d':props.running?'#1a7c78':'#67787d'));selectedOutline?.update();controls?.update();if(t-labelClock>.12){labelClock=t;updateLabels()}renderer!.render(scene,camera!)};animate()})
 watch(()=>props.selectedCode,()=>selectedOutline?.update());onUnmounted(()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();modelMotion?.dispose();controls?.dispose();renderer?.dispose();renderer?.domElement.remove()})
 </script>
-<template><div ref="host" class="three-host"></div></template>
+<template>
+  <div ref="host" class="three-host">
+    <div v-if="showLabels" class="asset-tags">
+      <button
+        v-for="tag in labels"
+        :key="tag.modelCode"
+        type="button"
+        :class="['asset-tag', tag.status, { active: tag.deviceCode === selectedCode, flip: tag.flip }]"
+        :style="{ transform: tag.flip ? `translate3d(${tag.x + 5}px,${tag.y - 5}px,0) translateX(-100%)` : `translate3d(${tag.x - 5}px,${tag.y - 5}px,0)` }"
+        @click.stop="emit('select', tag.deviceCode)"
+      >
+        <span class="asset-dot"></span>
+        <span class="asset-line"></span>
+        <span class="asset-body">
+          <b>{{ tag.name }}</b>
+          <small>{{ STATUS_TEXT[tag.status] || tag.status }} · {{ tag.modelCode }}</small>
+        </span>
+      </button>
+    </div>
+  </div>
+</template>
 <style scoped>
 .three-host{position:relative;width:100%;height:100%;min-height:430px;overflow:hidden;cursor:grab}
 .three-host:active{cursor:grabbing}
 /* setSize(..., false) only sizes the drawing buffer. Keep CSS size independent
    of devicePixelRatio, and keep the canvas out of the host's layout sizing. */
 .three-host :deep(canvas){position:absolute;inset:0;display:block;width:100%;height:100%}
+.asset-tags{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+.asset-tag{position:absolute;left:0;top:0;display:flex;align-items:center;padding:0;border:0;background:transparent;cursor:pointer;pointer-events:auto;filter:drop-shadow(0 6px 14px rgba(9,38,44,.14));transition:opacity .18s ease}
+.asset-tag.flip{flex-direction:row-reverse}
+.asset-dot{width:9px;height:9px;flex:none;border-radius:50%;background:#12a07c;border:2px solid #fff;box-shadow:0 0 0 3px rgba(18,160,124,.18)}
+.asset-line{width:20px;height:1px;flex:none;background:linear-gradient(90deg,rgba(11,139,140,.6),rgba(11,139,140,.08))}
+.asset-tag.flip .asset-line{background:linear-gradient(270deg,rgba(11,139,140,.6),rgba(11,139,140,.08))}
+.asset-body{display:flex;flex-direction:column;gap:1px;padding:4px 9px;border-radius:9px;background:rgba(255,255,255,.88);border:1px solid rgba(255,255,255,.92);box-shadow:0 1px 0 rgba(255,255,255,.8) inset;backdrop-filter:blur(10px) saturate(1.1);-webkit-backdrop-filter:blur(10px) saturate(1.1);white-space:nowrap;transition:border-color .18s ease,box-shadow .18s ease}
+.asset-body b{font-size:10.5px;font-weight:650;color:#102a33;line-height:1.35}
+.asset-body small{font:9px var(--font-mono);color:#71858e;line-height:1.3}
+.asset-tag:hover .asset-body{border-color:rgba(11,139,140,.42)}
+.asset-tag.active .asset-body{border-color:rgba(11,139,140,.65);box-shadow:0 0 0 2px rgba(11,139,140,.16)}
+.asset-tag.FAULT .asset-dot,.asset-tag.ALARM .asset-dot,.asset-tag.INTERLOCK .asset-dot{background:#cd4250;box-shadow:0 0 0 3px rgba(205,66,80,.18)}
+.asset-tag.STOPPED .asset-dot{background:#bd7c16;box-shadow:0 0 0 3px rgba(189,124,22,.18)}
+.asset-tag.OFFLINE .asset-dot{background:#98a7ae;box-shadow:0 0 0 3px rgba(152,167,174,.16)}
+.asset-tag.FAULT .asset-body small,.asset-tag.ALARM .asset-body small,.asset-tag.INTERLOCK .asset-body small{color:#b93b48}
+@media(max-width:900px){.asset-tags{display:none}}
 </style>
 
 

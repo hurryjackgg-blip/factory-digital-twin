@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 
-export type MotionDevice = { deviceCode: string; status: string; metrics: Record<string, any> }
+export type MotionDevice = { deviceCode: string; deviceName?: string; status: string; metrics: Record<string, any> }
 type MotionAction = { action: THREE.AnimationAction; deviceCode?: string }
 
 /**

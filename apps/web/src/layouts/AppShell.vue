@@ -7,6 +7,10 @@ import { useFactoryStore } from '../stores/factory'
 const route = useRoute(), router = useRouter(), store = useFactoryStore()
 const collapsed = ref(false), mobileOpen = ref(false)
 const title = computed(() => String(route.meta.title || '数字工厂'))
+const lineMetric = computed(() => store.lineMetrics(store.selectedLine))
+const online = computed(() => store.devices.filter(device => device.status !== 'OFFLINE').length)
+const total = computed(() => store.devices.length)
+const alarms = computed(() => store.alarms.length)
 const nav = [
   { to: '/overview', label: '生产总览', icon: Gauge }, { to: '/lines', label: '生产线控制台', icon: Factory },
   { to: '/devices', label: '设备实时数据', icon: MonitorCog }, { to: '/twin', label: '三维数字孪生', icon: Boxes },
@@ -28,7 +32,7 @@ function goBack(){ if (window.history.length > 1) router.back(); else router.rep
     </aside>
     <div v-if="mobileOpen" class="scrim" @click="mobileOpen=false"></div>
     <section class="content-shell">
-<header class="app-header"><div class="head-left"><button class="menu" title="打开导航" @click="mobileOpen=true"><Menu/></button><div><span>数字孪生制造执行平台</span><h2>{{ title }}</h2></div></div><div class="head-actions"><RouterLink to="/alarms" class="header-icon" title="告警通知"><Bell/><i v-if="store.alarms.length">{{ store.alarms.length }}</i></RouterLink><span class="divider"></span><RouterLink to="/profile" class="user" title="打开个人中心"><span><UserRound/></span><div><b>{{ displayName }}</b><small>{{ roleName }}</small></div></RouterLink><button class="header-icon" title="返回上一级" @click="goBack"><ArrowLeft/></button></div></header>
+<header class="app-header"><div class="head-left"><button class="menu" title="打开导航" @click="mobileOpen=true"><Menu/></button><div><span>数字孪生制造执行平台</span><h2>{{ title }}</h2></div></div><div class="hud"><div class="hud-chip"><em>设备在线</em><b>{{ online }}<u>/ {{ total }}</u></b></div><div class="hud-chip accent"><em>今日产量</em><b>{{ lineMetric.output }}<u>件</u></b></div><div class="hud-chip"><em>线速度</em><b>{{ lineMetric.speed }}<u>m/s</u></b></div><div class="hud-chip" :class="{warn: alarms > 0}"><em>活动告警</em><b>{{ alarms }}</b></div></div><div class="head-actions"><RouterLink to="/alarms" class="header-icon" title="告警通知"><Bell/><i v-if="store.alarms.length">{{ store.alarms.length }}</i></RouterLink><span class="divider"></span><RouterLink to="/profile" class="user" title="打开个人中心"><span><UserRound/></span><div><b>{{ displayName }}</b><small>{{ roleName }}</small></div></RouterLink><button class="header-icon" title="返回上一级" @click="goBack"><ArrowLeft/></button></div></header>
       <div class="system-strip"><span><Activity/> 实时数据总线</span><b>{{ store.connected ? '已连接' : '连接中' }}</b><time>{{ new Date().toLocaleDateString('zh-CN') }}</time></div>
       <RouterView />
     </section>
@@ -85,6 +89,14 @@ function goBack(){ if (window.history.length > 1) router.back(); else router.rep
 }
 .head-left span{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:#7d8f97}
 .head-left h2{font-size:17px;margin:4px 0 0;letter-spacing:-.01em}
+.hud{display:flex;align-items:center;justify-content:center;gap:8px;flex:1;min-width:0;overflow:hidden;padding:0 14px}
+.hud-chip{display:flex;align-items:baseline;gap:6px;height:34px;padding:0 11px;border-radius:9px;background:rgba(255,255,255,.52);border:1px solid rgba(12,48,56,.07);white-space:nowrap}
+.hud-chip em{font-style:normal;font-size:9.5px;letter-spacing:.06em;color:var(--muted-2);text-transform:uppercase}
+.hud-chip b{font-family:var(--font-mono);font-size:13px;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
+.hud-chip b u{text-decoration:none;font-size:9px;color:var(--muted);margin-left:2px;font-family:var(--font-sans)}
+.hud-chip.accent b{color:var(--teal-strong)}
+.hud-chip.warn{background:rgba(205,66,80,.07);border-color:rgba(205,66,80,.16)}
+.hud-chip.warn b{color:var(--red)}
 .head-actions{gap:10px}
 .header-icon{width:38px;height:38px;border-radius:12px;transition:background .18s ease,color .18s ease}
 .header-icon:hover{background:rgba(12,48,56,.06);color:var(--teal-strong)}
@@ -110,6 +122,8 @@ function goBack(){ if (window.history.length > 1) router.back(); else router.rep
 .collapsed .content-shell{margin-left:104px}
 .collapsed .sidebar nav a{justify-content:center;padding:0}
 
+@media(max-width:1400px){.hud-chip:nth-child(3){display:none}}
+@media(max-width:1180px){.hud{display:none}}
 @media(max-width:800px){
   .sidebar{inset:10px auto 10px -260px;border-radius:22px;width:228px;transform:none}
   .sidebar.open{left:10px;transform:none}
