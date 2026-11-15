@@ -1,4 +1,5 @@
 import {createProcessUI} from './continuous-ui.js';
+import {fitProductionHall} from './hall-layout.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -111,6 +112,15 @@ const sourceCounts={silo:1353,assembly:1219,accessories:244,belt:158};
 function applyHallVisibility(){for(const m of meshes){if(m.userData.Hall_Layer){const bb=m.userData.Hall_Beam_Overhead;m.visible=shell&&(m.userData.Hall_Layer==='roof'?showRoof:(!cutaway||!m.userData.Hide_In_Cutaway)&&(!cutaway||!bb))||m.userData.Hall_Layer==='ground';if(isolated&&selectedKey!==m.userData.Equipment_ID)m.visible=false;}if(m.userData.Inspection_Cover)m.visible=!hideCovers&&(!isolated||selectedKey===m.userData.Equipment_ID);} }
 function registerExtra(key,g,detailed=false){
  const sceneRoot=g.scene;sceneRoot.name='Extra_'+key;model.add(sceneRoot);if(placements[key])sceneRoot.position.set(...placements[key]);
+ // Apply the compact building layout before selection and camera bounds are registered.
+ if(key==='hall'){
+  fitProductionHall(T,sceneRoot);
+  g.animations=g.animations.map(source=>{
+   const clip=source.clone();
+   clip.tracks=clip.tracks.filter(track=>T.PropertyBinding.findNode(sceneRoot,T.PropertyBinding.parseTrackName(track.name).nodeName));
+   return clip;
+  }).filter(clip=>clip.tracks.length);
+ }
  const entries=[];sceneRoot.updateMatrixWorld(true);sceneRoot.traverse(o=>{if(o.isMesh){if(o.userData.Hall_Layer==='structure'&&new T.Box3().setFromObject(o).min.y>4.9)o.userData.Hall_Beam_Overhead=true;o.userData.Equipment_ID=o.userData.Equipment_ID||'cad_'+key;entries.push(o);meshes.push(o);parts.push(o);saved.set(o,o.position.clone());const id=o.userData.Equipment_ID;if(!groups.has(id))groups.set(id,[]);groups.get(id).push(o);}});
  let mix=null;if(g.animations.length){mix=new T.AnimationMixer(sceneRoot);g.animations.forEach(c=>mix.clipAction(c).play());mix.setTime((key==='hall'?time%48:time)+1/24);extraMixers.push(mix);}
  extraAssets.set(key,{root:sceneRoot,entries,mix});if(detailed)preciseAssets.add(key);
@@ -136,7 +146,6 @@ $('cutaway').onclick=()=>{cutaway=!cutaway;if(!cutaway)showRoof=true;$('cutaway'
 $('roof').onclick=()=>{showRoof=!showRoof;$('roof').classList.toggle('active',showRoof);applyHallVisibility()};
 $('hallView').onclick=()=>{guided=false;$('guide').classList.remove('active');restoreVisibility();chooseGroup('hall_structure',false);focusItems(parts.filter(o=>o.userData.Hall_Layer),new T.Vector3(.65,.85,1))};
 $('newAssets').onclick=()=>{guided=false;$('guide').classList.remove('active');restoreVisibility();chooseGroup('cad_silo',false);focusItems([...(groups.get('cad_silo')||[]),...(groups.get('cad_assembly')||[])],new T.Vector3(.65,.8,1))};
-$('servicesView').onclick=()=>{guided=false;$('guide').classList.remove('active');restoreVisibility();chooseGroup('hall_rooms',false);focusItems([...(groups.get('hall_rooms')||[]),...(groups.get('hall_storage')||[])],new T.Vector3(.65,.8,1))};
 function updateFacilityTelemetry(){
  const key=selectedKey.replace('cad_','');['资产类型','模型精度','当前用途','数据来源'].forEach((v,i)=>$('metricLabel'+i).textContent=v);
  const iscad=key in placements;let vals=iscad?['源 STEP',preciseAssets.has(key)?'0.10 mm':'总览 / 可加载精细版',key==='silo'?'16 工位缓存':key==='accessories'?'气动定位检验':key==='belt'?'三段输送分流':'多工位机构循环','用户本地资料']:['厂房与配套','按 CAD 尺寸建模','项目布局适配','R388 / 项目补建'];
@@ -144,7 +153,7 @@ function updateFacilityTelemetry(){
  if(key==='silo'){const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)},stroke=254*smooth((time-2)/5)*(1-smooth((time-43)/5));$('metricLabel2').textContent='工位分度';vals[2]=stroke.toFixed(0)+' / 254 mm';}
  if(key==='assembly'){$('metricLabel2').textContent='机构循环';vals[2]=assemblyPhase(time);}
  if(key==='belt'){$('metricLabel2').textContent='输送状态';vals[2]=beltPhase(time);}
- ['palletState','vacuum','clampState','probeState'].forEach((id,i)=>$(id).textContent=vals[i]);$('axisValues').innerHTML=iscad?`源CAD零件 ${sourceCounts[key]} 个<br>原比例 1:1 · ${preciseAssets.has(key)?'精细版已加载':'总览动画已启用 / 可升级精细版'}`:'厂房主体 42 × 12 m<br>主要开间 6 m · 完整围护与屋面';$('origin').textContent=iscad?'本地 STEP / 多源 CAD':'DWG 尺寸依据 + 项目补建';$('deviceState').textContent=iscad?((running?'运行 / ':'暂停 / ')+(key==='assembly'?assemblyPhase(time):key==='belt'?beltPhase(time):key==='accessories'?'双缸定位循环':'料仓分度循环')):selectedKey==='hall_services'?'风机运行 / 公用工程':'固定设施 / 生产支撑';
+ ['palletState','vacuum','clampState','probeState'].forEach((id,i)=>$(id).textContent=vals[i]);$('axisValues').innerHTML=iscad?`源CAD零件 ${sourceCounts[key]} 个<br>原比例 1:1 · ${preciseAssets.has(key)?'精细版已加载':'总览动画已启用 / 可升级精细版'}`:'生产车间 24 × 12 m<br>主要开间 6 m · 厂房边界贴合产线';$('origin').textContent=iscad?'本地 STEP / 多源 CAD':'DWG 尺寸依据 + 项目补建';$('deviceState').textContent=iscad?((running?'运行 / ':'暂停 / ')+(key==='assembly'?assemblyPhase(time):key==='belt'?beltPhase(time):key==='accessories'?'双缸定位循环':'料仓分度循环')):selectedKey==='hall_services'?'风机运行 / 公用工程':'固定设施 / 生产支撑';
 }
 
 $('cadQuick').onclick=()=>$('cadDetail').click();$('coversQuick').onclick=()=>$('covers').click();
