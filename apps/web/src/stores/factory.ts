@@ -13,7 +13,7 @@ export type CommandAck = { lineCode: string; deviceCode: string; command: string
 export type LineInfo = { code: string; sourceLines: string[]; displayCode: string; name: string; product: string; color: string; capacity: number; shift: string }
 
 export const lines: LineInfo[] = [
-  { code: 'LINE_001', sourceLines: ['LINE_001', 'LINE_002'], displayCode: CONTINUOUS_LINE.displayCode, name: CONTINUOUS_LINE.name, product: CONTINUOUS_LINE.product, color: '#48cce8', capacity: 1580, shift: 'A 班' },
+  { code: 'LINE_001', sourceLines: ['LINE_001', 'LINE_002'], displayCode: CONTINUOUS_LINE.displayCode, name: '精密机电连续制造线', product: CONTINUOUS_LINE.product, color: '#48cce8', capacity: 1580, shift: 'A 班' },
 ]
 export const visibleLineCodes = new Set(lines.flatMap(line => line.sourceLines))
 

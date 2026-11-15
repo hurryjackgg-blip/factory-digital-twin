@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-10-15",
+  "updatedAt": "2026-11-14",
   "description": "产线、工序设备和安全设备的唯一权威定义。设备编号规则：<类型>_<产线序号>，例如 LINE_001 的 MOTOR 为 MOTOR_001。devices 数组顺序即工艺顺序，手动模式的逐段点动放行依赖该顺序。",
   "codeRule": "{deviceType}_{last_3_chars_of_line_code}",
   "temperatureModel": {
@@ -21,12 +21,12 @@
       "capacity": 860,
       "productionRatePerSecond": 0.72,
       "devices": [
-        { "type": "FEEDER", "name": "自动上料机" },
-        { "type": "CONVEYOR", "name": "主输送机" },
-        { "type": "MOTOR", "name": "驱动电机" },
-        { "type": "VISION", "name": "视觉检测机" },
-        { "type": "ROBOT", "name": "六轴装配机器人" },
-        { "type": "PACKER", "name": "自动封装机" }
+        { "type": "FEEDER", "name": "压印上料机" },
+        { "type": "CONVEYOR", "name": "压印输送机" },
+        { "type": "MOTOR", "name": "压印驱动电机" },
+        { "type": "VISION", "name": "压印质检机" },
+        { "type": "ROBOT", "name": "压印成型单元" },
+        { "type": "PACKER", "name": "压印收料机" }
       ]
     },
     {
@@ -38,21 +38,21 @@
       "capacity": 720,
       "productionRatePerSecond": 0.58,
       "devices": [
-        { "type": "FEEDER", "name": "自动上料机" },
-        { "type": "CONVEYOR", "name": "主输送机" },
-        { "type": "MOTOR", "name": "驱动电机" },
-        { "type": "WEIGH", "name": "动态称重机" },
-        { "type": "SORTER", "name": "伺服分拣机" },
-        { "type": "PACKER", "name": "自动封装机" }
+        { "type": "FEEDER", "name": "分拣上料机" },
+        { "type": "CONVEYOR", "name": "分拣输送机" },
+        { "type": "MOTOR", "name": "分拣驱动电机" },
+        { "type": "WEIGH", "name": "成品称重机" },
+        { "type": "SORTER", "name": "自动分拣机" },
+        { "type": "PACKER", "name": "分拣包装机" }
       ]
     }
   ],
   "displayLines": [
     {
       "code": "LINE_001",
-      "name": "压印分拣包装一线",
+      "name": "精密机电连续制造线",
       "sourceLines": ["LINE_001", "LINE_002"],
-      "product": "压印包装件",
+      "product": "精密轴件与驱动配套套件",
       "capacity": 1580,
       "shift": "A 班"
     }
