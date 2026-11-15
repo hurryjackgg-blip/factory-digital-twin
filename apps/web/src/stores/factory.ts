@@ -2,7 +2,6 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { Client, type IMessage } from '/node_modules/@stomp/stompjs/esm6/index.js'
 import { api } from '../services/api'
-import { CONTINUOUS_DEVICE_LABELS, CONTINUOUS_LINE } from '../data/continuousFactory'
 
 export type Telemetry = { deviceCode: string; deviceName?: string; deviceType: string; status: string; metrics: Record<string, any>; timestamp: string; lineCode?: string }
 export type TelemetryHistoryPoint = { timestamp: string; status: string; metrics: Record<string, any> }
@@ -13,7 +12,7 @@ export type CommandAck = { lineCode: string; deviceCode: string; command: string
 export type LineInfo = { code: string; sourceLines: string[]; displayCode: string; name: string; product: string; color: string; capacity: number; shift: string }
 
 export const lines: LineInfo[] = [
-  { code: 'LINE_001', sourceLines: ['LINE_001', 'LINE_002'], displayCode: CONTINUOUS_LINE.displayCode, name: CONTINUOUS_LINE.name, product: CONTINUOUS_LINE.product, color: '#48cce8', capacity: 1580, shift: 'A 班' },
+  { code: 'LINE_001', sourceLines: ['LINE_001', 'LINE_002'], displayCode: 'LINE_001 + LINE_002', name: '压印分拣包装一线', product: '压印包装件', color: '#0f8989', capacity: 1580, shift: 'A 班' },
 ]
 export const visibleLineCodes = new Set(lines.flatMap(line => line.sourceLines))
 
@@ -33,10 +32,18 @@ export const isDynamicMetric = (key: string, value: unknown): value is number =>
 
 export const deviceNames: Record<string, string> = {
   FEEDER: '自动上料机', CONVEYOR: '主输送机', MOTOR: '驱动电机', TEMP: '温度传感器', PHOTO: '光电传感器',
-  VISION: '在线检测工位', ROBOT: '装配与定位单元', WEIGH: '动态称重机', SORTER: '配套分拣单元', PACKER: '分流入库单元', PALLETIZER: '码垛工作站',
+  VISION: '压印质检机', ROBOT: '压印成型单元', WEIGH: '动态称重机', SORTER: '自动分拣机', PACKER: '自动包装机', PALLETIZER: '码垛工作站',
+  PHOTOELECTRIC: '异物光电传感器', PRESSURE: '皮带压力传感器', METAL_DETECTOR: '金属探测器', LIGHT_CURTAIN: '安全光栅',
+  SMOKE: '烟雾探测器', HEAT: '消防温感探测器', GAS: '可燃气体探测器', POWER_MONITOR: '供电质量监测器',
+  LEAKAGE: '漏电保护器', SAFETY_PLC: '安全联锁控制器',
 }
 
-const deviceDisplayNames: Record<string, string> = CONTINUOUS_DEVICE_LABELS
+const deviceDisplayNames: Record<string, string> = {
+  FEEDER_001: '压印上料机', CONVEYOR_001: '压印输送机', MOTOR_001: '压印驱动电机',
+  VISION_001: '压印质检机', ROBOT_001: '压印成型单元', PACKER_001: '压印收料机',
+  FEEDER_002: '分拣上料机', CONVEYOR_002: '分拣输送机', MOTOR_002: '分拣驱动电机',
+  WEIGH_002: '成品称重机', SORTER_002: '自动分拣机', PACKER_002: '分拣包装机',
+}
 
 export function deviceDisplayName(deviceCode: string, fallback: string, deviceType: string) {
   return deviceDisplayNames[deviceCode] || fallback || deviceNames[deviceType] || deviceCode
@@ -140,6 +147,8 @@ export const useFactoryStore = defineStore('factory', () => {
     const temperature = motors.length ? motors.reduce((sum, device) => sum + Number(device.metrics?.temperature || 0), 0) / motors.length : null
     return { output: Math.round(output), speed: Number(speed.toFixed(3)), temperature: temperature == null ? '--' : Number(temperature.toFixed(1)) }
   }
+
+  // —— 连续工艺页面使用的效率/健康度派生指标（与 master 新版组件兼容）——
   const healthWeight = (status: string) => ({ RUNNING: 100, STOPPED: 75, MAINTENANCE: 65, ALARM: 45, FAULT: 20, INTERLOCK: 20, OFFLINE: 0 }[status] ?? 0)
   const liveDevices = computed(() => devices.value.filter(device => telemetry.value[device.deviceCode]))
   const onlineRate = computed(() => devices.value.length
@@ -175,6 +184,61 @@ export const useFactoryStore = defineStore('factory', () => {
     return group.length ? Math.round(group.reduce((sum, device) => sum + healthWeight(device.status), 0) / group.length) : 0
   }
 
+  // —— 开发预览：本地模拟遥测（localStorage.dt_mock === '1'，或开发模式的 ?demo=1）——
+  // 仅用于没有后端/模拟器时检查页面展示，不参与生产链路。
+  let mockTimer: number | undefined
+  const mockEnabled = () => localStorage.getItem('dt_mock') === '1'
+  function startMockTelemetry() {
+    let tickIndex = 0
+    const output: Record<string, number> = { LINE_001: 268, LINE_002: 214 }
+    const jitter = (base: number, spread: number) => Number((base + (Math.random() - .5) * spread).toFixed(2))
+    const processMetricsFor = (type: string, lineCode: string): Record<string, any> => {
+      output[lineCode] += type === 'CONVEYOR' ? (lineCode === 'LINE_001' ? 3 : 2) : 0
+      return ({
+        CONVEYOR: { speed: jitter(1.65, .12), productCount: output[lineCode], cycleTime: jitter(4.4, .2) },
+        MOTOR: { temperature: jitter(58, 3), current: jitter(5.6, .4), speed: jitter(1450, 24), power: jitter(3.7, .3) },
+        FEEDER: { speed: jitter(29, 2), detected: true },
+        VISION: { passRate: jitter(99.2, .25), detected: tickIndex % 3 !== 0 },
+        ROBOT: { cycleTime: jitter(4.0, .18), pressure: jitter(.58, .02) },
+        WEIGH: { weight: jitter(2.45, .04), passRate: 99.1 },
+        SORTER: { cycleTime: jitter(2.8, .1), pressure: .6 },
+        PACKER: { productCount: output[lineCode], cycleTime: jitter(5.4, .2) },
+      } as Record<string, any>)[type] || { detected: true }
+    }
+    const safetyMetricsFor = (type: string): Record<string, any> => {
+      const metrics: Record<string, any> = {
+        PHOTOELECTRIC: { blocked: false, responseMs: 18 },
+        PRESSURE: { load: jitter(34, 3), threshold: 70 },
+        METAL_DETECTOR: { metalDetected: false, sensitivity: 92 },
+        LIGHT_CURTAIN: { blocked: false, responseMs: 12, safetyLevel: 'Type 4' },
+        SMOKE: { smoke: 3, threshold: 35 },
+        HEAT: { temperature: 30, threshold: 68 },
+        GAS: { lel: 1, threshold: 20 },
+        POWER_MONITOR: { voltage: jitter(380, 2), frequency: 50, upsActive: false, stateSaved: false },
+        LEAKAGE: { leakageCurrent: jitter(2.1, .3), tripThreshold: 30, rcdTripped: false },
+        SAFETY_PLC: { mode: 'AUTO', safetyEvent: 'NONE', priority: 'P4', interlockActive: false, mainPower: true, upsActive: false, stateSaved: false, manualResetRequired: false, alarmHorn: false, fireExhaust: false, sprinkler: false, cause: '安全系统正常，全部回路待命' },
+      }
+      return metrics[type] || {}
+    }
+    const tick = () => {
+      const now = new Date().toISOString()
+      tickIndex += 1
+      for (const [lineCode, types] of Object.entries(lineEquipmentTypes)) {
+        types.forEach(type => {
+          const code = `${type}_${lineCode.slice(-3)}`
+          update({ deviceCode: code, deviceName: deviceDisplayName(code, '', type), deviceType: type, lineCode, status: 'RUNNING', metrics: processMetricsFor(type, lineCode), timestamp: now })
+        })
+      }
+      for (const type of safetyEquipmentTypes) {
+        const code = `${type}_001`
+        update({ deviceCode: code, deviceName: deviceDisplayName(code, '', type), deviceType: type, lineCode: 'LINE_001', status: 'RUNNING', metrics: safetyMetricsFor(type), timestamp: now })
+      }
+    }
+    connected.value = true
+    tick()
+    mockTimer = window.setInterval(tick, 1000)
+  }
+
   function update(data: Telemetry) {
     if (data.lineCode && !visibleLineCodes.has(data.lineCode)) return
     let record = records.value.find(item => item.deviceCode === data.deviceCode)
@@ -194,7 +258,7 @@ export const useFactoryStore = defineStore('factory', () => {
     telemetry.value[data.deviceCode] = data
     const points = telemetryHistory.value[data.deviceCode] || []
     points.push({ timestamp: data.timestamp, status: data.status, metrics: { ...data.metrics } })
-    if (points.length > 500) points.splice(0, points.length - 500)
+    if (points.length > 180) points.splice(0, points.length - 180)
     telemetryHistory.value[data.deviceCode] = points
     stabilizeLineStatuses()
   }
@@ -216,7 +280,8 @@ export const useFactoryStore = defineStore('factory', () => {
     } catch { records.value = fallbackDevices() }
     await refreshAlarms()
     polling = window.setInterval(refreshAlarms, 5000)
-    clockTimer = window.setInterval(() => { clock.value = Date.now(); stabilizeLineStatuses() }, 1000)
+    clockTimer = window.setInterval(() => { clock.value = Date.now() }, 1000)
+    if (mockEnabled()) { startMockTelemetry(); return }
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     client = new Client({ brokerURL: import.meta.env.VITE_WS_URL || `${protocol}//${location.host}/ws`, reconnectDelay: 3000 })
     client.onConnect = () => {
@@ -238,9 +303,9 @@ export const useFactoryStore = defineStore('factory', () => {
     })
     await Promise.all(requests)
   }
-  async function deviceCommand(lineCode: string, deviceCode: string, commandName: string, durationMs?: number) {
+  async function deviceCommand(lineCode: string, deviceCode: string, commandName: string) {
     const device = devices.value.find(item => item.deviceCode === deviceCode)
-    await api.post(`/api/devices/${device?.lineCode || lineCode}/${deviceCode}/command`, { command: commandName, ...(durationMs != null ? { durationMs } : {}) })
+    await api.post(`/api/devices/${device?.lineCode || lineCode}/${deviceCode}/command`, { command: commandName })
   }
   async function resolveAlarm(id: number) { await api.post(`/api/alarms/${id}/resolve`); await refreshAlarms() }
   /** 回执按"源产线"下发（LINE_001 / LINE_002），展示线取其中最新的一条。 */
@@ -248,7 +313,7 @@ export const useFactoryStore = defineStore('factory', () => {
     .map(source => commandAcks.value[source])
     .filter((ack): ack is CommandAck => Boolean(ack))
     .sort((left, right) => (Date.parse(right.timestamp) || 0) - (Date.parse(left.timestamp) || 0))[0]
-  function destroy() { client?.deactivate(); if (polling) window.clearInterval(polling); if (clockTimer) window.clearInterval(clockTimer); initialized.value = false }
+  function destroy() { client?.deactivate(); if (polling) window.clearInterval(polling); if (clockTimer) window.clearInterval(clockTimer); if (mockTimer) window.clearInterval(mockTimer); mockTimer = undefined; initialized.value = false }
   return { records, devices, lineDevices, safetyDevices, safetyControllers, safetyController, telemetry, telemetryHistory, alarms, commandAcks, connected, initialized, selectedLine, currentLine, events, onlineRate, availabilityRate, performanceRate, passRate, oeeRate, planAchievement, healthScore, segmentScore, init, destroy, lineStatus, lineMetrics, command, deviceCommand, refreshAlarms, resolveAlarm, lastCommandAck }
 })
 
