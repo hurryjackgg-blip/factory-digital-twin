@@ -59,7 +59,7 @@ def test_telemetry_payload_keeps_the_frontend_contract(run_batch, make_states, p
     payload = payload_for(run_batch(states), "MOTOR_001")
     assert set(payload) == {"deviceCode", "deviceName", "deviceType", "lineCode", "status", "metrics", "timestamp"}
     assert payload["deviceCode"] == "MOTOR_001"
-    assert payload["deviceName"] == "驱动电机"
+    assert payload["deviceName"] == "压印驱动电机"
     assert payload["deviceType"] == "MOTOR"
     assert payload["lineCode"] == "LINE_001"
     assert payload["timestamp"] == "2026-10-15T02:00:00+00:00"

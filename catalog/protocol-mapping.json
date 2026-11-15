@@ -1,6 +1,8 @@
 {
-  "version": 1,
-  "description": "真实设备点位映射：把设备指标映射到 Modbus 寄存器 / OPC UA 节点。地址与节点 ID 为占位示例，接入真实设备前必须按设备手册核对。",
+  "version": 2,
+  "updatedAt": "2026-11-14",
+  "description": "真实设备点位映射：把设备指标映射到 Modbus 寄存器 / OPC UA 节点。设备码与名称来自 catalog/device-catalog.json；model_code 指向 catalog/model-mapping.json 中的三维模型资产码。地址与节点 ID 仍是占位示例，接入真实设备前必须按设备手册核对。",
+  "modelMapping": "catalog/model-mapping.json",
   "adapters": [
     {
       "name": "modbus-line1",
@@ -10,24 +12,51 @@
       "poll_seconds": 1.0,
       "devices": [
         {
-          "device_code": "MOTOR_001",
-          "device_type": "MOTOR",
+          "device_code": "FEEDER_001",
+          "model_code": "FEEDER_001",
+          "device_type": "FEEDER",
           "line_code": "LINE_001",
-          "device_name": "驱动电机",
+          "device_name": "压印上料机",
           "unit_id": 1,
           "points": [
+            {"metric": "speed", "address": 0, "type": "uint16", "scale": 0.1},
+            {"metric": "detected", "address": 1, "type": "uint16", "scale": 1.0}
+          ]
+        },
+        {
+          "device_code": "CONVEYOR_001",
+          "model_code": "CONVEYOR_001",
+          "device_type": "CONVEYOR",
+          "line_code": "LINE_001",
+          "device_name": "压印输送机",
+          "unit_id": 2,
+          "points": [
+            {"metric": "speed", "address": 0, "type": "uint16", "scale": 0.01},
+            {"metric": "productCount", "address": 2, "type": "uint32", "scale": 1.0},
+            {"metric": "cycleTime", "address": 4, "type": "uint16", "scale": 0.01}
+          ]
+        },
+        {
+          "device_code": "MOTOR_001",
+          "model_code": "MOTOR_001",
+          "device_type": "MOTOR",
+          "line_code": "LINE_001",
+          "device_name": "压印驱动电机",
+          "unit_id": 3,
+          "points": [
             {"metric": "speed", "address": 0, "type": "uint16", "scale": 1.0},
-            {"metric": "current", "address": 1, "type": "uint16", "scale": 0.1},
+            {"metric": "current", "address": 1, "type": "uint16", "scale": 0.01},
             {"metric": "temperature", "address": 2, "type": "int16", "scale": 0.1},
             {"metric": "power", "address": 3, "type": "uint16", "scale": 0.01}
           ]
         },
         {
           "device_code": "WEIGH_002",
+          "model_code": null,
           "device_type": "WEIGH",
           "line_code": "LINE_002",
-          "device_name": "动态称重机",
-          "unit_id": 2,
+          "device_name": "成品称重机",
+          "unit_id": 4,
           "points": [
             {"metric": "weight", "address": 0, "type": "float32", "scale": 1.0},
             {"metric": "passRate", "address": 2, "type": "uint16", "scale": 1.0}
@@ -35,10 +64,11 @@
         },
         {
           "device_code": "POWER_MONITOR_001",
+          "model_code": null,
           "device_type": "POWER_MONITOR",
           "line_code": "LINE_001",
           "device_name": "供电质量监测器",
-          "unit_id": 3,
+          "unit_id": 5,
           "points": [
             {"metric": "voltage", "address": 0, "type": "uint16", "scale": 0.1},
             {"metric": "frequency", "address": 1, "type": "uint16", "scale": 0.01}
@@ -47,26 +77,28 @@
       ]
     },
     {
-      "name": "opcua-robot",
+      "name": "opcua-press",
       "protocol": "opc_ua",
       "url": "opc.tcp://127.0.0.1:4840",
       "poll_seconds": 0.5,
       "devices": [
         {
           "device_code": "ROBOT_001",
+          "model_code": "PRESS_001",
           "device_type": "ROBOT",
           "line_code": "LINE_001",
-          "device_name": "六轴装配机器人",
+          "device_name": "压印成型单元",
           "points": [
-            {"metric": "cycleTime", "node": "ns=2;s=LINE_001.ROBOT_001.CycleTime"},
-            {"metric": "pressure", "node": "ns=2;s=LINE_001.ROBOT_001.Pressure"}
+            {"metric": "cycleTime", "node": "ns=2;s=LINE_001.PRESS_001.CycleTime"},
+            {"metric": "pressure", "node": "ns=2;s=LINE_001.PRESS_001.Pressure"}
           ]
         },
         {
           "device_code": "VISION_001",
+          "model_code": "VISION_001",
           "device_type": "VISION",
           "line_code": "LINE_001",
-          "device_name": "视觉检测机",
+          "device_name": "压印质检机",
           "points": [
             {"metric": "passRate", "node": "ns=2;s=LINE_001.VISION_001.PassRate"},
             {"metric": "detected", "node": "ns=2;s=LINE_001.VISION_001.Detected"}
@@ -74,11 +106,16 @@
         },
         {
           "device_code": "SAFETY_PLC_001",
+          "model_code": "PLC_001",
           "device_type": "SAFETY_PLC",
           "line_code": "LINE_001",
           "device_name": "安全联锁控制器",
           "points": [
-            {"metric": "interlockActive", "node": "ns=2;s=LINE_001.SAFETY_PLC.InterlockActive"}
+            {"metric": "interlockActive", "node": "ns=2;s=LINE_001.PLC_001.InterlockActive"},
+            {"metric": "mode", "node": "ns=2;s=LINE_001.PLC_001.Mode"},
+            {"metric": "mainPower", "node": "ns=2;s=LINE_001.PLC_001.MainPower"},
+            {"metric": "safetyEvent", "node": "ns=2;s=LINE_001.PLC_001.SafetyEvent"},
+            {"metric": "priority", "node": "ns=2;s=LINE_001.PLC_001.Priority"}
           ]
         }
       ]
