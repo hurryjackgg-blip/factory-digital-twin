@@ -1,9 +1,0 @@
-﻿.status.ALARM,
-.status.INTERLOCK {
-  color: var(--red);
-}
-
-.status.ALARM::before,
-.status.INTERLOCK::before {
-  background: var(--red);
-}

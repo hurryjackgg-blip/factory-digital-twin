@@ -50,9 +50,9 @@
   "displayLines": [
     {
       "code": "LINE_001",
-      "name": "压印分拣包装一线",
+      "name": "精密机电连续制造线",
       "sourceLines": ["LINE_001", "LINE_002"],
-      "product": "压印包装件",
+      "product": "精密轴件与驱动配套套件",
       "capacity": 1580,
       "shift": "A 班"
     }
