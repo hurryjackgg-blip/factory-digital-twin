@@ -44,6 +44,7 @@ class DeviceMapping:
     device_type: str
     line_code: str | None = None
     device_name: str | None = None
+    model_code: str | None = None    # 三维模型资产码，见 catalog/model-mapping.json
     unit_id: int | None = None      # modbus 从站地址
     points: list[Any] = field(default_factory=list)
 
@@ -55,6 +56,7 @@ class DeviceMapping:
             device_type=d.get("device_type", "UNKNOWN"),
             line_code=d.get("line_code"),
             device_name=d.get("device_name"),
+            model_code=d.get("model_code"),
             unit_id=int(d["unit_id"]) if d.get("unit_id") is not None else None,
             points=[point_cls.from_dict(p) for p in d.get("points", [])],
         )

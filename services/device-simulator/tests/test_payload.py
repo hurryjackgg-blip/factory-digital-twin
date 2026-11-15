@@ -14,9 +14,9 @@ def test_telemetry_payload_is_json_serializable():
 
 
 def test_telemetry_exposes_the_documented_contract_fields():
-    payload = telemetry("MOTOR_001", "MOTOR", "RUNNING", {}, line_code="LINE_001", device_name="驱动电机")
+    payload = telemetry("MOTOR_001", "MOTOR", "RUNNING", {}, line_code="LINE_001", device_name="压印驱动电机")
     assert set(payload) == {"deviceCode", "deviceName", "deviceType", "lineCode", "status", "metrics", "timestamp"}
-    assert payload["deviceName"] == "驱动电机"
+    assert payload["deviceName"] == "压印驱动电机"
     assert payload["lineCode"] == "LINE_001"
     assert payload["timestamp"].endswith("+00:00")
 
