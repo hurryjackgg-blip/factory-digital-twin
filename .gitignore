@@ -16,3 +16,17 @@ models/**/*.blend1
 models/continuous-factory-web/motor-production-core-flow.glb
 models/continuous-factory-web/assets/assembly-active-flow.glb
 models/continuous-factory-web/assets/silo-active-flow.glb
+
+# Restored from tracked split parts by models/continuous-factory-handoff/恢复大文件.ps1
+# (single files over the 100 MB Gitee limit -> distributed as .part-001..00N)
+models/continuous-factory-handoff/01_主模型/完整厂房_连续工艺联动.blend
+models/continuous-factory-handoff/02_CAD源图/01_原电机生产线/motor-production-line.step
+
+# 出图只跟踪正式验收图与两次道具替换的对照图（models/preview/连续工艺_验收图、
+#  props、hydrant）；旧项目散图与过程标定图不进版本库，需要时用 git add -f
+models/preview/line001/
+models/preview/robot_pickplace/
+models/preview/right_cut/
+models/preview/gantry_removed/
+models/preview/hall_columns/
+models/preview/cabinet/
