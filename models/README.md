@@ -1,90 +1,59 @@
-# 三维模型资产（LINE_001 工厂传送带）
+# 三维模型资产（连续工艺厂房 · 数字孪生）
 
-## 当前交付
+> 本目录是前端的静态根：`apps/web/vite.config.mjs` 里 `publicDir = ../../models`，
+> 所以浏览器里的 `/gltf/CONVEYOR_001.glb` 就是 `models/gltf/CONVEYOR_001.glb`。
+> **详细索引（目录地图 / 资产清单 / 脚本清单 / 出图对照）见 `文件夹索引.md`。**
+> 旧 LINE_001 版 README 原文存档在 `docs/历史_README_LINE001.md`（已推翻重做，仅留作历史）。
 
-| 内容 | 路径 | 说明 |
-|---|---|---|
-| 设备资产 | `gltf/*.glb` | 11 台 LINE_001 设备，文件名 = deviceCode |
-| 整线演示 | `LINE_001_demo.glb` | 30 s / 12 fps，1 个合并动画，含 DEMO 工件与 9 段分镜相机 |
-| 位置契约 | `layout.json` | 设备 bbox、可动节点、产品布局、动画相位 |
-| 源场景 | `blender/工厂传送带.blend` | Blender 5.2.2 LTS，2026-11-01 活场景副本 |
-| 预览 | `preview/` | 各轮验收截图与 `line001_demo_24fps.mp4` |
+## 当前状态
 
-活场景工作路径：`D:\blender-workspace\工厂传送带2.blend`。
+- 唯一主工程：`continuous-factory-handoff/01_主模型/完整厂房_连续工艺联动.blend`
+  **已于 2026-11-19 20:51 保存**（449 MB / 6 593 对象 / 153 材质 / 2 453 万三角面）
+- 阶段：11-12 拿到整厂交接模型 → 11-15 起做「连续工艺」精细化（立柱 / 风管 / 人行横道 / 道具 / 消火栓箱）
+- 未做：新的设备级 GLB 导出（`gltf/*.glb` 仍是旧 LINE_001 的 11 台设备，不是这条产线的资产）
 
-## 设备清单
+## 目录地图
 
-`CONVEYOR_001`、`MOTOR_001`、`FEEDER_001`、`VISION_001`、`PRESS_001`、
-`CHECKWEIGH_001`、`PACKER_001`、`SEALER_001`、`OUTFEED_001`、`TABLE_001`、`PLC_001`
+| 目录 / 文件 | 内容 | 体积 | git |
+|---|---|---|---|
+| `continuous-factory-handoff/` | 交接包：主模型 .blend、CAD 源图、工艺参考、来源与校验、分卷 | 1.66 GB | 文本 + 分卷已跟踪；`.blend` / 合并后的 `.step` 被忽略 |
+| `continuous-factory-web/` | 三维前端运行包（`cell.html` / `cell.js` / 大 GLB 分卷） | 1.13 GB | 代码已跟踪；恢复出来的大 GLB 被忽略 |
+| `preview/` | 全部出图：`line001/` 旧项目、`props/`、`hydrant/`、`hall_columns/`、`连续工艺_验收图/` … | 325 MB | 只跟踪验收图 + 两次道具替换对照；旧项目与过程图被忽略 |
+| `scripts/` | Blender 脚本 + 桥客户端；一次性探测在 `scripts/archive/` | 1.1 MB | 已跟踪 |
+| `gltf/` | 旧 LINE_001 的 11 台设备 GLB + `safety-console/` 网页 | 13.7 MB | 已跟踪 |
+| `incoming/` | 外部素材原件（`PROPS_001` 垃圾桶/工件、`PLC_001` 柜） | 28 MB | 不进版本库（体积大、许可待核） |
+| `docs/` | 整理记录 3 份 + 设备搜寻清单 + 历史 README | — | 已跟踪 |
+| `layout.json` / `LINE_001_demo.glb` | 旧项目的坐标契约与演示 GLB，**前端仍在引用，不能挪** | 12.5 MB | 已跟踪 |
 
-LINE_002 / LINE_003 目前没有建模产物，不要按旧版 README 的 21 个资产去找。
+## 三条不许动的路径
 
-## 坐标与单位
+1. `models/gltf/`——前端 `publicDir` 下的固定 URL；
+2. `models/LINE_001_demo.glb`、`models/layout.json`——`ThreeScene.vue` 直接 import / 测试脚本读取；
+3. `models/continuous-factory-web/`、`continuous-factory-handoff/` —— 交接包，动目录会破坏 `恢复*.ps1` 的相对路径。
 
-- 单位：米，`unit_settings.scale_length = 1.0`
-- Blender Z-up → glTF Y-up（`export_yup=True`）
-- three.js 对应：x = 输送方向、y = 高度、z = 横向；Blender 对应 `(x, -z, y)`
-- 每台设备根节点是空物体，名称 = deviceCode，**根恒为单位 TRS**
-- 几何自带整线坐标偏移；前端加载时根节点必须放原点，**不要再叠加 position**
+## 快速上手
 
-## 元数据
+```powershell
+# 1) 打开主工程（Blender 5.2.2 LTS）
+& 'D:\Blender\blender.exe' 'C:\dev\chizhouxueyuan25jike2ban2\models\continuous-factory-handoff\01_主模型\完整厂房_连续工艺联动.blend'
 
-- 根节点与子节点写 `deviceCode`，根节点另有 `deviceType`（`export_extras=True`）
-- 前端拾取读 `userData.deviceCode`，不要靠节点名
-- 已知缺口：`PLC_UPS_*` 11 个节点没有 deviceCode；`DEMO_sealer_roll1_mark` 没有；
-  `PACKER_001__detail_film_*` 12 个节点写的是 `film_roll`
+# 2) 连接活场景的桥（127.0.0.1:9876）跑脚本
+& 'C:\dev\chizhouxueyuan25jike2ban2\models\scripts\bridge_pwsh.ps1' codefile 'C:\...\models\scripts\props_fire_hydrant.py'
 
-## 可动节点
+# 3) 起三维前端
+cd C:\dev\chizhouxueyuan25jike2ban2\models\continuous-factory-web
+.\恢复前端资源.ps1     # 首次：把分卷 GLB 还原（约 +502 MB）
+.\启动前端.cmd         # 8766 端口
+```
 
-| 设备 | 节点 |
+## 文档
+
+| 文档 | 内容 |
 |---|---|
-| CONVEYOR / OUTFEED / TABLE | `belt`、`pulley_drive`、`pulley_idle`、`status_light` |
-| MOTOR | `shaft`、`status_light` |
-| FEEDER | `suction_head`、`lift_plate`、`status_light` |
-| VISION | `ejector`、`status_light` |
-| PRESS | `press_head`、`status_light` |
-| CHECKWEIGH | `reject_pusher`、`status_light` |
-| PACKER | `film_roll`、`bag_jaw`、`feed_belt`、`belt`、`status_light` |
-| SEALER | `film_roll`、`seal_head_1`、`seal_head_2`、`status_light` |
-| PLC | `status_light` |
-
-当前场景没有 `ROBOT_001`；`joint_*`、`roller_000..021` 是旧版命名，不要按它找。
-
-## 导出规则
-
-契约文件（`gltf/*.glb`）：
-
-- GLB、`export_yup=True`、`export_extras=True`、`export_apply=True`
-- 不 Draco、无贴图、**不烘焙动画**（速度由前端遥测驱动）
-- 只导出设备根及其子级，不含灯、相机、地面、DEMO 顶层道具
-
-演示文件（`LINE_001_demo.glb`）例外：
-
-- `export_animation_mode="ACTIVE_ACTIONS"`，78 段动画合并成 1 个 glTF animation
-- 30.0 s / 12 fps / 121 通道；含 `DEMO_CAMERA` 的 9 段分镜机位
-- `carry_001` 的显隐用 scale 阶跃模拟（glTF 不支持 visibility 动画）
-- 重新导入 Blender 时先把帧率设 **12**、帧范围 **1~360**，否则动画快一倍
-
-## 脚本（`scripts/`）
-
-| 脚本 | 用途 |
-|---|---|
-| `blender_bridge.py` | 连接本机 Blender 的裸 TCP 桥（127.0.0.1:9876） |
-| `export_line001_glb.py` | 活场景按 deviceCode 导出 11 个契约 GLB |
-| `export_line001_demo_glb.py` | 整线演示 GLB（动画 / 分镜 / HMI 安装盒） |
-| `update_layout_bbox.py` | 重算设备 bbox 并写回 `layout.json` |
-| `add_shot_list.py` | 9 段分镜相机 |
-| `render_demo_video.py` | 719 帧 PNG 序列（24 fps 视频用） |
-
-`check_floating.py` 会调用 `wipe_scene()`，**禁止在活场景运行**。
-`build_factory.py` 是初版生成器，会重建场景，不要对活场景跑。
-
-2026-10 及以前的一次性补丁 / 探测 / 验收渲染脚本已归档到 `scripts/archive/`（39 个）；
-2026-11-01 的 `refine_*` / `render_*` / `fix_*` 仍留在 `scripts/`。
-
-## 已知问题
-
-- `TABLE_001__metal_1e2226`、`TABLE_001__painted_b99a6b` 是空网格
-- `carry_001` 在隐藏帧的采样位置与场景有约 0.1 m 偏差，显示帧一致
-- `layout.json` 的 `animation.fps` 仍写 24（前端节拍参数），Blender 场景是 12 fps
-- LINE_002 / LINE_003 尚未导出
+| `文件夹索引.md` | 本次整理后的完整索引：目录、资产、脚本、出图对照、待办 |
+| `docs/整理记录_2026-11-19-消火栓箱替换.md` | 消火栓箱 950×700×240 明装单栓箱替换 |
+| `docs/整理记录_2026-11-19-道具替换.md` | 垃圾桶 / 灭火器 / 加工工件替换 |
+| `docs/整理记录_2026-11-12.md` | 11-12 拿到交接模型时做的目录整理 |
+| `docs/设备搜寻清单.md` | 新项目设备 CAD 来源与许可证核对清单 |
+| `HANDOVER*.md` / `PROGRESS.md` | LINE_001 时代的交接文档（history，路径已随整理变化） |
+| `AGENT_SYSTEM_PROMPT.md` | 建模 agent 的角色与硬约束副本 |
