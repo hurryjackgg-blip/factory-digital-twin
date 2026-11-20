@@ -1,38 +1,38 @@
 ﻿[
     {
         "original": "01_主模型/完整厂房_连续工艺联动.blend",
-        "bytes": 449319313,
-        "sha256": "b2597726920bbc304253a5a3e1e0a37cdfd92735be7dc746bed889277dcd848b",
+        "bytes": 457483823,
+        "sha256": "9f89b3bda249852ff5dac44c602447fddf4c32011e58fdad28885f49a3726bf4",
         "parts": [
                       {
                           "file": "models/continuous-factory-handoff/01_主模型/完整厂房_连续工艺联动.blend.part-001",
                           "bytes": 83886080,
-                          "sha256": "017b1f2468ae825802b10268bbb3dac6849238681ebae74290926b7923fc3a89"
+                          "sha256": "351b0d04ab48bfb843b13f897313260850f29a20cc5d63ad211f6b85d7bdb989"
                       },
                       {
                           "file": "models/continuous-factory-handoff/01_主模型/完整厂房_连续工艺联动.blend.part-002",
                           "bytes": 83886080,
-                          "sha256": "bc1eaf5243b19efdcc7aeac00f5005dae5a92097f029b7631205d7cf5e106d63"
+                          "sha256": "6ae9c07243c925957d79bc315b875b7631da033f46f0ea0d6a4fa7d3eaba910a"
                       },
                       {
                           "file": "models/continuous-factory-handoff/01_主模型/完整厂房_连续工艺联动.blend.part-003",
                           "bytes": 83886080,
-                          "sha256": "415df1eab1ad4187932fe0f24f5d33e8e44a33962f8ed781ac29a2c685a445a0"
+                          "sha256": "fcae2dce492141ccf7936e446362033f83a63a97ce75718d52067bf87b418765"
                       },
                       {
                           "file": "models/continuous-factory-handoff/01_主模型/完整厂房_连续工艺联动.blend.part-004",
                           "bytes": 83886080,
-                          "sha256": "be918293978c67065832fd50d2cb02af80c2539733337dcb355d48cd199eaeb1"
+                          "sha256": "d7659aa4006d24df79bc6c8f273d7475671844163b48a227fad6886fd8629b6c"
                       },
                       {
                           "file": "models/continuous-factory-handoff/01_主模型/完整厂房_连续工艺联动.blend.part-005",
                           "bytes": 83886080,
-                          "sha256": "58396509a538f956f69dd706592b2a284e70ffcf23dca1f0db7bc88b5482375f"
+                          "sha256": "9f2b2ad5181c584508288563e08c135b743d1fda8846799d9da0a489fde6d16d"
                       },
                       {
                           "file": "models/continuous-factory-handoff/01_主模型/完整厂房_连续工艺联动.blend.part-006",
-                          "bytes": 29888913,
-                          "sha256": "0601bae696fd872ea8c0c1fbfe1cdb322e856510712fc48f83f79aa1bb418e6c"
+                          "bytes": 38053423,
+                          "sha256": "2eeb30b04c591b1b9935892515a6367b4b6a53097636461d6f4f8c7680d49e2b"
                       }
                   ]
     },
