@@ -8,6 +8,7 @@ export default defineConfig({
   server: {
     port: 5173,
     host: '0.0.0.0',
+    watch: { ignored: ['**/.*.tmpdir/**', '**/dist*/**'] },
     proxy: {
       '/api': 'http://localhost:8080',
       '/ws': { target: 'ws://localhost:8080', ws: true },
