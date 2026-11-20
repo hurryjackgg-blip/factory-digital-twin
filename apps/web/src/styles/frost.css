@@ -1,0 +1,397 @@
+﻿/* ============================================================
+   纾ㄧ爞鐣岄潰灞傦紙frost锛?   鍙湪鐜版湁娣辫壊閰嶈壊涓婂彔鍔犻€忔槑搴︺€佹ā绯婁笌楂樺厜锛屼笉鏀瑰彉涓婚棰滆壊銆?   ============================================================ */
+
+:root {
+  --frost-panel: rgba(16, 29, 45, 0.78);
+  --frost-panel-strong: rgba(22, 40, 59, 0.86);
+  --frost-panel-soft: rgba(12, 24, 38, 0.68);
+  --frost-line: rgba(126, 176, 204, 0.18);
+  --frost-line-strong: rgba(126, 176, 204, 0.28);
+  --frost-highlight: rgba(255, 255, 255, 0.07);
+  --frost-shadow: 0 24px 60px -34px rgba(0, 0, 0, 0.85);
+  --frost-glow: 0 0 0 1px rgba(80, 204, 233, 0.10), 0 18px 40px -24px rgba(31, 143, 172, 0.35);
+}
+
+/* 鐜鍏夛細淇濇寔 #09111d 涓昏儗鏅壊锛屽彧鍔犲緢娣＄殑鍐疯壊鍏夋檿渚涚幓鐠冩姌灏?*/
+body {
+  background:
+    radial-gradient(1100px 700px at 4% -14%, rgba(57, 169, 201, 0.16), transparent 60%),
+    radial-gradient(980px 640px at 104% -8%, rgba(122, 166, 248, 0.11), transparent 58%),
+    radial-gradient(820px 620px at 88% 112%, rgba(57, 169, 201, 0.09), transparent 62%),
+    #09111d;
+  background-attachment: fixed;
+}
+
+/* 鐜荤拑鍚庨潰缂撴參娴佸姩鐨勫喎鑹插厜鏂戯紝璁╃（鐮傞潰鏈変笢瑗垮彲鈥滅（鈥?*/
+#app::after {
+  content: "";
+  position: fixed;
+  inset: -18%;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.55;
+  filter: blur(50px);
+  background:
+    radial-gradient(38% 46% at 22% 24%, rgba(57, 169, 201, 0.20), transparent 70%),
+    radial-gradient(34% 40% at 82% 16%, rgba(122, 166, 248, 0.16), transparent 72%),
+    radial-gradient(40% 44% at 68% 88%, rgba(57, 169, 201, 0.12), transparent 72%);
+  animation: frost-drift 26s ease-in-out infinite alternate;
+}
+
+@keyframes frost-drift {
+  0% { transform: translate3d(-1.5%, -1%, 0) scale(1); }
+  100% { transform: translate3d(1.5%, 1.5%, 0) scale(1.06); }
+}
+
+/* 寰堢粏鐨勫櫔鐐癸紝璁╁ぇ闈㈢Н娣辫壊涓嶆樉寰椻€滃鏂欌€?*/
+#app::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.10'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+
+#app > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------------- 闈㈡澘 / 鍗＄墖 ---------------- */
+
+#app .panel {
+  background-color: transparent;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.10'/%3E%3C/svg%3E"),
+    linear-gradient(155deg, rgba(22, 40, 58, 0.80) 0%, rgba(14, 28, 44, 0.72) 48%, rgba(10, 20, 34, 0.84) 100%),
+    radial-gradient(120% 95% at 0% 0%, rgba(80, 204, 233, 0.12), transparent 58%);
+  background-size: 160px 160px, auto, auto;
+  background-blend-mode: soft-light, normal, normal;
+  border: 1px solid rgba(150, 200, 225, 0.22);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    inset 0 0 44px rgba(80, 204, 233, 0.035),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.30),
+    var(--frost-shadow);
+  backdrop-filter: blur(22px) saturate(1.35);
+  -webkit-backdrop-filter: blur(22px) saturate(1.35);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+#app .panel::after {
+  display: block;
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -1px;
+  width: 18px;
+  height: 18px;
+  border-top: 2px solid rgba(80, 204, 233, 0.45);
+  border-right: 2px solid rgba(80, 204, 233, 0.45);
+  border-radius: 0 14px 0 0;
+  pointer-events: none;
+}
+
+#app .panel-head {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0));
+  border-bottom: 1px solid rgba(126, 176, 204, 0.14);
+  border-radius: 14px 14px 0 0;
+}
+
+#app .metric-card {
+  background-color: transparent;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.09'/%3E%3C/svg%3E"),
+    linear-gradient(135deg, rgba(22, 42, 62, 0.84), rgba(13, 26, 41, 0.76) 68%),
+    radial-gradient(92% 100% at 100% 0%, rgba(80, 204, 233, 0.10), transparent 60%);
+  background-size: 160px 160px, auto, auto;
+  background-blend-mode: soft-light, normal, normal;
+  border: 1px solid rgba(150, 200, 225, 0.22);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.26),
+    0 18px 42px -30px rgba(0, 0, 0, 0.9);
+  backdrop-filter: blur(20px) saturate(1.3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+  transition: transform 0.28s cubic-bezier(0.22, 0.8, 0.28, 1), border-color 0.28s ease, box-shadow 0.28s ease;
+}
+
+#app .metric-card::before {
+  display: block;
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44%;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(80, 204, 233, 0.85), transparent);
+}
+
+#app .metric-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(80, 204, 233, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 26px 52px -30px rgba(0, 0, 0, 0.95),
+    0 0 0 1px rgba(80, 204, 233, 0.10);
+}
+
+#app .metric-icon {
+  background: linear-gradient(150deg, rgba(80, 204, 233, 0.16), rgba(80, 204, 233, 0.04));
+  border-color: rgba(80, 204, 233, 0.28);
+  box-shadow: inset 0 0 18px rgba(80, 204, 233, 0.08);
+}
+
+/* ---------------- 澶栧３ ---------------- */
+
+.shell .sidebar {
+  background: linear-gradient(180deg, rgba(13, 26, 41, 0.94), rgba(8, 17, 29, 0.90));
+  border-right: 1px solid rgba(126, 176, 204, 0.16);
+  box-shadow: 18px 0 48px -36px rgba(0, 0, 0, 0.95), inset -1px 0 0 rgba(255, 255, 255, 0.035);
+  backdrop-filter: blur(22px) saturate(1.2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.2);
+}
+
+.shell .sidebar::before {
+  display: block;
+  opacity: 0.55;
+}
+
+.shell .app-header {
+  background: linear-gradient(180deg, rgba(15, 29, 46, 0.88), rgba(10, 20, 33, 0.82));
+  border-bottom: 1px solid rgba(126, 176, 204, 0.16);
+  box-shadow: 0 18px 38px -34px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  backdrop-filter: blur(20px) saturate(1.3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+}
+
+.shell .system-strip {
+  background: rgba(9, 21, 35, 0.72);
+  border-bottom: 1px solid rgba(126, 176, 204, 0.12);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+}
+
+.shell .sidebar nav a {
+  transition: transform 0.18s ease, background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.shell .sidebar nav a:hover {
+  transform: translateX(3px);
+}
+
+.shell .sidebar nav a.router-link-active {
+  box-shadow: inset 3px 0 var(--teal), 0 0 24px rgba(80, 204, 233, 0.12);
+}
+
+#app .sidebar-line {
+  background: linear-gradient(130deg, rgba(20, 43, 59, 0.82), rgba(14, 29, 44, 0.76));
+  border-color: rgba(126, 176, 204, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+}
+
+/* ---------------- 鍚勭被妯″潡 ---------------- */
+
+#app .line-banner,
+#app .safety-banner {
+  background-image:
+    linear-gradient(120deg, rgba(25, 48, 66, 0.86), rgba(15, 31, 45, 0.76) 60%),
+    radial-gradient(110% 120% at 0% 0%, rgba(80, 204, 233, 0.10), transparent 55%);
+}
+
+#app .safety-banner.danger {
+  background-image:
+    linear-gradient(120deg, rgba(52, 31, 42, 0.86), rgba(28, 20, 32, 0.78) 60%),
+    radial-gradient(110% 120% at 0% 0%, rgba(255, 102, 119, 0.16), transparent 55%);
+}
+
+#app .mode-note,
+#app .feedback,
+#app .mode-detail {
+  background: rgba(14, 28, 44, 0.66);
+  border-color: rgba(126, 176, 204, 0.18);
+  backdrop-filter: blur(10px) saturate(1.15);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+}
+
+#app .alarm-kpis > div {
+  background-image:
+    linear-gradient(145deg, rgba(24, 44, 64, 0.84), rgba(13, 26, 41, 0.76)),
+    radial-gradient(90% 100% at 100% 0%, rgba(80, 204, 233, 0.10), transparent 60%);
+  border: 1px solid var(--frost-line);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 var(--frost-highlight), 0 18px 40px -30px rgba(0, 0, 0, 0.9);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+}
+
+#app .data-table th {
+  background: rgba(10, 25, 40, 0.68);
+  border-bottom: 1px solid rgba(126, 176, 204, 0.10);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+#app .data-table tr:hover td {
+  background: rgba(80, 204, 233, 0.055);
+}
+
+#app .segmented {
+  background: rgba(9, 20, 33, 0.58);
+  border-color: rgba(126, 176, 204, 0.18);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+#app .tag,
+#app .status {
+  background-color: rgba(52, 91, 119, 0.18);
+  border-color: rgba(126, 176, 204, 0.20);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* ---------------- 鎸夐挳浜や簰鍔ㄦ晥 ---------------- */
+
+.btn,
+.tbtn,
+.vbtn,
+.header-icon,
+.stage-icon,
+.menu,
+.sidebar-foot button,
+.mobile-close,
+.segmented button {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    transform 0.18s cubic-bezier(0.22, 0.8, 0.28, 1),
+    background-color 0.18s ease,
+    background-position 0.35s ease,
+    color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.btn::after,
+.tbtn::after,
+.vbtn::after,
+.header-icon::after,
+.stage-icon::after,
+.menu::after,
+.segmented button::after {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.16) 48%, transparent 66%);
+  transform: translateX(-120%) rotate(4deg);
+  transition: transform 0.55s ease;
+}
+
+.btn:hover::after,
+.tbtn:hover::after,
+.vbtn:hover::after,
+.header-icon:hover::after,
+.stage-icon:hover::after,
+.menu:hover::after,
+.segmented button:hover::after {
+  transform: translateX(120%) rotate(4deg);
+}
+
+.btn > *,
+.tbtn > *,
+.vbtn > *,
+.header-icon > *,
+.stage-icon > *,
+.menu > *,
+.segmented button > * {
+  position: relative;
+  z-index: 1;
+}
+
+.btn:hover,
+.tbtn:hover,
+.vbtn:hover,
+.header-icon:hover,
+.stage-icon:hover {
+  transform: translateY(-2px);
+}
+
+.btn:active,
+.tbtn:active,
+.vbtn:active,
+.header-icon:active,
+.stage-icon:active,
+.menu:active,
+.segmented button:active {
+  transform: translateY(0) scale(0.965);
+}
+
+.btn.primary {
+  background-size: 180% 180%;
+  background-position: 0% 50%;
+}
+
+.btn.primary:hover {
+  background-position: 100% 50%;
+  box-shadow: 0 10px 26px -14px rgba(42, 165, 200, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.20);
+}
+
+.btn:focus-visible,
+.tbtn:focus-visible,
+.vbtn:focus-visible,
+.header-icon:focus-visible,
+.segmented button:focus-visible {
+  outline: 2px solid rgba(80, 204, 233, 0.75);
+  outline-offset: 2px;
+}
+
+/* JS 娉ㄥ叆鐨勭偣鍑绘按娉?*/
+.ui-ripple {
+  position: absolute;
+  z-index: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.08) 42%, transparent 68%);
+  transform: scale(0);
+  animation: ui-ripple 0.62s ease-out forwards;
+  mix-blend-mode: screen;
+}
+
+@keyframes ui-ripple {
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .tbtn,
+  .vbtn,
+  .header-icon,
+  .stage-icon,
+  .menu,
+  .segmented button,
+  #app .metric-card,
+  #app .panel {
+    transition: none !important;
+    transform: none !important;
+  }
+  .ui-ripple {
+    display: none;
+  }
+}
+
+

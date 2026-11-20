@@ -5,5 +5,8 @@ import router from './router'
 import './styles/base.css'
 import './styles/element-theme.css'
 import './styles/operations.css'
+import './styles/frost.css'
+import { installUiMotion } from './effects/uiMotion'
 
 createApp(App).use(createPinia()).use(router).mount('#app')
+installUiMotion()
