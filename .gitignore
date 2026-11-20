@@ -30,3 +30,7 @@ models/preview/right_cut/
 models/preview/gantry_removed/
 models/preview/hall_columns/
 models/preview/cabinet/
+models/preview/气源站/
+
+# 渲染脚本的 before/after 阶段标记（临时状态文件）
+models/scripts/_air_stage.txt
