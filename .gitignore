@@ -12,6 +12,10 @@ __pycache__/
 *.log
 models/**/*.blend1
 
+# Local run diagnostics and exported demo material are kept outside Git.
+/artifacts/local-run/
+/artifacts/system-demo/
+
 # Restored from tracked split parts by models/continuous-factory-web/恢复前端资源.ps1
 models/continuous-factory-web/motor-production-core-flow.glb
 models/continuous-factory-web/assets/assembly-active-flow.glb
