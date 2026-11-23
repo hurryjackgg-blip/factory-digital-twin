@@ -1,0 +1,12 @@
+{
+  "original_nodes": 271,
+  "original_nodes_unchanged": 269,
+  "modified_wall_meshes": [
+    "hall_back",
+    "hall_end_left"
+  ],
+  "original_meshes_and_materials_preserved": true,
+  "original_binary_prefix_preserved": true,
+  "new_nodes": 562,
+  "fan_animation_clips": 4
+}
