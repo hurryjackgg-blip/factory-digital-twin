@@ -1,34 +1,40 @@
-/**
- * hall-layout.js —— 本地补丁文件（上游缺失）
+﻿/**
+ * hall-layout.js
  *
- * 背景（2026-11-19 实测）：
- *   上游提交 d12ffe9「三维模型页面显示调整v1.2」在 cell.js 里加了
- *       import {fitProductionHall} from './hall-layout.js';
- *   并在厂房资产注册成功后调用
- *       if (key === 'hall') fitProductionHall(T, sceneRoot);
- *   但**这个文件从来没有被提交过**——git 全历史（含所有分支）都查不到 hall-layout.js，
- *   结果 ES module 图解析失败，cell.js 一行都不会执行，
- *   页面永远停在「正在构建车间视图 / 加载设备、工件与工序…」。
+ * 方案 B 厂房（42m×12m，右侧带 10m 办公区）替换原厂房后的布局标定。
  *
- * 本文件的定位：
- *   让模块图能解析、先把三维跑起来。函数按名字推测是给新厂房 CAD 套一套"紧凑布局"
- *   （原注释：Apply the compact building layout before selection and camera bounds are registered），
- *   上游实现未知，所以这里**不做任何几何改动**，保持 11-15 之前的行为。
+ * 原 cell.js 在加载 factory-hall-active.glb 后会调用本函数，让厂房在
+ * 设备选择与相机包围盒注册之前完成缩放/平移。
  *
- * 如果之后拿到上游真正的 hall-layout.js，直接覆盖本文件即可（本文件未进 git）。
+ * 生产主线（含 16 工位料仓、七工位装配、输送线）大致位于 x=-8.6~8m、
+ * z=-3.3~3.7m。B 厂房主车间长 32m、宽 12m，右侧 10m 为办公区，
+ * 因此不能按整栋中心对齐，而要按“主车间中心”对齐生产主线：
+ *   - 整体缩放 0.70，主车间约 22.4m×8.4m，刚好罩住主线并留出巡检通道；
+ *   - 主车间中心（模型局部 x=-5m）平移到场景 x=0；
+ *   - 办公区留在主线右侧，不压设备。
  */
 
+const HALL_SCALE = 0.70;
+const WORKSHOP_CENTER_LOCAL_X = -5;
+const HALL_OFFSET_X = -WORKSHOP_CENTER_LOCAL_X * HALL_SCALE;
+
 /**
- * @param {object} T   three.js 命名空间（由 cell.js 传入，避免本文件再引一次依赖）
- * @param {object} hallRoot 厂房资产的根节点（Object3D）
- * @returns {void}
+ * @param {object} T three.js 命名空间（由 cell.js 传入）
+ * @param {object} hallRoot 厂房资产根节点（Object3D）
  */
 export function fitProductionHall(T, hallRoot) {
-  if (!hallRoot || typeof hallRoot.traverse !== 'function') return;
-  // 有意保持空实现：占位以恢复模块解析，避免擅自猜测上游的布局参数。
+  if (!hallRoot || typeof hallRoot.scale !== 'object') return;
+
+  hallRoot.scale.setScalar(HALL_SCALE);
+  hallRoot.position.set(HALL_OFFSET_X, 0, 0);
+  hallRoot.rotation.set(0, 0, 0);
+  hallRoot.updateMatrixWorld(true);
+
   if (typeof console !== 'undefined' && console.debug) {
-    console.debug('[hall-layout] 本地占位实现，未调整厂房布局');
+    console.debug('[hall-layout] 方案B厂房按 0.70 缩放，主车间中心对齐生产主线');
   }
 }
 
 export default fitProductionHall;
+
+
