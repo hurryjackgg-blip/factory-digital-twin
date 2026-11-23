@@ -17,6 +17,7 @@
 const HALL_SCALE = 0.70;
 const WORKSHOP_CENTER_LOCAL_X = -5;
 const HALL_OFFSET_X = -WORKSHOP_CENTER_LOCAL_X * HALL_SCALE;
+const ROOF_DETAILS = /^(?:gable_left|gable_right|fascia(?:[._]?001)?|office_roof|office_parapet)$/;
 
 /**
  * @param {object} T three.js 命名空间（由 cell.js 传入）
@@ -33,6 +34,70 @@ export function fitProductionHall(T, hallRoot) {
   if (typeof console !== 'undefined' && console.debug) {
     console.debug('[hall-layout] 方案B厂房按 0.70 缩放，主车间中心对齐生产主线');
   }
+}
+
+function separateOfficeCeiling(T, hallRoot) {
+  const office = hallRoot.getObjectByName('office_block');
+  const geometry = office?.geometry;
+  if (!geometry?.index) return;
+
+  geometry.computeBoundingBox();
+  const topY = geometry.boundingBox.max.y;
+  const positions = geometry.getAttribute('position');
+  const walls = [];
+  const ceiling = [];
+  for (let i = 0; i < geometry.index.count; i += 3) {
+    const triangle = [geometry.index.getX(i), geometry.index.getX(i + 1), geometry.index.getX(i + 2)];
+    const isCeiling = triangle.every(index => Math.abs(positions.getY(index) - topY) < 1e-5);
+    (isCeiling ? ceiling : walls).push(...triangle);
+  }
+  if (!ceiling.length || !walls.length) return;
+
+  // The office shell was exported as a closed box, with a second roof face.
+  const ceilingMesh = office.clone(false);
+  ceilingMesh.name = 'office_ceiling';
+  ceilingMesh.userData.Hall_Layer = 'roof';
+  ceilingMesh.geometry = geometry.clone();
+  ceilingMesh.geometry.setIndex(ceiling);
+  ceilingMesh.geometry.boundingBox.min.y = topY;
+  ceilingMesh.geometry.boundingSphere = ceilingMesh.geometry.boundingBox.getBoundingSphere(new T.Sphere());
+  office.geometry = geometry.clone();
+  office.geometry.setIndex(walls);
+  office.parent.add(ceilingMesh);
+}
+
+export function prepareSchemeBHall(T, hallRoot) {
+  hallRoot.updateMatrixWorld(true);
+  const bounds = new T.Box3();
+  const center = new T.Vector3();
+  // The original floor and solid foundation sit above the equipment datum.
+  // Put the slab's walking surface at y=0 and the plinth underneath it.
+  const floor = hallRoot.getObjectByName('floor_slab');
+  const plinth = hallRoot.getObjectByName('plinth');
+  let floorTop = 0;
+  if (floor && plinth) {
+    bounds.setFromObject(floor);
+    floorTop = bounds.max.y;
+    const floorThickness = floorTop - bounds.min.y;
+    floor.position.y -= floorTop;
+    plinth.position.y -= bounds.setFromObject(plinth).max.y + floorThickness;
+  }
+
+  separateOfficeCeiling(T, hallRoot);
+  for (const object of hallRoot.children) {
+    const data = object.userData;
+    // These details were exported as walls, but belong to the removable roof.
+    if (ROOF_DETAILS.test(object.name)) data.Hall_Layer = 'roof';
+    if (data.Hall_Layer === 'envelope') {
+      // Open the front elevation in cutaway. The rear and left walls carrying
+      // the four fans stay in place, along with their attached hardware.
+      data.Hide_In_Cutaway = bounds.setFromObject(object).getCenter(center).z >= 5.65
+        || /^Office_AC_|^ac_(?:unit|grill)/.test(object.name);
+    }
+    if (data.Hall_Floor_Mounted) object.position.y -= floorTop;
+    if (/^(?:RF3|SB)_Lamp_/.test(object.name)) data.Hall_Attached_To_Roof = true;
+  }
+  fitProductionHall(T, hallRoot);
 }
 
 export default fitProductionHall;

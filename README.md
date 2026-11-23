@@ -27,6 +27,7 @@ mvn spring-boot:run
 # 前端
 cd apps/web
 npm install
+npm run models:prepare   # 首次拉取或更新模型后执行，需要 Blender 5.2
 npm run dev
 
 # 模拟器（新终端）

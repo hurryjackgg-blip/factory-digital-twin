@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "models:prepare": "node scripts/restore-model-assets.mjs",
     "test:models": "node scripts/test-model-framing.mjs && node scripts/test-model-motion.mjs && node scripts/test-model-framing.mjs ../../../models/LINE_001_demo.glb && node scripts/test-delivered-model.mjs && node scripts/test-factory-environment.mjs",
     "test:data": "node scripts/test-production-history.mjs",
     "test:charts": "node scripts/test-chart-history.mjs",

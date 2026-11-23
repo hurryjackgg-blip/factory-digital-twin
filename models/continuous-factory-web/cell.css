@@ -20,6 +20,11 @@
 @media(max-width:700px){.steps>div{flex:0 0 25%}.steps b{font-size:8px}.workorder-card{top:auto;bottom:251px;left:12px;right:12px;width:auto;min-height:0;max-height:100px;padding:8px 10px}.workorder-card .eyebrow,.workorder-card details,#stationChecks,.workorder-card button{display:none}.workorder-card strong{font-size:11px;margin:0 0 4px}.workorder-card p{font-size:9px;line-height:1.6}.process{max-height:245px}.material-track{font-size:9px;margin:6px 0}.overview{max-height:none}.viewbar{top:216px;bottom:auto}}
 
 /* Overview-page preview: keep only the interactive 3D viewport. */
+.panel-toggle{position:fixed;top:18px;right:24px;z-index:4;padding:8px 13px;background:#102631ed;border-color:#4a8a87;color:#9aecd8;box-shadow:0 4px 16px #08121a33}
+.panel-toggle:focus-visible{outline:2px solid #8aefd3;outline-offset:3px}
+.header-right{margin-right:115px}
+.panels-hidden header,.panels-hidden .overview,.panels-hidden .inspector,.panels-hidden .workorder-card,.panels-hidden .viewbar,.panels-hidden .process,.panels-hidden .canvas-hint{display:none!important}
+@media(max-width:700px){.panel-toggle{top:14px;right:12px;padding:6px 9px;font-size:10px}.header-right{display:none}}
 .embed-view body { overflow: hidden !important; }
 .embed-view body > :not(#viewport):not(#loading) { display: none !important; }
 .embed-view #viewport { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; margin: 0 !important; }
