@@ -45,3 +45,37 @@ models/scripts/_*_stage.txt
 # Web GLBs generated from the tracked Blender handoff by npm run models:prepare.
 /models/continuous-factory-web/releases/20261120/
 /models/continuous-factory-web/releases/.export-*/
+
+# 一次性探针/验证输出（结论写进 models/docs，原始 json 留在本地）
+models/scripts/_probe_*.json
+models/scripts/_verify_*.json
+models/scripts/_verify_*.txt
+models/scripts/_export_v43_report.json
+models/scripts/*.log
+
+# 当前主工程 v43：blend 与导出的 GLB 体积过大（GLB 111 MB 超过 Gitee
+# 单文件 100 MB 限制），按需分卷或走发布附件，不直接进版本库
+models/完整厂房_连续工艺联动1_机械臂取放_全流程_v43.blend
+models/gltf/完整厂房_连续工艺联动1_机械臂取放_全流程_v43.glb
+models/gltf/_*.glb
+
+# 历史版本 blend（01_主模型 下 v5…v42 共 4.3 GB）
+models/continuous-factory-handoff/01_主模型/*.blend
+models/continuous-factory-handoff/01_主模型/*.blend1
+
+# 过程出图：只保留验收图与道具替换对照，其余散图不进库
+models/preview/arm_pick_place/
+models/preview/arm_gripper_check/
+models/preview/feeder_tray_fill/
+models/preview/arm_v2_pose/
+models/preview/arm_v2_anim/
+models/preview/conveyor_001/
+models/preview/floor_marks/
+models/preview/line_layout/
+models/preview/cad_assets/
+models/preview/loader_mark/
+models/preview/方案B灯具风扇_2026-11-23/
+models/preview/now/
+
+# 外部素材原件：体积大、许可证待核，不进版本库
+models/incoming/
