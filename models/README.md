@@ -29,10 +29,10 @@
 
 | 路径 | 内容 | 体积 | git |
 |---|---|---|---|
-| `完整厂房_…_v43.blend` | **当前主工程** | 77.5 MiB | 未跟踪（超限，需分卷） |
-| `gltf/` | `safety-console/` 安全大屏网页 + **v43 整线 GLB** | 113.7 MB | 待分卷 |
+| `完整厂房_…_v43.blend` | **当前主工程** | 77.5 MiB | 已跟踪 |
+| `gltf/` | `safety-console/` 安全大屏网页 + **v43 整线 GLB 压缩包** | 约 15 MiB（压缩包） | 压缩包已跟踪 |
 | `continuous-factory-handoff/` | 交接包：历史 blend、CAD 源、工艺参考、分卷脚本 | **6.77 GB** | 文本+分卷已跟踪 |
-| `continuous-factory-web/` | 三维前端运行包（`cell.html/js` + 大 GLB 分卷） | 1.14 GB | 代码已跟踪 |
+| `continuous-factory-web/` | 三维前端运行包（`cell.html/js` + 本地生成的 GLB） | 生成后按本地文件计 | 代码及厂房模型已跟踪 |
 | `preview/` | 全部出图（`arm_v2_anim/`、`arm_v2_pose/`、`连续工艺_验收图/` …） | 730 MB | 部分跟踪 |
 | `scripts/` | Blender 脚本 137 个 + 桥客户端；一次性探针在 `archive/` | 6.9 MB | 已跟踪 |
 | `docs/` | 整理记录 / 交接文档（按 `整理记录_<日期>-<主题>.md` 命名） | 0.2 MB | 已跟踪 |
@@ -42,13 +42,21 @@
 **三条不许动的路径**：
 1. `models/gltf/safety-console/` —— 前端 `publicDir` 下的固定 URL；
 2. `models/LINE_001_demo.glb`、`models/layout.json` —— `ThreeScene.vue` 直接引用；
-3. `models/continuous-factory-web/`、`models/continuous-factory-handoff/` —— `恢复*.ps1` 靠相对路径。
+3. `models/continuous-factory-web/`、`models/continuous-factory-handoff/` —— 前端模型加载及生成脚本依赖这些相对路径。
 
 ---
 
 ## 3. 导出 GLB
 
-### 一条命令
+### 下载现成的 GLB
+
+解压 `models/gltf/factory-v43.7z`，即可得到完整 v43 GLB（116,655,044 B，44 条动画）。解压后的 GLB 可放在 `models/gltf/` 目录；Git 跟踪压缩包和 Blender 源文件。
+
+解压后可用 SHA-256 `68AE76D33982D678FF0F1974CF728411F0A3720AE46315CA0E5A7FCD1826D227` 校验。
+
+现有三维大屏继续使用网页运行包。生成运行包请在 `apps/web` 执行 `npm run models:prepare`。
+
+### 从 Blender 源文件导出
 
 ```powershell
 # 完整体检 + 导出（约 75 s），自动覆盖 models/gltf/ 下的同名 GLB

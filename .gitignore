@@ -16,7 +16,6 @@ models/**/*.blend1
 /artifacts/local-run/
 /artifacts/system-demo/
 
-# Restored from tracked split parts by models/continuous-factory-web/恢复前端资源.ps1
 models/continuous-factory-web/motor-production-core-flow.glb
 models/continuous-factory-web/assets/assembly-active-flow.glb
 models/continuous-factory-web/assets/silo-active-flow.glb
@@ -54,8 +53,7 @@ models/scripts/_export_v43_report.json
 models/scripts/*.log
 
 # v43 主工程 blend 入库（77.5 MB，Blender 可直接打开、45 条 action 齐全）。
-# 导出的 GLB 有 111 MB，超过 Gitee 单文件 100 MB 限制，需分卷或走 Release 附件，
-# 所以 GLB 仍然不直接进版本库。
+# 导出的 GLB 随 factory-v43.7z 一起交付。
 models/gltf/完整厂房_连续工艺联动1_机械臂取放_全流程_v43.glb
 models/gltf/_*.glb
 
