@@ -41,3 +41,7 @@ models/preview/人机急停_v1/
 # 渲染脚本的 before/after 阶段标记（临时状态文件）
 models/scripts/_air_stage.txt
 models/scripts/_*_stage.txt
+
+# Web GLBs generated from the tracked Blender handoff by npm run models:prepare.
+/models/continuous-factory-web/releases/20261120/
+/models/continuous-factory-web/releases/.export-*/
