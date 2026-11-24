@@ -8,6 +8,51 @@
 
 ---
 
+## 0. 使用流程（先看这里）
+
+按你的目的选一条，三条互不依赖。
+
+### A. 只想看动画 / 交作业演示
+
+1. 解压 `models/gltf/factory-v43.7z` → 得到 `完整厂房_连续工艺联动1_机械臂取放_全流程_v43.glb`（116,655,044 B）
+   ```powershell
+   mkdir $env:TEMP\v43
+   C:\Windows\System32\tar.exe -xf "模型仓库\models\gltf\factory-v43.7z" -C $env:TEMP\v43
+   ```
+2. 校验（可选）：sha256 应为 `68AE76D33982D678FF0F1974CF728411F0A3720AE46315CA0E5A7FCD1826D227`
+3. 拖进 Blender 5.2 或任意 glTF 查看器
+4. **Blender 里按播放不动**是正常的：导入器把 44 条动画放进了静音 NLA 轨道。
+   在 Blender 里打开 `models/scripts/fix_gltf_import_anim.py` 跑一次（Scripting → Text Editor → Run Script）即可，
+   输出 `NLA tracks=44, unmuted now=44, muted left=0`，场景自动设成 24 fps / 帧 1–1900。
+
+### B. 要改模型
+
+1. 用 Blender 5.2.2 打开 `models/完整厂房_连续工艺联动1_机械臂取放_全流程_v43.blend`（77.5 MB，约 3 s）
+   —— 45 条 action 直接在场景里，没有 NLA 静音问题
+2. 改完重新导出 GLB：
+   ```powershell
+   & .\models\scripts\export_v43_oneclick.ps1 -CheckOnly   # 先体检，3~4 s
+   & .\models\scripts\export_v43_oneclick.ps1              # 再导出，约 75 s
+   ```
+3. `-CheckOnly` 会打印 `needs_bake_before`。**只要它不是 0**，说明新改的动画结构又触发了导出器
+   逐帧烘焙（单条 20 分钟起、内存 17 GB），先看本文档 §3「必须知道的导出器坑」再动手。
+
+### C. 跑前端三维大屏
+
+1. `cd apps/web`
+2. `npm install`
+3. `npm run models:prepare`
+   —— 从 `models/continuous-factory-handoff/01_主模型/*.part-001..006` 还原旧主工程 blend，
+   再用 Blender 跑 `models/scripts/export_latest_web.py`，生成 7 组网页 GLB 到
+   `models/continuous-factory-web/releases/20261120/`（该目录被 `.gitignore` 排除）
+   - 需要 Blender 在 PATH 里，或设 `BLENDER_EXECUTABLE=D:\Blender\blender.exe`
+   - 依赖 `models/continuous-factory-handoff/分卷校验_SHA256.json`（仓库里有）
+4. `npm run dev`
+5. 注意：**v43 整线 GLB 目前没有接进前端**，大屏显示的还是旧厂房那套
+   （`factory-hall-active.glb` 等）。要用 v43 得改 `cell.js` / Vue 组件。
+
+---
+
 ## 1. 当前主工程
 
 | 项 | 值 |
@@ -181,11 +226,13 @@ gltf.animations.forEach(c => mixer.clipAction(c).play()); // 44 条，可按名�
 
 ## 8. 已知问题 / 待办
 
-1. **git 配额严重超限**：Gitee 免费 1 GB，本地 `continuous-factory-handoff/` 6.77 GB、
-   `continuous-factory-web/` 1.14 GB、`preview/` 730 MB。要能推送必须分卷 + 瘦身或升级套餐。
-2. **v43 GLB 116.7 MB 超过 Gitee 单文件 100 MB 限制**，入库需走 `分卷大文件.ps1`（本次未做）。
-3. 整线 GLB 尚未接入前端（见第 4 节）。
-4. `handoff/01_主模型/` 有 40+ 个历史 blend（v5…v42、未命名）约 3.4 GB，可归档清理。
+1. **git 配额**：Gitee 上限 1024 MB，2026-11-24 瘦身 + 仓库 GC 后约 725 MiB，余量约 300 MB。
+   本地 `continuous-factory-handoff/` 仍是 6.77 GB（历史 blend + CAD 源图，`.gitignore` 已排除大头）、
+   `preview/` 730 MB，这些只留本地。
+2. **v43 GLB 111.3 MB 超过 Gitee 单文件 100 MB 限制** → 已用 7z 压缩包入库
+   （`models/gltf/factory-v43.7z`，15.6 MB，解压后 116,655,044 B），不要再试图直接提交原始 GLB。
+3. 整线 v43 GLB 尚未接入前端（见 §0-C 第 5 条）。
+4. `handoff/01_主模型/` 有 40+ 个历史 blend（v5…v42、未命名）约 3.4 GB，只留本地，可归档清理。
 5. 消火栓箱：11-20 存档里程序化箱体被 DWG 块 `6-4消火栓.002/.003` 替换，是否恢复待定。
 
 ---
