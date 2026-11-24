@@ -14,12 +14,12 @@
 
 ### A. 只想看动画 / 交作业演示
 
-1. 解压 `models/gltf/factory-v43.7z` → 得到 `完整厂房_连续工艺联动1_机械臂取放_全流程_v43.glb`（105,038,472 B）
+1. 解压 `models/gltf/factory-v43.7z` → 得到 `完整厂房_连续工艺联动1_机械臂取放_全流程_v43.glb`（115,749,540 B）
    ```powershell
    mkdir $env:TEMP\v43
    C:\Windows\System32\tar.exe -xf "模型仓库\models\gltf\factory-v43.7z" -C $env:TEMP\v43
    ```
-2. 校验（可选）：sha256 应为 `1BAF52E83341C5B459C9B7E1A4E16087BA068C9F719FBEE6E3404059364D866B`
+2. 校验（可选）：sha256 应为 `A0FF6BC3A4DA2FCF985D73EEA4E95ADDFEB72AFDA0115AD51758BB2C76692AB9`
 3. 拖进 Blender 5.2 或任意 glTF 查看器
 4. **Blender 里按播放不动**是正常的：导入器把 44 条动画放进了静音 NLA 轨道。
    在 Blender 里打开 `models/scripts/fix_gltf_import_anim.py` 跑一次（Scripting → Text Editor → Run Script）即可，
@@ -95,13 +95,16 @@
 
 ### 下载现成的 GLB
 
-解压 `models/gltf/factory-v43.7z`，即可得到完整 v43 GLB（105,038,472 B，44 条动画）。解压后的 GLB 可放在 `models/gltf/` 目录；Git 跟踪压缩包和 Blender 源文件。
+解压 `models/gltf/factory-v43.7z`，即可得到完整 v43 GLB（115,749,540 B，44 条动画）。解压后的 GLB 可放在 `models/gltf/` 目录；Git 跟踪压缩包和 Blender 源文件。
 
-解压后可用 SHA-256 `1BAF52E83341C5B459C9B7E1A4E16087BA068C9F719FBEE6E3404059364D866B` 校验。
+解压后可用 SHA-256 `A0FF6BC3A4DA2FCF985D73EEA4E95ADDFEB72AFDA0115AD51758BB2C76692AB9` 校验。
 
-> **旧厂房的建筑壳不在里面**：blend 里 `Hall | 墙体门窗与屋面` 的 128 个构件（玻璃、窗框、外墙、
-> 女儿墙、屋面次梁、卷帘门）以及桥架/风管/喷头/排水篦子等机电配套共 838 个对象是隐藏状态，
-> 导出时用 `use_visible + use_renderable` 排除了。需要它们时设 `V43_INCLUDE_HIDDEN=1` 重导。
+> **旧厂房的建筑壳不在里面**：blend 里 `Hall | 墙体门窗与屋面`、`Hall | CAD柱网与梁板`、
+> `Hall | 机电消防与照明` 三个集合（墙体、门窗玻璃、卷帘门、屋面女儿墙/次梁、框架柱、柱网轴号、
+> 桥架、风管、喷淋、灯具、排水篦子等，共 754 个对象）在导出前整批剔除；
+> 而 **工艺与安全设施保留**：气源站 `AIR_STATION_001..003`、灭火器 `FIRE_EXTINGUISHER_*`（11）、
+> 消火栓、垃圾桶、地坪、安全轮廓、人员疏散通道。
+> 需要建筑壳时设 `V43_STRIP_HALL=0` 重导。
 
 现有三维大屏继续使用网页运行包。生成运行包请在 `apps/web` 执行 `npm run models:prepare`。
 
@@ -121,14 +124,15 @@
 
 | 项 | 值 |
 |---|---|
-| 体积 | **105,038,472 B**（JSON 4,412,224 + BIN 100,626,220，容器校验通过） |
-| sha256 | `1BAF52E83341C5B459C9B7E1A4E16087BA068C9F719FBEE6E3404059364D866B` |
-| 节点 / mesh / primitives | 11,787 / 2,926 / — |
-| 三角面 | 4,056,046（`export_apply=True` 应用了 Decimate，原始 18.28 M） |
+| 体积 | **115,749,540 B** |
+| sha256 | `A0FF6BC3A4DA2FCF985D73EEA4E95ADDFEB72AFDA0115AD51758BB2C76692AB9`（压缩包同名文件） |
+| 节点 / mesh / 材质 | 11,869 / 2,877 / 174 |
+| 三角面 | 4,208,454（`export_apply=True` 应用了 Decimate，原始 18.28 M） |
 | 动画 | **44 条，名称 = action 名**，最长 264.04 s（6337 帧循环） |
-| 材质 / 贴图 / 相机 | 181 / 5 / 10 |
-| extras / deviceCode | 1,984 / 18 |
-| 参数 | `yup + apply + extras + ACTIONS + 无 Draco + 相机导出 + 不裁剪帧范围 + 排除隐藏对象` |
+| 相机 / extras 节点 | 10 / 1,360 |
+| 参数 | `yup + apply + extras + ACTIONS + 无 Draco + 相机导出 + 不裁剪帧范围 + 剔除建筑壳` |
+
+剔除清单与保留清单见 §3「下载现成的 GLB」下方说明。
 
 ### 必须知道的导出器坑
 
