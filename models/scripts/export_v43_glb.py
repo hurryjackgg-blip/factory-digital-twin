@@ -206,8 +206,11 @@ else:
         export_tangents=False,
         export_morph=True,
         export_skins=True,
-        use_visible=False,
-        use_renderable=False,
+        # 隐藏对象（旧厂房的墙体/窗/屋面构件共 128 个 + Studio 展示件）同时存在
+        # hide_render 和 hide_viewport 两种状态，必须两个开关都开才能全部排除。
+        # 需要全量导出时设 V43_INCLUDE_HIDDEN=1。
+        use_visible=os.environ.get("V43_INCLUDE_HIDDEN", "0") != "1",
+        use_renderable=os.environ.get("V43_INCLUDE_HIDDEN", "0") != "1",
         use_selection=False,
         use_active_collection=False,
         use_active_scene=True,
