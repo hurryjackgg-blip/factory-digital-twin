@@ -178,6 +178,58 @@ elif check_only:
     log("check-only mode, no export")
 else:
     sc = bpy.context.scene
+
+    # 旧厂房的建筑壳在场景里是可见的，会被正常导出，但交付物只要设备与流水线。
+    # 规则：整个建筑集合剔除；工艺/安全设施即使原本隐藏也强制保留。
+    DROP_COLLECTIONS = ("Hall | 墙体门窗与屋面", "Hall | CAD柱网与梁板", "Hall | 机电消防与照明")
+    KEEP_PREFIXES = ("AIR_STATION", "FIRE_EXTINGUISHER", "FIRE_HYDRANT", "TRASH_BIN", "ESTOP")
+
+    def _is_kept(o):
+        p = o
+        while p is not None:
+            if p.name.startswith(KEEP_PREFIXES):
+                return True
+            p = p.parent
+        return False
+
+    if os.environ.get("V43_STRIP_HALL", "1") == "1":
+        # 三个 Hall 集合在 view layer 层面被隐藏（layer_collection.hide_viewport=True），
+        # 于是 visible_get() 全为 False，气源站/灭火器也会被 use_visible 连带排除。
+        # 所以先展开集合，再按对象级别隐藏，只保留工艺/安全设施。
+        def _find_lc(name, lc=None):
+            lc = lc or bpy.context.view_layer.layer_collection
+            if lc.name == name:
+                return lc
+            for _ch in lc.children:
+                r = _find_lc(name, _ch)
+                if r is not None:
+                    return r
+            return None
+
+        for _cn in DROP_COLLECTIONS:
+            _lc = _find_lc(_cn)
+            if _lc is not None:
+                _lc.hide_viewport = False
+
+        kept = 0
+        for _o in sc.objects:
+            if _is_kept(_o):
+                _o.hide_viewport = False
+                _o.hide_render = False
+                kept += 1
+        stripped = 0
+        for _o in sc.objects:
+            if _is_kept(_o):
+                continue
+            cols = [c.name for c in _o.users_collection]
+            if any(c.startswith(DROP_COLLECTIONS) for c in cols):
+                # hide_set() 只是视口临时状态，导出器的 use_visible 读 hide_viewport
+                _o.hide_viewport = True
+                _o.hide_render = True
+                stripped += 1
+        bpy.context.view_layer.update()
+        log("hall shell stripped: %d objects; process/safety kept visible: %d" % (stripped, kept))
+
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
 
