@@ -77,3 +77,4 @@ models/preview/now/
 
 # 外部素材原件：体积大、许可证待核，不进版本库
 models/incoming/
+/models/continuous-factory-web/releases/v43/

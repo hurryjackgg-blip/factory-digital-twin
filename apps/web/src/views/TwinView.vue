@@ -7,7 +7,7 @@ import { ArrowLeft } from '@lucide/vue'
   <div class="continuous-twin">
     <iframe
       class="continuous-twin__frame"
-      src="/continuous-factory-web/cell.html"
+      src="/continuous-factory-web/v43.html"
       title="精密机电连续制造数字孪生"
       loading="eager"
       allowfullscreen
