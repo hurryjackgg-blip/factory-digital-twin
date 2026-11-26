@@ -1,4 +1,4 @@
-﻿/**
+/**
  * hall-layout.js
  *
  * 方案 B 厂房（42m×12m，右侧带 10m 办公区）替换原厂房后的布局标定。
@@ -66,7 +66,7 @@ function separateOfficeCeiling(T, hallRoot) {
   office.parent.add(ceilingMesh);
 }
 
-export function prepareSchemeBHall(T, hallRoot) {
+export function prepareSchemeBHall(T, hallRoot, { keepNativeScale = false } = {}) {
   hallRoot.updateMatrixWorld(true);
   const bounds = new T.Box3();
   const center = new T.Vector3();
@@ -97,7 +97,8 @@ export function prepareSchemeBHall(T, hallRoot) {
     if (data.Hall_Floor_Mounted) object.position.y -= floorTop;
     if (/^(?:RF3|SB)_Lamp_/.test(object.name)) data.Hall_Attached_To_Roof = true;
   }
-  fitProductionHall(T, hallRoot);
+  if (keepNativeScale) hallRoot.updateMatrixWorld(true);
+  else fitProductionHall(T, hallRoot);
 }
 
 export default fitProductionHall;

@@ -41,15 +41,9 @@
 
 1. `cd apps/web`
 2. `npm install`
-3. `npm run models:prepare`
-   —— 从 `models/continuous-factory-handoff/01_主模型/*.part-001..006` 还原旧主工程 blend，
-   再用 Blender 跑 `models/scripts/export_latest_web.py`，生成 7 组网页 GLB 到
-   `models/continuous-factory-web/releases/20261120/`（该目录被 `.gitignore` 排除）
-   - 需要 Blender 在 PATH 里，或设 `BLENDER_EXECUTABLE=D:\Blender\blender.exe`
-   - 依赖 `models/continuous-factory-handoff/分卷校验_SHA256.json`（仓库里有）
-4. `npm run dev`
-5. 注意：**v43 整线 GLB 目前没有接进前端**，大屏显示的还是旧厂房那套
-   （`factory-hall-active.glb` 等）。要用 v43 得改 `cell.js` / Vue 组件。
+3. 执行 `npm run models:prepare`。命令使用 Blender 5.2，按当前导出脚本将 v43 主工程导出到 `models/continuous-factory-web/releases/v43/`。如果 Blender 不在 PATH，请先设置 `BLENDER_EXECUTABLE`。
+4. 运行 `npm run dev`，打开系统总览或进入三维工作台。大屏支持按工序跳转、拖动时间轴、调速和暂停。主流程时间轴随工件动画结束。通过「动画」下拉菜单可切换到气源与阀组的辅助动画。
+5. 若需回看旧版网页，执行 `npm run models:prepare:legacy` 后访问 `/continuous-factory-web/cell.html`。
 
 ---
 
@@ -106,7 +100,7 @@
 > 消火栓、垃圾桶、地坪、安全轮廓、人员疏散通道。
 > 需要建筑壳时设 `V43_STRIP_HALL=0` 重导。
 
-现有三维大屏继续使用网页运行包。生成运行包请在 `apps/web` 执行 `npm run models:prepare`。
+前端使用 Blender 主工程和仓库当前的导出脚本生成网页资源，准备方式见 §0-C。
 
 ### 从 Blender 源文件导出
 
@@ -178,8 +172,7 @@ gltf.animations.forEach(c => mixer.clipAction(c).play()); // 44 条，可按名�
 // 渲染循环里 mixer.update(dt)
 ```
 
-> 目前前端**没有**引用这份 GLB（`ThreeScene.vue` 加载的还是 `LINE_001_demo.glb` /
-> `factory-hall-active.glb`），要接进去得改 Vue 组件。
+> 前端总览和三维工作台读取 v43 导出结果，搭配方案 B 厂房。
 
 ---
 
@@ -239,7 +232,7 @@ gltf.animations.forEach(c => mixer.clipAction(c).play()); // 44 条，可按名�
    `preview/` 730 MB，这些只留本地。
 2. **v43 GLB 111.3 MB 超过 Gitee 单文件 100 MB 限制** → 已用 7z 压缩包入库
    （`models/gltf/factory-v43.7z`，15.6 MB，解压后 116,655,044 B），不要再试图直接提交原始 GLB。
-3. 整线 v43 GLB 尚未接入前端（见 §0-C 第 5 条）。
+3. 网页资源由 v43 源文件生成，生成方法见 §0-C。
 4. `handoff/01_主模型/` 有 40+ 个历史 blend（v5…v42、未命名）约 3.4 GB，只留本地，可归档清理。
 5. 消火栓箱：11-20 存档里程序化箱体被 DWG 块 `6-4消火栓.002/.003` 替换，是否恢复待定。
 

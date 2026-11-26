@@ -14,7 +14,11 @@
 
 原始交付的安装预览和检查记录见 `models/preview/方案B灯具风扇_2026-11-23/`。在 `apps/web` 安装依赖后运行 `node scripts/test-factory-environment.mjs`，检查当前模型的窗框与风扇净距、墙洞贯穿、扇叶动画、屋面接缝和办公区安装连接。
 
-## 生成模型并启动
+## 启动当前 v43 大屏
+
+在 `apps/web` 执行 `npm run models:prepare` 后运行 `npm run dev`。从系统总览进入三维工作台，或访问 `v43.html`。产线模型按最新 Blender 导出脚本生成，厂房使用方案 B。
+
+## 回看旧版连续工艺演示
 
 网页从仓库读取方案 B 厂房、灯具和风扇。产线 GLB 由仓库里的 2026-11-20 Blender 主模型分卷本地生成。首次拉取仓库或更新模型后，在 `apps/web` 目录执行：
 
@@ -22,7 +26,7 @@
 npm install
 # 若 Blender 不在 PATH，先指定本机的实际路径
 $env:BLENDER_EXECUTABLE = 'D:\软件目录\Blender\blender.exe'
-npm run models:prepare
+npm run models:prepare:legacy
 npm run dev
 ```
 
