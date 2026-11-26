@@ -9,14 +9,18 @@
  * 生产主线（含 16 工位料仓、七工位装配、输送线）大致位于 x=-8.6~8m、
  * z=-3.3~3.7m。B 厂房主车间长 32m、宽 12m，右侧 10m 为办公区，
  * 因此不能按整栋中心对齐，而要按“主车间中心”对齐生产主线：
- *   - 整体缩放 0.70，主车间约 22.4m×8.4m，刚好罩住主线并留出巡检通道；
+ *   - 长度方向缩放 0.68，宽度/高度缩放 0.70，主车间约 21.8m×8.4m；
  *   - 主车间中心（模型局部 x=-5m）平移到场景 x=0；
+ *   - 整体 z 方向 +0.15m，让主车间中心贴近主线中心；
  *   - 办公区留在主线右侧，不压设备。
  */
 
-const HALL_SCALE = 0.70;
+const HALL_SCALE_X = 0.68;
+const HALL_SCALE_Y = 0.70;
+const HALL_SCALE_Z = 0.70;
+const HALL_OFFSET_Z = 0.15;
 const WORKSHOP_CENTER_LOCAL_X = -5;
-const HALL_OFFSET_X = -WORKSHOP_CENTER_LOCAL_X * HALL_SCALE;
+const HALL_OFFSET_X = -WORKSHOP_CENTER_LOCAL_X * HALL_SCALE_X;
 const ROOF_DETAILS = /^(?:gable_left|gable_right|fascia(?:[._]?001)?|office_roof|office_parapet)$/;
 
 /**
@@ -26,13 +30,13 @@ const ROOF_DETAILS = /^(?:gable_left|gable_right|fascia(?:[._]?001)?|office_roof
 export function fitProductionHall(T, hallRoot) {
   if (!hallRoot || typeof hallRoot.scale !== 'object') return;
 
-  hallRoot.scale.setScalar(HALL_SCALE);
-  hallRoot.position.set(HALL_OFFSET_X, 0, 0);
+  hallRoot.scale.set(HALL_SCALE_X, HALL_SCALE_Y, HALL_SCALE_Z);
+  hallRoot.position.set(HALL_OFFSET_X, 0, HALL_OFFSET_Z);
   hallRoot.rotation.set(0, 0, 0);
   hallRoot.updateMatrixWorld(true);
 
   if (typeof console !== 'undefined' && console.debug) {
-    console.debug('[hall-layout] 方案B厂房按 0.70 缩放，主车间中心对齐生产主线');
+    console.debug('[hall-layout] 方案B厂房长度×0.68/宽高×0.70，主车间中心对齐生产主线');
   }
 }
 
