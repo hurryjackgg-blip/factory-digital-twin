@@ -1,13 +1,23 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
+import { computed } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import { ArrowLeft } from '@lucide/vue'
+
+const route = useRoute()
+const stage = computed(() => {
+  const value = Number(route.query.stage)
+  return Number.isInteger(value) && value > 0 ? value : 0
+})
+const frameUrl = computed(() => stage.value
+  ? `/continuous-factory-web/v43.html?stage=${stage.value}`
+  : '/continuous-factory-web/v43.html')
 </script>
 
 <template>
   <div class="continuous-twin">
     <iframe
       class="continuous-twin__frame"
-      src="/continuous-factory-web/v43.html"
+      :src="frameUrl"
       title="精密机电连续制造数字孪生"
       loading="eager"
       allowfullscreen
