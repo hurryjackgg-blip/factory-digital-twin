@@ -27,7 +27,7 @@ const ack = computed(() => store.lastCommandAck(store.selectedLine))
 const role = computed(() => ({ ADMIN:'系统管理员', MAINTAINER:'维护工程师', OPERATOR:'生产操作员' } as Record<string,string>)[localStorage.getItem('dt_role') || 'ADMIN'] || '访客')
 const modeDetail = computed(() => ({
   AUTO: { title:'自动模式', speed:'100% 工艺速度', operation:'全线联动生产', interlock:'工艺联锁 + 人身安全保护', note:'启动后各工序按节拍自动运行，单点故障将停止整线。' },
-  MANUAL: { title:'手动模式', speed:'最高 8% 低速点动', operation:'只能点动当前工艺允许的下一工序', interlock:'工艺顺序联锁 + 人身安全保护全部有效', note:'整线不能自动启动；必须按料仓取料→装配检测→配套复核→分流入库顺序逐段确认，不能跳过或反向点动。' },
+  MANUAL: { title:'手动模式', speed:'最高 8% 低速点动', operation:'只能点动当前工艺允许的下一工序', interlock:'工艺顺序联锁 + 人身安全保护全部有效', note:'整线不能自动启动；必须按托盘上料→滚筒输送→铣削加工→机械臂取放→视觉复核顺序逐段确认，不能跳过或反向点动。' },
   MAINTENANCE: { title:'检修模式', speed:'最高 20% 检修限速', operation:'维护工程师单机检修点动', interlock:'可解除部分工艺联锁，人身保护不可旁路', note:'仅维护工程师或管理员可用；允许空载排障和机构测试，但急停、光栅、漏电、消防保护永久有效。' },
 }[mode.value] || { title:mode.value, speed:'--', operation:'--', interlock:'--', note:'' }))
 const eventLabel: Record<string,string> = { NONE:'安全系统正常', FOREIGN_OBJECT:'异物侵入', HUMAN_INTRUSION:'人员进入危险区', FIRE:'火灾联锁', POWER_LOSS:'市电失电', VOLTAGE_SAG:'电压骤降', LEAKAGE:'漏电保护' }

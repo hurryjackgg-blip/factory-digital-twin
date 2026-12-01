@@ -40,7 +40,7 @@ function goBack(){ if (window.history.length > 1) router.back(); else router.rep
     <div v-if="mobileOpen" class="scrim" @click="mobileOpen=false"></div>
     <section class="content-shell">
 <header class="app-header"><div class="head-left"><button class="menu" title="打开导航" @click="mobileOpen=true"><Menu/></button><div class="breadcrumbs"><span>{{groupName}}</span><span class="breadcrumb-slash">/</span><h2>{{ title }}</h2></div></div><div class="head-actions"><div class="header-clock"><b>{{timeText}}</b><small>{{dateText}}</small></div><RouterLink to="/alarms" class="header-icon" title="告警通知"><Bell/><i v-if="store.alarms.length">{{ store.alarms.length }}</i></RouterLink><span class="divider"></span><RouterLink to="/profile" class="user" title="打开个人中心"><span><UserRound/></span><div><b>{{ displayName }}</b><small>{{ roleName }}</small></div></RouterLink><button class="header-icon" title="返回上一级" @click="goBack"><ArrowLeft/></button></div></header>
-      <div class="system-strip"><span><Activity/> {{ store.currentLine.name }}</span><span class="strip-split">/</span><b :class="{waiting:!fresh}">{{fresh?'设备遥测在线':store.connected?'总线已连接 · 等待设备遥测':'正在连接实时总线'}}</b><time>工段协同 · 料仓取料 → 装配检测 → 分流入库</time></div>
+      <div class="system-strip"><span><Activity/> {{ store.currentLine.name }}</span><span class="strip-split">/</span><b :class="{waiting:!fresh}">{{fresh?'设备遥测在线':store.connected?'总线已连接 · 等待设备遥测':'正在连接实时总线'}}</b><time>工序协同 · 托盘上料 → 滚筒输送 → 铣削加工 → 视觉复核</time></div>
       <RouterView />
     </section>
   </div>

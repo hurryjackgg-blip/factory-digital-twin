@@ -23,7 +23,7 @@ const ack = computed(() => store.lastCommandAck(store.selectedLine))
 const jogAllowed = computed(() => mode.value === 'MAINTENANCE' || (mode.value === 'MANUAL' && selectedDevice.value?.deviceCode === manualNextDevice.value))
 const faults = computed(() => store.lineDevices.filter(device => device.status === 'FAULT'))
 const modeInfo = computed(() => ({
-  AUTO: { name: '自动模式', detail: '料仓取料、七工位装配、配套检测和分流入库按节拍联动；任一设备故障时整线停机，保留唯一故障源。' },
+  AUTO: { name: '自动模式', detail: '托盘上料、滚筒输送、铣削加工、机械臂取放与视觉复核按节拍联动；任一设备故障时整线停机，保留唯一故障源。' },
   MANUAL: { name: '手动模式', detail: '操作员只能按连续制造顺序逐段低速点动，最高 8% 速度；不能跳过前置工序，不允许整线启动，所有工艺联锁和人身保护全部有效。' },
   MAINTENANCE: { name: '检修模式', detail: '维护工程师单机检修点动，最高 20% 速度；可解除部分工艺联锁，但急停、光栅、漏电和消防保护不可旁路。' },
 }[mode.value] || { name: mode.value, detail: '' }))
