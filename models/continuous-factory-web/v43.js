@@ -56,6 +56,8 @@ let selection;
 let selectedStation = 'all';
 let stageIndex = -1;
 let stageButtons = [];
+let following = false;
+let flight;
 let mainClock;
 let auxiliaryClock;
 let exhaustFans = [];
@@ -153,12 +155,12 @@ function registerMeshes() {
   }
 }
 
-function fit(objects, direction = new T.Vector3(.38, .8, 1)) {
+function frameOf(objects, direction = new T.Vector3(.38, .8, 1), padding = 1.06) {
   const box = new T.Box3();
   for (const object of objects) box.expandByObject(object);
-  if (box.isEmpty()) return;
+  if (box.isEmpty()) return null;
   const center = box.getCenter(new T.Vector3());
-  const forward = direction.normalize();
+  const forward = direction.clone().normalize();
   const right = new T.Vector3().crossVectors(camera.up, forward).normalize();
   const up = new T.Vector3().crossVectors(forward, right);
   const tangent = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
@@ -174,10 +176,80 @@ function fit(objects, direction = new T.Vector3(.38, .8, 1)) {
       }
     }
   }
-  controls.target.copy(center);
-  camera.position.copy(center).addScaledVector(direction, distance * 1.06);
+  return { target: center, position: center.clone().addScaledVector(forward, distance * padding) };
+}
+
+function fit(objects, direction) {
+  const frame = frameOf(objects, direction);
+  if (!frame) return;
+  flight = undefined;
+  controls.target.copy(frame.target);
+  camera.position.copy(frame.position);
   controls.update();
   dirty = true;
+}
+
+// 工序跟随：播放到某个工序时，相机平滑落到该工位的取景框。
+// view 为该工位的观察方向；keep 用于剔除同工位里被拉得很远的零件（例如沿线的料盘）。
+const STATION_FOLLOW = {
+  feeder: { view: new T.Vector3(.52, .6, 1), keep: /^GG-ASM_AF0_ASM$/ },
+  conveyor: { view: new T.Vector3(.3, .8, 1) },
+  machining: { view: new T.Vector3(.6, .56, .95) },
+  inspection: { view: new T.Vector3(.12, .62, 1) },
+  air: { view: new T.Vector3(.6, .7, 1) },
+  fire: { view: new T.Vector3(.6, .7, 1) },
+};
+const FLIGHT_MILLISECONDS = 900;
+
+function flyTo(frame) {
+  if (!frame) return;
+  flight = {
+    fromPosition: camera.position.clone(),
+    fromTarget: controls.target.clone(),
+    toPosition: frame.position,
+    toTarget: frame.target,
+    startedAt: performance.now(),
+  };
+}
+
+function updateFlight(now) {
+  if (!flight) return;
+  const progress = Math.min(1, (now - flight.startedAt) / FLIGHT_MILLISECONDS);
+  const eased = progress < .5 ? 4 * progress ** 3 : 1 - (-2 * progress + 2) ** 3 / 2;
+  camera.position.lerpVectors(flight.fromPosition, flight.toPosition, eased);
+  controls.target.lerpVectors(flight.fromTarget, flight.toTarget, eased);
+  dirty = true;
+  if (progress >= 1) flight = undefined;
+}
+
+function stationRoot(mesh) {
+  let parent = mesh;
+  while (parent.parent && parent.parent !== production) parent = parent.parent;
+  return parent.name;
+}
+
+function followStage(index) {
+  const stage = stages[index];
+  if (!stage) return;
+  selectStation(stage.station);
+  const follow = STATION_FOLLOW[stage.station] ?? {};
+  let objects = (stationMeshes.get(stage.station) ?? []).filter(mesh => mesh.visible);
+  if (follow.keep) objects = objects.filter(mesh => follow.keep.test(stationRoot(mesh)));
+  flyTo(frameOf(objects.length ? objects : productionView(), follow.view, 1.16));
+}
+
+function setFollowing(value) {
+  following = value;
+  toggleState('follow', following);
+  if (!following) {
+    flight = undefined;
+    return;
+  }
+  followStage(Math.max(stageIndex, 0));
+}
+
+function cancelFollowing() {
+  if (following) setFollowing(false);
 }
 
 function productionView() {
@@ -236,6 +308,7 @@ function seek(seconds) {
       button.parentElement.classList.toggle('current', index === active);
       button.parentElement.classList.toggle('past', index < active);
     });
+    if (following) followStage(active);
   }
   dirty = true;
 }
@@ -251,7 +324,8 @@ function jumpToStage(index) {
   seek(stage.start);
   setRunning(false);
   selectStation(stage.station);
-  fit(currentObjects());
+  if (following) followStage(index);
+  else fit(currentObjects());
 }
 
 function useAnimationRange(auxiliary) {
@@ -285,13 +359,16 @@ function useAnimationRange(auxiliary) {
   } else {
     home();
   }
+  if (following) followStage(0);
 }
 
 function bindControls() {
-  $('home').onclick = home;
-  $('brandHome').onclick = event => { event.preventDefault(); home(); };
-  $('top').onclick = () => fit(currentObjects(), new T.Vector3(0, 1, .001));
+  $('home').onclick = () => { cancelFollowing(); home(); };
+  $('brandHome').onclick = event => { event.preventDefault(); cancelFollowing(); home(); };
+  $('top').onclick = () => { cancelFollowing(); fit(currentObjects(), new T.Vector3(0, 1, .001)); };
+  $('follow').onclick = () => setFollowing(!following);
   $('hallView').onclick = () => {
+    cancelFollowing();
     selectStation('all');
     Object.assign(visibility, { shell: true, cutaway: false, showRoof: true });
     applyVisibility();
@@ -316,8 +393,12 @@ function bindControls() {
     toggleState('wire', wireframe);
     dirty = true;
   };
-  $('equipment').onchange = () => { selectStation($('equipment').value); fit(currentObjects()); };
-  $('focus').onclick = () => fit(currentObjects());
+  $('equipment').onchange = () => {
+    cancelFollowing();
+    selectStation($('equipment').value);
+    fit(currentObjects());
+  };
+  $('focus').onclick = () => { cancelFollowing(); fit(currentObjects()); };
   $('isolate').onclick = () => {
     if (!selection && selectedStation === 'all') return;
     visibility.isolated = !visibility.isolated;
@@ -338,6 +419,8 @@ function bindControls() {
     if (!running && time >= duration) seek(0);
     setRunning(!running);
   };
+  // 用户一旦自己拖动视角，就中断当前飞行，避免和手动操作抢相机。
+  controls.addEventListener('start', () => { flight = undefined; });
 
   const pointer = new T.Vector2();
   const ray = new T.Raycaster();
@@ -382,6 +465,7 @@ function frame(now) {
     if (time >= duration) setRunning(false);
   }
   lastFrame = now;
+  updateFlight(now);
   controls.update();
   updateExhaustFans(now);
   if (dirty) {
