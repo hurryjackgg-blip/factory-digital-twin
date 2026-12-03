@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>精密机电制造车间 · 三维数字孪生</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./cell.css">
+  <link rel="stylesheet" href="./v43.css">
+  <script type="importmap">
+    {"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}
+  </script>
+  <script>if (new URLSearchParams(location.search).get('embed') === '1') document.documentElement.classList.add('embed-view')</script>
+</head>
+<body>
+  <header>
+    <a class="brand" id="brandHome" href="#viewport"><span class="mark">M</span><span>MOTORWORKS <small>精密机电制造车间</small></span></a>
+    <div class="header-right"><span class="source">v43 模型</span><span class="status"><i></i><b id="systemState">待载入</b></span></div>
+  </header>
+  <div id="loading" role="status">
+    <div class="load-symbol">M</div>
+    <h2>正在加载三维车间</h2>
+    <p id="loadText">读取方案 B 厂房和 v43 产线模型</p>
+    <div class="loadbar"><span id="loadbar"></span></div>
+    <button id="retryModel" type="button" hidden>重新加载</button>
+  </div>
+  <button id="togglePanels" class="panel-toggle" type="button" aria-pressed="false" title="隐藏信息面板和操作工具">隐藏面板</button>
+  <main id="viewport" aria-label="三维工厂产线"></main>
+  <aside class="inspector panel" id="inspector">
+    <div class="title-row"><h2>设备与工位</h2><button type="button" class="plain" id="togglePanel" aria-label="收起设备面板" aria-expanded="true">−</button></div>
+    <label for="equipment">工位视角</label>
+    <select id="equipment" disabled><option value="all">产线全景</option></select>
+    <div id="equipmentDetails">
+      <dl><div><dt>选中零件</dt><dd id="partName">未选择</dd></div></dl>
+      <div class="button-grid"><button type="button" id="focus">聚焦设备</button><button type="button" id="isolate" aria-pressed="false">隔离查看</button></div>
+    </div>
+  </aside>
+  <nav class="viewbar" aria-label="视图工具">
+    <button type="button" id="home">全景</button>
+    <button type="button" id="top">俯视</button>
+    <button type="button" id="hallView">整厂</button>
+    <button type="button" id="cutaway" class="active" aria-pressed="true">剖开</button>
+    <button type="button" id="roof" aria-pressed="false">屋面</button>
+    <button type="button" id="shell" class="active" aria-pressed="true">厂房</button>
+    <button type="button" id="wire" aria-pressed="false">线框</button>
+  </nav>
+  <div class="canvas-hint">左键旋转 · 右键平移 · 滚轮缩放 · 双击聚焦</div>
+  <section class="process panel" aria-label="动画时间轴">
+    <div class="process-head"><strong id="phaseLabel">工序动画</strong><output id="cycleTime" for="timeline">0.0 s</output></div>
+    <div class="steps" id="processSteps"></div>
+    <div id="timelineTrack">
+      <div id="timelineTicks" aria-hidden="true"></div>
+      <input id="timeline" type="range" min="0" max="1" step="any" value="0" aria-label="动画时间" disabled>
+    </div>
+    <div class="control-row">
+      <button id="play" type="button" class="primary" disabled>播放动画</button>
+      <button id="step" type="button" disabled>下一工序</button>
+      <button id="reset" type="button" disabled>复位</button>
+      <label class="speed-label">速度
+        <select id="speed">
+          <option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+        </select>
+      </label>
+      <label class="speed-label">动画
+        <select id="animationRange" disabled>
+          <option value="process">主流程</option><option value="auxiliary">辅助设备</option>
+        </select>
+      </label>
+    </div>
+  </section>
+  <script type="module" src="./viewer-panels.js"></script>
+  <script type="module" src="./v43.js"></script>
+</body>
+</html>

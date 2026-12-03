@@ -1,0 +1,499 @@
+import * as T from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { prepareExhaustFans, prepareSchemeBHall } from './hall-layout.js';
+import { prepareHallVisibility, updateHallVisibility } from './hall-visibility.js';
+import { fitInspectionStation } from './v43-inspection.js';
+
+const FIRST_FRAME = 1 / 24;
+const WORKPIECE_CLIP = 'PART_009-R10C05_全流程';
+const MODEL_RELEASE = './releases/v43/';
+const HALL_MODEL = './factory-hall-active.glb?v=5d58f61c';
+const REAR_WALL_MODEL = './hall-back-fan-opening.glb';
+const FAN_FRAME_INTERVAL_MS = 1000 / 24;
+const FAN_TURN_MS = 1000;
+
+const stations = {
+  feeder: { label: '机械臂上料', match: /^(?:六轴机械手装配体$|TRAY_|GG-ASM_AF0_ASM)/ },
+  conveyor: { label: '主线输送', match: /^滚筒输送线_16段/ },
+  machining: { label: '夹持与机床加工', match: /^(?:六轴机械手装配体003|GS-260MS_|FIX_|DOOR_Pivot|21-)/ },
+  inspection: { label: '视觉检测与出料', match: /^(?:六轴机械手装配体001|AQA-021|GATE_STOPPER_VIS|VIS_SCAN_LINE)/ },
+  air: { label: '气源与阀组', match: /^(?:AIR_STATION_|Valve_4|Service_Piston_)/ },
+  fire: { label: '消防设施', match: /^(?:6-4消火栓|FIRE_EXTINGUISHER_|FIRE_HYDRANT_)/ },
+};
+const workpieceStages = [
+  { start: 0, label: '机械臂上料', station: 'feeder' },
+  { start: 6, label: '滚筒输送', station: 'conveyor' },
+  { start: 13.75, label: '取件与加工', station: 'machining' },
+  { start: 55.6, label: '回送输送', station: 'conveyor' },
+  { start: 62.2, label: '检测与出料', station: 'inspection' },
+];
+
+const auxiliaryStages = [{ start: 0, label: '气源与辅助设备', station: 'air' }];
+let stages = workpieceStages;
+
+const $ = id => document.getElementById(id);
+const scene = new T.Scene();
+scene.background = new T.Color('#182a34');
+scene.fog = new T.Fog('#182a34', 100, 230);
+const camera = new T.PerspectiveCamera(42, innerWidth / innerHeight, 0.025, 260);
+camera.position.set(20, 16, 23);
+let renderer;
+let controls;
+let production;
+let hall;
+let running = false;
+let speed = 1;
+let time = 0;
+let processDuration = 0;
+let auxiliaryDuration = 0;
+let duration = 0;
+let lastFrame;
+let frameId;
+let dirty = true;
+let selection;
+let selectedStation = 'all';
+let stageIndex = -1;
+let stageButtons = [];
+let mainClock;
+let auxiliaryClock;
+let exhaustFans = [];
+let lastFanFrame = -Infinity;
+const fanFrustum = new T.Frustum();
+const viewProjection = new T.Matrix4();
+const renderables = [];
+const pickable = [];
+const selectable = new Map();
+const stationMeshes = new Map();
+const visibility = { shell: true, cutaway: true, showRoof: false, isolated: false, selectedKey: 'all' };
+
+function showError(error) {
+  console.error('v43 模型加载失败', error);
+  $('loading').querySelector('h2').textContent = '三维车间加载失败';
+  $('loadText').textContent = '首次启动请在 apps/web 执行 npm run models:prepare，生成模型后重新加载。';
+  $('retryModel').hidden = false;
+  parent.postMessage({ type: 'continuous-twin-error', message: 'v43 模型加载失败' }, location.origin);
+}
+
+function rawName(gltf, object) {
+  const nodeIndex = gltf.parser.associations.get(object)?.nodes;
+  return gltf.parser.json.nodes[nodeIndex]?.name || object.name;
+}
+
+function prepareProduction(asset, hallAsset) {
+  // Matched architectural objects use the current hall's repaired geometry.
+  // The imported plant keeps its original metre coordinates and animation targets.
+  const stem = name => name.replace(/\.\d{3}$/, '');
+  const hallNames = new Set();
+  hallAsset.scene.traverse(object => hallNames.add(stem(rawName(hallAsset, object))));
+  const hasOfficeSign = hallAsset.scene.getObjectByName('Office_sign_lettering')?.userData.Label === '恒智智造工厂';
+  for (const root of [...asset.scene.children]) {
+    const name = rawName(asset, root);
+    // v43 exports the old lettering as a separate mesh named Text.
+    if ((hasOfficeSign && name === 'Text') || hallNames.has(stem(name)) ||
+      /^(?:Hall_Fan_|RF3_|SB_|EM5_|完整环氧地坪|厂房基础地坪|roof_seam|office_(?:frame|mullion|window))/.test(name)) {
+      root.removeFromParent();
+    }
+  }
+  // The v43 scene carries its authored fire equipment, including the hydrants.
+  prepareHallVisibility(hallAsset.scene);
+  for (const object of [...hallAsset.scene.children]) {
+    if (object.userData.Equipment_ID === 'hall_fire_safety') object.removeFromParent();
+  }
+  // Two copied extinguishers overlap their neighbouring units in this release.
+  for (const name of ['FIRE_EXTINGUISHER_002008', 'FIRE_EXTINGUISHER_002009']) {
+    asset.scene.getObjectByName(name)?.removeFromParent();
+  }
+}
+
+function createClock(root, clips) {
+  const mixer = new T.AnimationMixer(root);
+  const actions = clips.map(clip => {
+    const action = mixer.clipAction(clip).play();
+    action.paused = true;
+    return action;
+  });
+  let previousTime;
+  return {
+    seek(seconds) {
+      if (seconds === previousTime) return;
+      previousTime = seconds;
+      for (const action of actions) {
+        action.time = Math.min(seconds + FIRST_FRAME, action.getClip().duration);
+      }
+      mixer.update(0);
+    },
+    dispose() {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(root);
+    },
+  };
+}
+
+function registerMeshes() {
+  production.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    renderables.push(mesh);
+    pickable.push(mesh);
+    let parent = mesh;
+    while (parent.parent !== production) parent = parent.parent;
+    const station = Object.entries(stations).find(([, entry]) => entry.match.test(parent.name))?.[0];
+    if (!station) return;
+    const objects = stationMeshes.get(station) || [];
+    objects.push(mesh);
+    stationMeshes.set(station, objects);
+    selectable.set(mesh, station);
+  });
+  hall.traverse(mesh => {
+    if (mesh.isMesh) renderables.push(mesh);
+  });
+  for (const [key, station] of Object.entries(stations)) {
+    if (stationMeshes.has(key)) $('equipment').add(new Option(station.label, key));
+  }
+}
+
+function fit(objects, direction = new T.Vector3(.38, .8, 1)) {
+  const box = new T.Box3();
+  for (const object of objects) box.expandByObject(object);
+  if (box.isEmpty()) return;
+  const center = box.getCenter(new T.Vector3());
+  const forward = direction.normalize();
+  const right = new T.Vector3().crossVectors(camera.up, forward).normalize();
+  const up = new T.Vector3().crossVectors(forward, right);
+  const tangent = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
+  let distance = 0.8;
+  for (const x of [box.min.x, box.max.x]) {
+    for (const y of [box.min.y, box.max.y]) {
+      for (const z of [box.min.z, box.max.z]) {
+        const vertex = new T.Vector3(x, y, z).sub(center);
+        distance = Math.max(distance, vertex.dot(forward) + Math.max(
+          Math.abs(vertex.dot(right)) / (tangent * camera.aspect * .84),
+          Math.abs(vertex.dot(up)) / (tangent * .72),
+        ));
+      }
+    }
+  }
+  controls.target.copy(center);
+  camera.position.copy(center).addScaledVector(direction, distance * 1.06);
+  controls.update();
+  dirty = true;
+}
+
+function productionView() {
+  return ['feeder', 'conveyor', 'machining', 'inspection'].flatMap(key => stationMeshes.get(key) ?? []);
+}
+
+function toggleState(id, state) {
+  $(id).classList.toggle('active', state);
+  $(id).setAttribute('aria-pressed', String(state));
+}
+
+function applyVisibility() {
+  for (const mesh of pickable) {
+    mesh.visible = !visibility.isolated || selectable.get(mesh) === selectedStation || mesh === selection;
+  }
+  updateHallVisibility(renderables, visibility);
+  toggleState('shell', visibility.shell);
+  toggleState('roof', visibility.showRoof);
+  toggleState('cutaway', visibility.cutaway);
+  toggleState('isolate', visibility.isolated);
+  dirty = true;
+}
+
+function selectStation(key) {
+  selectedStation = key;
+  $('equipment').value = key;
+  $('partName').textContent = '未选择';
+  selection = undefined;
+  visibility.isolated = false;
+  applyVisibility();
+}
+
+function home() {
+  Object.assign(visibility, { shell: true, cutaway: true, showRoof: false });
+  selectStation('all');
+  fit(productionView());
+}
+
+function currentObjects() {
+  return selection ? [selection] : stationMeshes.get(selectedStation) ?? productionView();
+}
+
+function seek(seconds) {
+  time = T.MathUtils.clamp(seconds, 0, duration);
+  mainClock?.seek(stages === auxiliaryStages ? 0 : time);
+  auxiliaryClock?.seek(time);
+  $('timeline').value = time;
+  $('timelineTrack').style.setProperty('--progress', time / duration * 100 + '%');
+  $('cycleTime').textContent = time.toFixed(1) + ' / ' + duration.toFixed(1) + ' s';
+  const active = stages.findLastIndex(stage => stage.start <= time);
+  if (stageIndex !== active) {
+    stageIndex = active;
+    $('phaseLabel').textContent = stages[active].label;
+    stageButtons.forEach((button, index) => {
+      button.setAttribute('aria-current', index === active ? 'step' : 'false');
+      button.parentElement.classList.toggle('current', index === active);
+      button.parentElement.classList.toggle('past', index < active);
+    });
+  }
+  dirty = true;
+}
+
+function setRunning(value) {
+  running = value;
+  $('play').textContent = running ? '暂停动画' : time > 0 && time < duration ? '继续播放' : '播放动画';
+  $('systemState').textContent = running ? '动画播放中' : time >= duration ? '演示完成' : '已暂停';
+}
+
+function jumpToStage(index) {
+  const stage = stages[index];
+  seek(stage.start);
+  setRunning(false);
+  selectStation(stage.station);
+  fit(currentObjects());
+}
+
+function useAnimationRange(auxiliary) {
+  stages = auxiliary ? auxiliaryStages : workpieceStages;
+  duration = auxiliary ? auxiliaryDuration : processDuration;
+  $('timeline').max = duration;
+  $('step').disabled = stages.length < 2;
+  stageIndex = -1;
+  stageButtons = stages.map((stage, index) => {
+    const wrapper = document.createElement('div');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = stage.label;
+    button.title = stage.start.toFixed(2) + ' s';
+    button.onclick = () => jumpToStage(index);
+    wrapper.append(button);
+    return button;
+  });
+  $('processSteps').replaceChildren(...stageButtons.map(button => button.parentElement));
+  const ticks = stages.slice(1).map(stage => {
+    const tick = document.createElement('span');
+    tick.style.left = stage.start / duration * 100 + '%';
+    return tick;
+  });
+  $('timelineTicks').replaceChildren(...ticks);
+  seek(0);
+  setRunning(false);
+  if (auxiliary) {
+    selectStation('air');
+    fit(currentObjects());
+  } else {
+    home();
+  }
+}
+
+function bindControls() {
+  $('home').onclick = home;
+  $('brandHome').onclick = event => { event.preventDefault(); home(); };
+  $('top').onclick = () => fit(currentObjects(), new T.Vector3(0, 1, .001));
+  $('hallView').onclick = () => {
+    selectStation('all');
+    Object.assign(visibility, { shell: true, cutaway: false, showRoof: true });
+    applyVisibility();
+    fit([hall], new T.Vector3(.68, .65, 1));
+  };
+  $('cutaway').onclick = () => {
+    visibility.shell = true;
+    visibility.cutaway = !visibility.cutaway;
+    visibility.showRoof = !visibility.cutaway;
+    applyVisibility();
+  };
+  $('roof').onclick = () => {
+    visibility.shell = true;
+    visibility.showRoof = !visibility.showRoof;
+    applyVisibility();
+  };
+  $('shell').onclick = () => { visibility.shell = !visibility.shell; applyVisibility(); };
+  $('wire').onclick = () => {
+    const wireframe = $('wire').getAttribute('aria-pressed') === 'false';
+    const materials = new Set(renderables.flatMap(mesh => Array.isArray(mesh.material) ? mesh.material : [mesh.material]));
+    for (const material of materials) material.wireframe = wireframe;
+    toggleState('wire', wireframe);
+    dirty = true;
+  };
+  $('equipment').onchange = () => { selectStation($('equipment').value); fit(currentObjects()); };
+  $('focus').onclick = () => fit(currentObjects());
+  $('isolate').onclick = () => {
+    if (!selection && selectedStation === 'all') return;
+    visibility.isolated = !visibility.isolated;
+    applyVisibility();
+  };
+  $('togglePanel').onclick = () => {
+    const collapsed = $('inspector').classList.toggle('collapsed');
+    $('togglePanel').textContent = collapsed ? '+' : '−';
+    $('togglePanel').setAttribute('aria-expanded', String(!collapsed));
+    $('togglePanel').setAttribute('aria-label', collapsed ? '展开设备面板' : '收起设备面板');
+  };
+  $('animationRange').onchange = () => useAnimationRange($('animationRange').value === 'auxiliary');
+  $('speed').onchange = () => { speed = Number($('speed').value); };
+  $('timeline').oninput = () => { seek(Number($('timeline').value)); setRunning(false); };
+  $('step').onclick = () => jumpToStage((stageIndex + 1) % stages.length);
+  $('reset').onclick = () => { seek(0); setRunning(false); };
+  $('play').onclick = () => {
+    if (!running && time >= duration) seek(0);
+    setRunning(!running);
+  };
+
+  const pointer = new T.Vector2();
+  const ray = new T.Raycaster();
+  let down;
+  renderer.domElement.onpointerdown = event => { down = [event.clientX, event.clientY]; };
+  renderer.domElement.onpointerup = event => {
+    if (!down || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 5) return;
+    pointer.set(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2);
+    ray.setFromCamera(pointer, camera);
+    const hit = ray.intersectObjects(pickable.filter(mesh => mesh.visible), false)[0];
+    if (!hit) return;
+    selection = hit.object;
+    selectedStation = selectable.get(selection) ?? 'all';
+    $('equipment').value = selectedStation;
+    $('partName').textContent = selection.userData.CAD_Label || selection.name;
+  };
+  renderer.domElement.ondblclick = () => { if (selection) fit([selection]); };
+}
+
+function updateExhaustFans(now) {
+  if (!visibility.shell || visibility.isolated || now - lastFanFrame < FAN_FRAME_INTERVAL_MS) return;
+  camera.updateMatrixWorld();
+  fanFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  const angle = (now % FAN_TURN_MS) / FAN_TURN_MS * Math.PI * 2;
+  lastFanFrame = now;
+  for (const { bounds, rotors } of exhaustFans) {
+    if (!fanFrustum.intersectsSphere(bounds)) continue;
+    for (const { part, initialRotation } of rotors) {
+      part.quaternion.copy(initialRotation);
+      part.rotateX(angle);
+    }
+    dirty = true;
+  }
+}
+
+function frame(now) {
+  frameId = requestAnimationFrame(frame);
+  if (document.hidden) { lastFrame = undefined; return; }
+  if (running) {
+    const delta = lastFrame === undefined ? 0 : Math.min((now - lastFrame) / 1000, .12);
+    seek(time + delta * speed);
+    if (time >= duration) setRunning(false);
+  }
+  lastFrame = now;
+  controls.update();
+  updateExhaustFans(now);
+  if (dirty) {
+    renderer.render(scene, camera);
+    dirty = false;
+  }
+}
+
+async function init() {
+  renderer = new T.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  $('viewport').append(renderer.domElement);
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.maxPolarAngle = Math.PI * .49;
+  controls.minDistance = .2;
+  controls.maxDistance = 110;
+  controls.addEventListener('change', () => { dirty = true; });
+  const environment = new RoomEnvironment();
+  const pmrem = new T.PMREMGenerator(renderer);
+  const environmentTarget = pmrem.fromScene(environment, .025);
+  scene.environment = environmentTarget.texture;
+  environment.dispose();
+  pmrem.dispose();
+  scene.add(new T.HemisphereLight('#dce9f5', '#647b89', 1.25));
+  const light = new T.DirectionalLight('#eef7ff', 1.8);
+  light.position.set(5, 10, 8);
+  scene.add(light);
+
+  const loader = new GLTFLoader();
+  const response = await fetch(MODEL_RELEASE + 'manifest.json', { cache: 'no-cache' });
+  if (!response.ok) throw new Error('找不到 v43 资源清单');
+  const { modelHash } = await response.json();
+  if (!/^[a-f0-9]{64}$/.test(modelHash)) throw new Error('v43 资源清单无效');
+  const [asset, hallAsset, rearWallAsset] = await Promise.all([
+    loader.loadAsync(MODEL_RELEASE + 'factory.glb?v=' + modelHash, event => {
+      if (event.total) {
+        const percent = Math.min(100, Math.round(event.loaded / event.total * 100));
+        $('loadText').textContent = percent < 100 ? '正在下载 v43 模型 ' + percent + '%' : '正在解析 v43 模型和动画';
+        $('loadbar').style.width = percent + '%';
+      }
+    }),
+    loader.loadAsync(HALL_MODEL),
+    loader.loadAsync(REAR_WALL_MODEL),
+  ]);
+  const workpiece = asset.animations.find(clip => clip.name === WORKPIECE_CLIP);
+  if (!workpiece) throw new Error('模型缺少工件全流程动画');
+  processDuration = Math.round((workpiece.duration - FIRST_FRAME) * 24) / 24;
+
+  prepareProduction(asset, hallAsset);
+  production = asset.scene;
+  fitInspectionStation(T, production);
+  hall = hallAsset.scene;
+  prepareSchemeBHall(T, hall, { keepNativeScale: true });
+  exhaustFans = prepareExhaustFans(T, hall, rearWallAsset.scene.getObjectByName('hall_back').geometry);
+  scene.add(hall, production);
+  registerMeshes();
+
+  const knownTargets = new Set();
+  production.traverse(object => knownTargets.add(object.name));
+  const productionClips = asset.animations.filter(clip => clip.tracks.every(track => {
+    const nodeName = T.PropertyBinding.parseTrackName(track.name).nodeName;
+    return knownTargets.has(nodeName);
+  }));
+  auxiliaryDuration = Math.round((Math.max(...productionClips.map(clip => clip.duration)) - FIRST_FRAME) * 24) / 24;
+  const [mainClips, auxiliaryClips] = [[], []];
+  for (const clip of productionClips) {
+    (clip.duration - FIRST_FRAME > processDuration + .1 ? auxiliaryClips : mainClips).push(clip);
+  }
+  mainClock = createClock(production, mainClips);
+  auxiliaryClock = createClock(production, auxiliaryClips);
+  $('animationRange').disabled = auxiliaryDuration <= processDuration;
+  for (const id of ['play', 'reset', 'timeline', 'equipment']) $(id).disabled = false;
+  bindControls();
+  useAnimationRange(false);
+  $('loading').remove();
+  const assetInfo = { type: 'continuous-twin-ready', version: 'v43', clips: productionClips.length, duration, auxiliaryDuration };
+  console.info('CELL_READY', JSON.stringify(assetInfo));
+  parent.postMessage(assetInfo, location.origin);
+  frameId = requestAnimationFrame(frame);
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+    dirty = true;
+  });
+  addEventListener('pagehide', event => {
+    if (event.persisted) return;
+    cancelAnimationFrame(frameId);
+    mainClock.dispose();
+    auxiliaryClock.dispose();
+    controls.dispose();
+    const textures = new Set();
+    const materials = new Set();
+    const geometries = new Set();
+    for (const mesh of renderables) {
+      geometries.add(mesh.geometry);
+      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) materials.add(material);
+    }
+    for (const material of materials) {
+      for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
+    }
+    geometries.forEach(geometry => geometry.dispose());
+    materials.forEach(material => material.dispose());
+    textures.forEach(texture => texture.dispose());
+    environmentTarget.dispose();
+    renderer.dispose();
+  }, { once: true });
+}
+
+$('retryModel').onclick = () => location.reload();
+init().catch(showError);

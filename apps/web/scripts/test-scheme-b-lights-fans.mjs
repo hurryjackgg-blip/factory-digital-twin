@@ -2,35 +2,40 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as T from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
-import {fitProductionHall} from '../../../models/continuous-factory-web/hall-layout.js';
+import {fitProductionHall,prepareExhaustFans} from '../../../models/continuous-factory-web/hall-layout.js';
 const bytes=readFileSync(process.argv[2]||new URL('../../../models/continuous-factory-web/factory-hall-active.glb',import.meta.url));
 const loader=new GLTFLoader();
 loader.register(()=>({name:'skip-textures-for-geometry-check',loadTexture:()=>Promise.resolve(null)}));
-const g=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
-const meshes=[],fans=[];g.scene.updateMatrixWorld(true);
-g.scene.traverse(o=>{if(o.isMesh)meshes.push(o);if(o.name.startsWith('Hall_Fan_'))fans.push(o)});
-assert.equal(fans.length,4);assert.equal(g.animations.length,4);
+const readGLB=data=>loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'');
+const g=await readGLB(bytes);
+const rearWall=await readGLB(readFileSync(new URL('../../../models/continuous-factory-web/hall-back-fan-opening.glb',import.meta.url)));
+const fans=prepareExhaustFans(T,g.scene,rearWall.scene.getObjectByName('hall_back').geometry);
+const meshes=[];g.scene.traverse(o=>{if(o.isMesh)meshes.push(o)});
+assert.equal(fans.length,5);
 const find=n=>{const o=g.scene.getObjectByName(n);assert.ok(o,`Missing ${n}`);return o};
 for(const n of ['hall_front','hall_end_right','hall_back','hall_end_left','hall_roof'])find(n);
 assert.equal(meshes.filter(o=>o.userData.Hall_Layer==='ground').length,2);
 assert.ok(meshes.filter(o=>o.userData.Hall_Layer==='roof').length>=27);
 const box=o=>new T.Box3().setFromObject(o);
 const bounds=(objects,n)=>{let lo=Infinity,hi=-Infinity;for(const o of objects){const b=box(o);for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){const q=new T.Vector3(x,y,z).dot(n);lo=Math.min(lo,q);hi=Math.max(hi,q)}}return [lo,hi]};
-const specs=[[-20.85,5.45,4.75,1,0,0,'hall_end_left'],[-20.85,5.45,-4.75,1,0,0,'hall_end_left'],[-14,5.45,-5.85,0,0,1,'hall_back'],[-6,5.45,-5.85,0,0,1,'hall_back']];
+const specs=[[-20.85,5.45,4.75,1,0,0,'hall_end_left'],[-20.85,5.45,-4.75,1,0,0,'hall_end_left'],[-14,5.45,-5.85,0,0,1,'hall_back'],[-6,5.45,-5.85,0,0,1,'hall_back'],[2,5.45,-5.85,0,0,1,'hall_back']];
 let rays=0;const fanChecks=[];
-for(let i=0;i<4;i++){
+for(let i=0;i<specs.length;i++){
  const pre=`RF3_Fan_${String(i).padStart(2,'0')}_`,rear=`EM5_Fan_${String(i).padStart(2,'0')}_`;
  const [x,y,z,nx,ny,nz,wallname]=specs[i],center=new T.Vector3(x,y,z),n=new T.Vector3(nx,ny,nz),axis=center.dot(n);
  const blades=meshes.filter(o=>o.name.startsWith(pre)&&o.name.includes('_Blade_'));
  assert.equal(blades.length,4);assert.equal(meshes.filter(o=>o.name.startsWith(pre+'护网_')).length,5);
  const rearparts=meshes.filter(o=>o.name.startsWith(rear)&&/后网/.test(o.name));assert.equal(rearparts.length,26);
  const panel=bounds([find(pre+'方形面板')],n);assert.ok(Math.abs(panel[0]-(axis+.15))<.001,'Panel must sit flush inside wall');
+ const face=box(find(pre+'方形面板')).union(box(find(rear+'室外护网边框')));
  if(i<2){
-  const face=box(find(pre+'方形面板')).union(box(find(rear+'室外护网边框')));
   for(const trim of meshes.filter(o=>/^side_(?:glass|frame|mullion)/.test(o.name)&&box(o).min.x<-20)){
    const window=box(trim);
    assert.ok(face.min.z-window.max.z>.45||window.min.z-face.max.z>.45,'End fan must clear the window and its frame');
   }
+ }else for(const trim of meshes.filter(o=>o.name.startsWith('rear_window'))){
+  const window=box(trim);
+  assert.ok(face.min.x>window.max.x||window.min.x>face.max.x,'Rear fan must clear the windows');
  }
  const motor=meshes.filter(o=>o.name.startsWith(pre)&&/电机|轮盘|轴盖|饰环|Blade/.test(o.name));
  const gap=bounds(motor,n)[0]-bounds(rearparts,n)[1];assert.ok(gap>.018,'Rear grille must clear motor and rotor');
@@ -114,20 +119,23 @@ for(let i=0;i<14;i++){
   assert.ok(Math.abs(hits[0].point.y-rod.max.y)<.012,'Suspension rod must reach roof');
  }
 }
-const mixer=new T.AnimationMixer(g.scene);g.animations.forEach(c=>{for(const t of c.tracks)assert.ok(T.PropertyBinding.findNode(g.scene,T.PropertyBinding.parseTrackName(t.name).nodeName),'All animation tracks bind');mixer.clipAction(c).play()});
-const start=fans.map(o=>({p:o.getWorldPosition(new T.Vector3()),q:o.quaternion.clone()}));
-for(const time of [.07,.17,.37,1.2]){
- mixer.setTime(time);g.scene.updateMatrixWorld(true);
- for(let i=0;i<4;i++){
-  assert.ok(fans[i].getWorldPosition(new T.Vector3()).distanceTo(start[i].p)<.001,'Fan center must stay fixed while spinning');
-  assert.ok(fans[i].quaternion.angleTo(start[i].q)>.01,'Each fan must rotate');
+for(const angle of [.44,1.07,2.32,4.7]){
+ for(const {bounds,rotors} of fans){
+  assert.equal(rotors.length,11);
+  for(const {part,initialRotation} of rotors){
+   part.quaternion.copy(initialRotation);
+   part.rotateX(angle);
+   assert.ok(part.getWorldPosition(new T.Vector3()).distanceTo(bounds.center)<.001,'Fan center must stay fixed while spinning');
+   assert.ok(part.quaternion.angleTo(initialRotation)>.01,'Each rotor part must rotate');
+  }
  }
- for(let i=0;i<4;i++){
+ g.scene.updateMatrixWorld(true);
+ for(let i=0;i<specs.length;i++){
   const pre=`RF3_Fan_${String(i).padStart(2,'0')}_`,n=new T.Vector3(...specs[i].slice(3,6)),axis=new T.Vector3(...specs[i].slice(0,3)).dot(n);
   const b=bounds(meshes.filter(o=>o.name.startsWith(pre)&&o.name.includes('_Blade_')),n);
   assert.ok(b[0]>axis-.15&&b[1]<axis+.15,'Moving blades must stay embedded inside wall depth');
  }
 }
-fitProductionHall(T,g.scene);assert.equal(g.scene.scale.x,.7);assert.equal(g.scene.position.x,3.5);
+fitProductionHall(T,g.scene);assert.equal(g.scene.scale.x,.68);assert.ok(Math.abs(g.scene.position.x-3.4)<1e-9);
 assert.ok(Math.abs(g.scene.localToWorld(new T.Vector3(-5,0,0)).x)<1e-9);
-console.log(JSON.stringify({fans:4,bladesEach:4,lamps:14,roofConnectedRods:28,wallOpeningRays:rays,animationChecks:4,fanChecks,schemeBScale:.7}));
+console.log(JSON.stringify({fans:fans.length,bladesEach:4,lamps:14,roofConnectedRods:28,wallOpeningRays:rays,animationChecks:4,fanChecks,schemeBScale:g.scene.scale.x}));

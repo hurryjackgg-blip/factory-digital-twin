@@ -22,6 +22,37 @@ const HALL_OFFSET_Z = 0.15;
 const WORKSHOP_CENTER_LOCAL_X = -5;
 const HALL_OFFSET_X = -WORKSHOP_CENTER_LOCAL_X * HALL_SCALE_X;
 const ROOF_DETAILS = /^(?:gable_left|gable_right|fascia(?:[._]?001)?|office_roof|office_parapet)$/;
+const EXHAUST_PART = /^(?:RF3|EM5)_Fan_02_/;
+const EXHAUST_ROTOR = /^RF3_Fan_(\d{2})_(?:Blade_[1-4]|旋转轮盘|浅金饰环|轮盘螺钉_\d+|锥形轴盖)$/;
+
+export function prepareExhaustFans(T, hallRoot, rearWallGeometry) {
+  const wall = hallRoot.getObjectByName('hall_back');
+  wall.geometry.dispose();
+  wall.geometry = rearWallGeometry;
+
+  // The rear windows are 8 m apart. Copy the fan at x=-14 to the gap at x=2.
+  for (const part of hallRoot.children.filter(child => EXHAUST_PART.test(child.name))) {
+    const copy = part.clone();
+    copy.name = part.name.replace('_Fan_02_', '_Fan_04_');
+    copy.position.x += 16;
+    hallRoot.add(copy);
+  }
+
+  const fans = new Map();
+  hallRoot.updateMatrixWorld(true);
+  hallRoot.traverse(part => {
+    const id = part.name.match(EXHAUST_ROTOR)?.[1];
+    if (!id) return;
+    if (!fans.has(id)) {
+      fans.set(id, {
+        bounds: new T.Sphere(part.getWorldPosition(new T.Vector3()), .5),
+        rotors: [],
+      });
+    }
+    fans.get(id).rotors.push({ part, initialRotation: part.quaternion.clone() });
+  });
+  return [...fans.values()];
+}
 
 /**
  * @param {object} T three.js 命名空间（由 cell.js 传入）
@@ -94,7 +125,7 @@ export function prepareSchemeBHall(T, hallRoot, { keepNativeScale = false } = {}
     if (ROOF_DETAILS.test(object.name)) data.Hall_Layer = 'roof';
     if (data.Hall_Layer === 'envelope') {
       // Open the front elevation in cutaway. The rear and left walls carrying
-      // the four fans stay in place, along with their attached hardware.
+      // the fans stay in place, along with their attached hardware.
       data.Hide_In_Cutaway = bounds.setFromObject(object).getCenter(center).z >= 5.65
         || /^Office_AC_|^ac_(?:unit|grill)/.test(object.name);
     }
