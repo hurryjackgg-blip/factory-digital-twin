@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { prepareExhaustFans, prepareSchemeBHall } from './hall-layout.js';
+import { fitReviewedProductionHall } from './hall-production-fit.js';
 import { prepareHallVisibility, updateHallVisibility } from './hall-visibility.js';
 import { fitInspectionStation } from './v43-inspection.js';
 
@@ -94,19 +95,12 @@ function prepareProduction(asset, hallAsset) {
     const name = rawName(asset, root);
     // v43 exports the old lettering as a separate mesh named Text.
     if ((hasOfficeSign && name === 'Text') || hallNames.has(stem(name)) ||
-      /^(?:Hall_Fan_|RF3_|SB_|EM5_|完整环氧地坪|厂房基础地坪|roof_seam|office_(?:frame|mullion|window))/.test(name)) {
+      /^(?:6-4消火栓|FIRE_HYDRANT|FIRE_EXTINGUISHER|Hall_Fan_|RF3_|SB_|EM5_|完整环氧地坪|厂房基础地坪|roof_seam|office_(?:frame|mullion|window))/.test(name)) {
       root.removeFromParent();
     }
   }
-  // The v43 scene carries its authored fire equipment, including the hydrants.
-  prepareHallVisibility(hallAsset.scene);
-  for (const object of [...hallAsset.scene.children]) {
-    if (object.userData.Equipment_ID === 'hall_fire_safety') object.removeFromParent();
-  }
-  // Two copied extinguishers overlap their neighbouring units in this release.
-  for (const name of ['FIRE_EXTINGUISHER_002008', 'FIRE_EXTINGUISHER_002009']) {
-    asset.scene.getObjectByName(name)?.removeFromParent();
-  }
+  // The current hall carries the reviewed symmetric fire fixtures. Legacy
+  // hydrants and extinguishers are excluded above to avoid duplicate equipment.
 }
 
 function createClock(root, clips) {
@@ -521,8 +515,12 @@ async function init() {
   production = asset.scene;
   fitInspectionStation(T, production);
   hall = hallAsset.scene;
-  prepareSchemeBHall(T, hall, { keepNativeScale: true });
+  prepareSchemeBHall(T, hall);
   exhaustFans = prepareExhaustFans(T, hall, rearWallAsset.scene.getObjectByName('hall_back').geometry);
+  fitReviewedProductionHall(T, hall);
+  prepareHallVisibility(hall);
+  // Fan bounds are cached by prepareExhaustFans before the reviewed wall moves.
+  for (const fan of exhaustFans) fan.bounds.center.copy(fan.rotors[0].part.getWorldPosition(new T.Vector3()));
   scene.add(hall, production);
   registerMeshes();
 
