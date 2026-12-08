@@ -9,7 +9,7 @@
  *   父 → 子：{ type: 'twin-snapshot', payload: TwinSnapshot }
  *   子 → 父：{ type: 'continuous-twin-ready' } / { type: 'twin-request' } / { type: 'twin-ack' }
  */
-import { onBeforeUnmount, watch, type Ref } from 'vue'
+import { onBeforeUnmount, watch, type ComputedRef, type Ref } from 'vue'
 import { buildTwinSnapshot, shouldPublish, type TwinSnapshot } from '../twin/bridge'
 
 export type TwinBridgeDevice = {
@@ -19,13 +19,15 @@ export type TwinBridgeDevice = {
   metrics?: Record<string, unknown>
 }
 
+type RefLike<T> = Ref<T> | ComputedRef<T>
+
 const SNAPSHOT_INTERVAL_MS = 1000
 
 export function useTwinBridge(
-  frame: Ref<HTMLIFrameElement | undefined>,
-  devices: Ref<TwinBridgeDevice[]>,
-  connected: Ref<boolean>,
-  lineStatus: Ref<string>,
+  frame: RefLike<HTMLIFrameElement | undefined>,
+  devices: RefLike<TwinBridgeDevice[]>,
+  connected: RefLike<boolean>,
+  lineStatus: RefLike<string>,
 ) {
   let previous: TwinSnapshot | null = null
   let ready = false

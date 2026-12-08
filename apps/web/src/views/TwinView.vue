@@ -1,9 +1,16 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { ArrowLeft } from '@lucide/vue'
+import { useFactoryStore } from '../stores/factory'
+import { useTwinBridge } from '../composables/useTwinBridge'
 
 const route = useRoute()
+const store = useFactoryStore()
+const frame = ref<HTMLIFrameElement>()
+const lineStatus = computed(() => store.lineStatus(store.selectedLine))
+useTwinBridge(frame, computed(() => store.devices), computed(() => store.connected), lineStatus)
+
 const stage = computed(() => {
   const value = Number(route.query.stage)
   return Number.isInteger(value) && value > 0 ? value : 0
@@ -16,6 +23,7 @@ const frameUrl = computed(() => stage.value
 <template>
   <div class="continuous-twin">
     <iframe
+      ref="frame"
       class="continuous-twin__frame"
       :src="frameUrl"
       title="精密机电连续制造数字孪生"
