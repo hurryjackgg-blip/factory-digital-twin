@@ -6,6 +6,7 @@ import { prepareExhaustFans, prepareSchemeBHall } from './hall-layout.js';
 import { fitReviewedProductionHall } from './hall-production-fit.js';
 import { prepareHallVisibility, updateHallVisibility } from './hall-visibility.js';
 import { fitInspectionStation } from './v43-inspection.js';
+import { TELEMETRY_GROUPS, groupStates } from './twin-state.mjs';
 
 const FIRST_FRAME = 1 / 24;
 const WORKPIECE_CLIP = 'PART_009-R10C05_全流程';
@@ -615,6 +616,7 @@ function applyTwinSnapshot(payload) {
   twinState.connected = payload.connected;
   twinState.lineStatus = payload.lineStatus || 'OFFLINE';
   twinState.devices = devices;
+  updateTwinBadges();
   try {
     parent.postMessage({ type: 'twin-ack', ts: twinState.receivedAt }, location.origin);
   } catch (error) {
@@ -637,5 +639,84 @@ addEventListener('message', event => {
     console.warn('[twin] 应用实时快照失败', error);
   }
 });
+
+// ---------------------------------------------------------------------------
+// 工位状态灯：每个工位上方漂浮一块状态牌，颜色/文字来自后端快照。
+// 没有快照（演示模式）时全部隐藏，不遮挡原模型动画。
+// ---------------------------------------------------------------------------
+const twinBadges = new Map();
+
+function makeBadgeTexture(label, code, color) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 320;
+  canvas.height = 88;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'rgba(8,20,30,.86)';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(2, 2, canvas.width - 4, canvas.height - 4, 10);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(26, 34, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e9f6fb';
+  ctx.font = 'bold 26px "Microsoft YaHei", sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, 46, 35);
+  ctx.fillStyle = 'rgba(180,205,220,.78)';
+  ctx.font = '18px Consolas, "Microsoft YaHei", sans-serif';
+  ctx.fillText(code, 46, 66);
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  return texture;
+}
+
+function ensureTwinBadges() {
+  if (!production || twinBadges.size) return;
+  for (const [stationId, meshes] of stationMeshes) {
+    if (!meshes.length) continue;
+    const box = new T.Box3();
+    for (const mesh of meshes) box.expandByObject(mesh);
+    if (box.isEmpty()) continue;
+    const center = box.getCenter(new T.Vector3());
+    const sprite = new T.Sprite(new T.SpriteMaterial({ transparent: true, depthWrite: false, sizeAttenuation: false }));
+    sprite.position.set(center.x, box.max.y + 0.45, center.z);
+    sprite.scale.set(0.2, 0.055, 1);
+    sprite.renderOrder = 6;
+    sprite.visible = false;
+    scene.add(sprite);
+    twinBadges.set(stationId, sprite);
+  }
+}
+
+function updateTwinBadges() {
+  if (twinState.devices.size === 0) {
+    for (const sprite of twinBadges.values()) {
+      if (sprite.visible) { sprite.visible = false; dirty = true; }
+    }
+    return;
+  }
+  ensureTwinBadges();
+  const states = groupStates(twinState.snapshot, TELEMETRY_GROUPS);
+  for (const [stationId, sprite] of twinBadges) {
+    const state = states[stationId];
+    if (!state) {
+      if (sprite.visible) { sprite.visible = false; dirty = true; }
+      continue;
+    }
+    const key = `${state.code}|${state.status}|${state.stale}`;
+    if (sprite.userData.key === key) continue;
+    sprite.userData.key = key;
+    sprite.material.map?.dispose();
+    sprite.material.map = makeBadgeTexture(state.label, state.code, state.color);
+    sprite.material.needsUpdate = true;
+    sprite.visible = true;
+    dirty = true;
+  }
+}
 
 init().catch(showError);
