@@ -51,6 +51,7 @@ export const useFactoryStore = defineStore('factory', () => {
   const telemetryHistory = ref<Record<string, TelemetryHistoryPoint[]>>({})
   const alarms = ref<Alarm[]>([])
   const connected = ref(false)
+  const usingFallback = ref(false)
   const initialized = ref(false)
   const stableLineStatuses = ref<Record<string, string>>({})
   const pendingLineStatuses = ref<Record<string, { candidate: string; count: number }>>({})
@@ -206,14 +207,24 @@ export const useFactoryStore = defineStore('factory', () => {
       alarms.value = data.filter(alarm => visibleDeviceCodes.has(alarm.deviceCode))
     } catch { alarms.value = [] }
   }
-  async function init() {
-    if (initialized.value) return
-    initialized.value = true
+  async function loadDevices() {
     try {
       records.value = (await api.get('/api/devices')).data
         .filter((record: DeviceRecord) => visibleLineCodes.has(record.lineCode))
         .map(normalizeRecord)
-    } catch { records.value = fallbackDevices() }
+      usingFallback.value = false
+      return true
+    } catch {
+      if (!usingFallback.value) records.value = fallbackDevices()
+      usingFallback.value = true
+      return false
+    }
+  }
+
+  async function init() {
+    if (initialized.value) return
+    initialized.value = true
+    await loadDevices()
     await refreshAlarms()
     polling = window.setInterval(refreshAlarms, 5000)
     clockTimer = window.setInterval(() => { clock.value = Date.now(); stabilizeLineStatuses() }, 1000)
@@ -221,6 +232,7 @@ export const useFactoryStore = defineStore('factory', () => {
     client = new Client({ brokerURL: import.meta.env.VITE_WS_URL || `${protocol}//${location.host}/ws`, reconnectDelay: 3000 })
     client.onConnect = () => {
       connected.value = true
+      if (usingFallback.value) void loadDevices()
       client?.subscribe('/topic/telemetry', (message: IMessage) => update(JSON.parse(message.body)))
       client?.subscribe('/topic/command-ack', (message: IMessage) => {
         const ack = JSON.parse(message.body) as CommandAck
@@ -249,7 +261,7 @@ export const useFactoryStore = defineStore('factory', () => {
     .filter((ack): ack is CommandAck => Boolean(ack))
     .sort((left, right) => (Date.parse(right.timestamp) || 0) - (Date.parse(left.timestamp) || 0))[0]
   function destroy() { client?.deactivate(); if (polling) window.clearInterval(polling); if (clockTimer) window.clearInterval(clockTimer); initialized.value = false }
-  return { records, devices, lineDevices, safetyDevices, safetyControllers, safetyController, telemetry, telemetryHistory, alarms, commandAcks, connected, initialized, selectedLine, currentLine, events, onlineRate, availabilityRate, performanceRate, passRate, oeeRate, planAchievement, healthScore, segmentScore, init, destroy, lineStatus, lineMetrics, command, deviceCommand, refreshAlarms, resolveAlarm, lastCommandAck }
+  return { records, devices, lineDevices, usingFallback, reloadDevices: loadDevices, safetyDevices, safetyControllers, safetyController, telemetry, telemetryHistory, alarms, commandAcks, connected, initialized, selectedLine, currentLine, events, onlineRate, availabilityRate, performanceRate, passRate, oeeRate, planAchievement, healthScore, segmentScore, init, destroy, lineStatus, lineMetrics, command, deviceCommand, refreshAlarms, resolveAlarm, lastCommandAck }
 })
 
 export const statusLabel = (status?: string) => ({ RUNNING: '运行中', STOPPED: '已停止', FAULT: '故障', ALARM: '异常报警', INTERLOCK: '联锁动作', MAINTENANCE: '维护中', OFFLINE: '离线' }[status || ''] || '离线')
