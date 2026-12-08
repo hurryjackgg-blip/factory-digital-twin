@@ -545,6 +545,7 @@ async function init() {
   const assetInfo = { type: 'continuous-twin-ready', version: 'v43', clips: productionClips.length, duration, auxiliaryDuration };
   console.info('CELL_READY', JSON.stringify(assetInfo));
   parent.postMessage(assetInfo, location.origin);
+  requestTwinState();
   frameId = requestAnimationFrame(frame);
 
   addEventListener('resize', () => {
@@ -578,4 +579,63 @@ async function init() {
 }
 
 $('retryModel').onclick = () => location.reload();
+
+// ---------------------------------------------------------------------------
+// 实时数据桥接：父页面（Vue）通过 postMessage 推送后端快照。
+// 协议版本 1，字段白名单在 apps/web/src/twin/bridge.js 中与父页面共用。
+// 没有快照时页面保持原有的模型动画演示，不伪造任何状态。
+// ---------------------------------------------------------------------------
+const TWIN_PROTOCOL_VERSION = 1;
+const twinState = { snapshot: null, receivedAt: 0, connected: false, lineStatus: 'OFFLINE', devices: new Map() };
+
+function isValidTwinSnapshot(payload) {
+  return Boolean(payload)
+    && typeof payload === 'object'
+    && payload.v === TWIN_PROTOCOL_VERSION
+    && typeof payload.connected === 'boolean'
+    && Array.isArray(payload.devices);
+}
+
+function requestTwinState() {
+  try {
+    parent.postMessage({ type: 'twin-request' }, location.origin);
+  } catch (error) {
+    console.warn('[twin] 请求实时数据失败', error);
+  }
+}
+
+function applyTwinSnapshot(payload) {
+  const devices = new Map();
+  for (const device of payload.devices) {
+    if (!device || typeof device.code !== 'string' || !device.code) continue;
+    devices.set(device.code, device);
+  }
+  twinState.snapshot = payload;
+  twinState.receivedAt = Date.now();
+  twinState.connected = payload.connected;
+  twinState.lineStatus = payload.lineStatus || 'OFFLINE';
+  twinState.devices = devices;
+  try {
+    parent.postMessage({ type: 'twin-ack', ts: twinState.receivedAt }, location.origin);
+  } catch (error) {
+    console.warn('[twin] 回执失败', error);
+  }
+}
+
+addEventListener('message', event => {
+  if (event.origin !== location.origin) return;
+  const data = event.data;
+  if (!data || typeof data !== 'object') return;
+  if (data.type !== 'twin-snapshot') return;
+  if (!isValidTwinSnapshot(data.payload)) {
+    console.warn('[twin] 忽略非法快照');
+    return;
+  }
+  try {
+    applyTwinSnapshot(data.payload);
+  } catch (error) {
+    console.warn('[twin] 应用实时快照失败', error);
+  }
+});
+
 init().catch(showError);
