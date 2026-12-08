@@ -6,7 +6,7 @@ import { prepareExhaustFans, prepareSchemeBHall } from './hall-layout.js';
 import { fitReviewedProductionHall } from './hall-production-fit.js';
 import { prepareHallVisibility, updateHallVisibility } from './hall-visibility.js';
 import { fitInspectionStation } from './v43-inspection.js';
-import { TELEMETRY_GROUPS, groupStates } from './twin-state.mjs';
+import { TELEMETRY_GROUPS, groupStates, resolveTwinMode, isLineRunning, animationSpeedFactor } from './twin-state.mjs';
 
 const FIRST_FRAME = 1 / 24;
 const WORKPIECE_CLIP = 'PART_009-R10C05_全流程';
@@ -451,12 +451,37 @@ function updateExhaustFans(now) {
   }
 }
 
+function twinLiveMode() {
+  if (!twinState.snapshot) return false;
+  return resolveTwinMode(twinState.snapshot, Date.now(), twinForced) === 'live';
+}
+
+/** 实时模式下由后端状态决定播放/暂停；演示模式保持用户手动控制。 */
+function applyLiveRunState() {
+  if (!twinState.snapshot) return;
+  const mode = resolveTwinMode(twinState.snapshot, Date.now(), twinForced);
+  if (mode === 'live') {
+    const shouldRun = isLineRunning(twinState.snapshot);
+    if (shouldRun !== running) setRunning(shouldRun);
+    return;
+  }
+  if (mode === 'offline' && running) setRunning(false);
+}
+
+/** 动画倍速：实时模式按输送速度缩放，其他模式保持 1×。 */
+function liveSpeedFactor() {
+  if (!twinState.snapshot) return 1;
+  if (resolveTwinMode(twinState.snapshot, Date.now(), twinForced) !== 'live') return 1;
+  return Math.max(0.2, animationSpeedFactor(twinState.snapshot, 1.6, Date.now()));
+}
+
 function frame(now) {
   frameId = requestAnimationFrame(frame);
   if (document.hidden) { lastFrame = undefined; return; }
+  applyLiveRunState();
   if (running) {
     const delta = lastFrame === undefined ? 0 : Math.min((now - lastFrame) / 1000, .12);
-    seek(time + delta * speed);
+    seek(time + delta * speed * liveSpeedFactor());
     if (time >= duration) setRunning(false);
   }
   lastFrame = now;
@@ -588,6 +613,7 @@ $('retryModel').onclick = () => location.reload();
 // ---------------------------------------------------------------------------
 const TWIN_PROTOCOL_VERSION = 1;
 const twinState = { snapshot: null, receivedAt: 0, connected: false, lineStatus: 'OFFLINE', devices: new Map() };
+let twinForced = null; // null=自动；'demo'=强制演示（?demo=1）
 
 function isValidTwinSnapshot(payload) {
   return Boolean(payload)
