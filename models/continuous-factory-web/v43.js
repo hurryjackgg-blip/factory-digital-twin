@@ -451,30 +451,6 @@ function updateExhaustFans(now) {
   }
 }
 
-function twinLiveMode() {
-  if (!twinState.snapshot) return false;
-  return resolveTwinMode(twinState.snapshot, Date.now(), twinForced) === 'live';
-}
-
-/** 实时模式下由后端状态决定播放/暂停；演示模式保持用户手动控制。 */
-function applyLiveRunState() {
-  if (!twinState.snapshot) return;
-  const mode = resolveTwinMode(twinState.snapshot, Date.now(), twinForced);
-  if (mode === 'live') {
-    const shouldRun = isLineRunning(twinState.snapshot);
-    if (shouldRun !== running) setRunning(shouldRun);
-    return;
-  }
-  if (mode === 'offline' && running) setRunning(false);
-}
-
-/** 动画倍速：实时模式按输送速度缩放，其他模式保持 1×。 */
-function liveSpeedFactor() {
-  if (!twinState.snapshot) return 1;
-  if (resolveTwinMode(twinState.snapshot, Date.now(), twinForced) !== 'live') return 1;
-  return Math.max(0.2, animationSpeedFactor(twinState.snapshot, 1.6, Date.now()));
-}
-
 function frame(now) {
   frameId = requestAnimationFrame(frame);
   if (document.hidden) { lastFrame = undefined; return; }
@@ -565,6 +541,8 @@ async function init() {
   auxiliaryClock = createClock(production, auxiliaryClips);
   $('animationRange').disabled = auxiliaryDuration <= processDuration;
   for (const id of ['play', 'reset', 'timeline', 'equipment']) $(id).disabled = false;
+  controlsEnabled = true;
+  renderTwinModeUI();
   bindControls();
   useAnimationRange(false);
   $('loading').remove();
@@ -613,7 +591,88 @@ $('retryModel').onclick = () => location.reload();
 // ---------------------------------------------------------------------------
 const TWIN_PROTOCOL_VERSION = 1;
 const twinState = { snapshot: null, receivedAt: 0, connected: false, lineStatus: 'OFFLINE', devices: new Map() };
-let twinForced = null; // null=自动；'demo'=强制演示（?demo=1）
+const twinParams = new URLSearchParams(location.search);
+let twinForced = twinParams.get('live') === '1' ? 'live' : (twinParams.get('demo') === '1' ? 'demo' : null);
+let controlsEnabled = false;
+
+/**
+ * 当前展示模式：
+ *   live    实时数据（后端快照有效）
+ *   demo    演示动画（无快照，或手动切换/强制 ?demo=1）
+ *   offline 强制实时但后端不可用，或实时数据中断
+ */
+function currentTwinMode() {
+  if (twinForced === 'demo') return 'demo';
+  if (!twinState.snapshot) return twinForced === 'live' ? 'offline' : 'demo';
+  const mode = resolveTwinMode(twinState.snapshot, Date.now());
+  if (mode === 'live') return 'live';
+  return twinForced === 'live' ? 'offline' : mode;
+}
+
+function setUrlFlag(flag) {
+  try {
+    const url = new URL(location.href);
+    url.searchParams.delete('live');
+    url.searchParams.delete('demo');
+    if (flag) url.searchParams.set(flag, '1');
+    history.replaceState(null, '', url);
+  } catch (error) {
+    /* file:// 等环境忽略 */
+  }
+}
+
+function renderTwinModeUI() {
+  const mode = currentTwinMode();
+  const toggle = $('liveToggle');
+  const banner = $('liveBanner');
+  if (toggle) {
+    toggle.dataset.mode = mode;
+    toggle.setAttribute('aria-pressed', String(mode === 'live'));
+    const text = $('liveModeText');
+    if (text) text.textContent = mode === 'live' ? '实时数据' : (mode === 'offline' ? '实时不可用' : '演示动画');
+    toggle.title = mode === 'live' ? '当前显示后端实时数据，点击切回演示动画' : '点击尝试连接后端实时数据';
+  }
+  if (banner) {
+    if (mode === 'live') {
+      banner.hidden = true;
+    } else {
+      banner.hidden = false;
+      banner.dataset.mode = mode;
+      banner.textContent = mode === 'demo'
+        ? (twinForced === 'live' ? '实时数据不可用：后端未连接，请确认后端与模拟器已启动。' : '演示动画 · 未连接设备数据，页面不显示任何伪造数值。')
+        : '实时数据已中断（后端断连或遥测超时），已暂停自动播放。';
+    }
+  }
+  if (controlsEnabled) {
+    const locked = mode === 'live';
+    for (const id of ['play', 'step', 'reset', 'timeline']) {
+      const el = $(id);
+      if (el) el.disabled = locked;
+    }
+  }
+}
+
+function twinLiveMode() {
+  return currentTwinMode() === 'live';
+}
+
+/** 实时模式下由后端状态决定播放/暂停；演示模式保持用户手动控制。 */
+function applyLiveRunState() {
+  if (!twinState.snapshot) return;
+  const mode = currentTwinMode();
+  if (mode === 'live') {
+    const shouldRun = isLineRunning(twinState.snapshot);
+    if (shouldRun !== running) setRunning(shouldRun);
+    return;
+  }
+  if (mode !== 'demo' && running) setRunning(false);
+}
+
+/** 动画倍速：实时模式按输送速度缩放，其他模式保持 1×。 */
+function liveSpeedFactor() {
+  if (currentTwinMode() !== 'live') return 1;
+  return Math.max(0.2, animationSpeedFactor(twinState.snapshot, 1.6, Date.now()));
+}
 
 function isValidTwinSnapshot(payload) {
   return Boolean(payload)
@@ -644,6 +703,7 @@ function applyTwinSnapshot(payload) {
   twinState.devices = devices;
   updateTwinBadges();
   renderTwinHud();
+  renderTwinModeUI();
   try {
     parent.postMessage({ type: 'twin-ack', ts: twinState.receivedAt }, location.origin);
   } catch (error) {
@@ -779,5 +839,20 @@ function updateTwinBadges() {
   }
 }
 
-setInterval(renderTwinHud, 1000);
+setInterval(() => { renderTwinHud(); renderTwinModeUI(); }, 1000);
+$('liveToggle')?.addEventListener('click', () => {
+  const mode = currentTwinMode();
+  if (mode === 'live') {
+    twinForced = 'demo';
+    setUrlFlag('demo');
+  } else {
+    twinForced = 'live';
+    setUrlFlag('live');
+    requestTwinState();
+  }
+  renderTwinModeUI();
+  renderTwinHud();
+  dirty = true;
+});
+renderTwinModeUI();
 init().catch(showError);

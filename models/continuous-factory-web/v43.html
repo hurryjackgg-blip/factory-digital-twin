@@ -15,8 +15,9 @@
 <body>
   <header>
     <a class="brand" id="brandHome" href="#viewport"><span class="mark">M</span><span>MOTORWORKS <small>精密机电制造车间</small></span></a>
-    <div class="header-right"><span class="source">v43 模型</span><span class="status"><i></i><b id="systemState">待载入</b></span></div>
+    <div class="header-right"><button type="button" id="liveToggle" class="live-toggle" data-mode="demo" title="点击切换：实时数据 / 演示动画"><i></i><b id="liveModeText">演示动画</b></button><span class="source">v43 模型</span><span class="status"><i></i><b id="systemState">待载入</b></span></div>
   </header>
+  <div class="live-banner" id="liveBanner" hidden></div>
   <div id="loading" role="status">
     <div class="load-symbol">M</div>
     <h2>正在加载三维车间</h2>
