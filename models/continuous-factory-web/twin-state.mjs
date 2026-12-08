@@ -70,6 +70,13 @@ export const TELEMETRY_GROUPS = {
   inspection: ['VISION_001', 'ROBOT_001'],
 }
 
+/** 有三维实体的遥测设备码（其余设备只在 HUD 列表里标"无三维实体"）。 */
+export const MODELED_TELEMETRY_CODES = [...new Set(Object.values(TELEMETRY_GROUPS).flat())]
+
+export function isModeledTelemetry(code) {
+  return MODELED_TELEMETRY_CODES.includes(code)
+}
+
 /**
  * 遥测码 → 三维工位分组。一个遥测码可以对应多个工位
  * （例如 ROBOT_001 同时代表上料、加工、检测三台机械臂）。
@@ -113,6 +120,7 @@ export function hudRows(snapshot) {
   return (snapshot.devices || []).map(device => ({
     code: device.code,
     status: device.status,
+    modeled: isModeledTelemetry(device.code),
     label: device.stale ? '遥测超时' : statusLabel(device.status),
     color: statusColor(device.status, device.stale),
     productCount: Number.isFinite(Number(device.metrics?.productCount)) ? Number(device.metrics.productCount) : null,

@@ -129,3 +129,4 @@
 .live-toggle[data-mode="offline"] i { background: #e04b52; box-shadow: 0 0 9px #e04b52aa; }
 .live-banner { position: absolute; top: 68px; left: 0; right: 0; z-index: 3; padding: 7px 26px; font-size: 11px; text-align: center; color: #f2c66d; background: rgba(231, 175, 77, .12); border-bottom: 1px solid rgba(231, 175, 77, .35); }
 .live-banner[data-mode="offline"] { color: #ffb3b7; background: rgba(224, 75, 82, .12); border-bottom-color: rgba(224, 75, 82, .35); }
+.live-list li.no-model { opacity: .62; }

@@ -7,6 +7,7 @@ import {
   groupStates,
   hudRows,
   isLineRunning,
+  isModeledTelemetry,
   isSnapshotStale,
   resolveTwinMode,
   statusColor,
@@ -82,6 +83,13 @@ check(rows.length === 5, 'HUD 覆盖所有设备')
 const feederRow = rows.find(row => row.code === 'FEEDER_001')
 check(feederRow.productCount === 1067, '产量取后端值')
 check(feederRow.temperature === null, '缺失指标为 null')
+check(feederRow.modeled === true, '有三维实体的设备标记 modeled')
+check(isModeledTelemetry('CONVEYOR_001') === true, '输送线有三维实体')
+check(isModeledTelemetry('PACKER_001') === false, '下料单元无三维实体')
+const withUnmodeled = hudRows(snapshot({
+  devices: [...snapshot().devices, { code: 'PACKER_001', status: 'RUNNING', metrics: {}, ts: now, stale: false }],
+}))
+check(withUnmodeled.find(row => row.code === 'PACKER_001').modeled === false, '未建模设备在 HUD 中标记为无实体')
 check(hudRows(null).length === 0, '无快照时没有行')
 
 console.log(`\nTwin state: ${checks} 项断言全部通过`)

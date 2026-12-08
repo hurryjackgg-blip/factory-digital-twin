@@ -807,7 +807,8 @@ function renderTwinHud() {
     const name = document.createElement('b');
     name.textContent = row.code;
     const meta = document.createElement('small');
-    meta.textContent = row.label;
+    meta.textContent = row.modeled ? row.label : `${row.label} · 无三维实体`;
+    if (!row.modeled) item.classList.add('no-model');
     item.append(dot, name, meta);
     list.append(item);
   }
