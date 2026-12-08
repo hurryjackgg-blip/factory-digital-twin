@@ -6,7 +6,7 @@ import { prepareExhaustFans, prepareSchemeBHall } from './hall-layout.js';
 import { fitReviewedProductionHall } from './hall-production-fit.js';
 import { prepareHallVisibility, updateHallVisibility } from './hall-visibility.js';
 import { fitInspectionStation } from './v43-inspection.js';
-import { TELEMETRY_GROUPS, groupStates, resolveTwinMode, isLineRunning, animationSpeedFactor } from './twin-state.mjs';
+import { TELEMETRY_GROUPS, groupStates, resolveTwinMode, isLineRunning, animationSpeedFactor, isSnapshotStale, hudRows } from './twin-state.mjs';
 
 const FIRST_FRAME = 1 / 24;
 const WORKPIECE_CLIP = 'PART_009-R10C05_全流程';
@@ -643,6 +643,7 @@ function applyTwinSnapshot(payload) {
   twinState.lineStatus = payload.lineStatus || 'OFFLINE';
   twinState.devices = devices;
   updateTwinBadges();
+  renderTwinHud();
   try {
     parent.postMessage({ type: 'twin-ack', ts: twinState.receivedAt }, location.origin);
   } catch (error) {
@@ -719,6 +720,39 @@ function ensureTwinBadges() {
   }
 }
 
+/** HUD：只展示后端快照里的真实值，没有快照时整块隐藏。 */
+function renderTwinHud() {
+  const block = $('liveBlock');
+  if (!block) return;
+  const snapshot = twinState.snapshot;
+  if (!snapshot || twinState.devices.size === 0) {
+    block.hidden = true;
+    return;
+  }
+  block.hidden = false;
+  const stale = isSnapshotStale(snapshot, Date.now());
+  $('liveSource').textContent = !twinState.connected ? '后端未连接' : (stale ? '后端已连接 · 数据超时' : '后端 /ws · MQTT 遥测');
+  $('liveUpdated').textContent = snapshot.ts ? new Date(snapshot.ts).toLocaleTimeString('zh-CN', { hour12: false }) : '--';
+  const rows = hudRows(snapshot);
+  const running = rows.filter(row => row.status === 'RUNNING').length;
+  const abnormal = rows.filter(row => ['FAULT', 'ALARM', 'INTERLOCK'].includes(row.status)).length;
+  const staleCount = rows.filter(row => row.label === '遥测超时').length;
+  $('liveSummary').textContent = `${rows.length} 台 · 运行 ${running} · 异常 ${abnormal}${staleCount ? ` · 超时 ${staleCount}` : ''}`;
+  const list = $('liveList');
+  list.textContent = '';
+  for (const row of rows) {
+    const item = document.createElement('li');
+    const dot = document.createElement('i');
+    dot.style.background = row.color;
+    const name = document.createElement('b');
+    name.textContent = row.code;
+    const meta = document.createElement('small');
+    meta.textContent = row.label;
+    item.append(dot, name, meta);
+    list.append(item);
+  }
+}
+
 function updateTwinBadges() {
   if (twinState.devices.size === 0) {
     for (const sprite of twinBadges.values()) {
@@ -745,4 +779,5 @@ function updateTwinBadges() {
   }
 }
 
+setInterval(renderTwinHud, 1000);
 init().catch(showError);

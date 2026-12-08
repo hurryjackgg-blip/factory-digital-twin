@@ -30,6 +30,12 @@
     <div class="title-row"><h2>设备与工位</h2><button type="button" class="plain" id="togglePanel" aria-label="收起设备面板" aria-expanded="true">−</button></div>
     <label for="equipment">工位视角</label>
     <select id="equipment" disabled><option value="all">产线全景</option></select>
+    <div class="live-block" id="liveBlock" hidden>
+      <div class="live-row"><span>数据来源</span><b id="liveSource">--</b></div>
+      <div class="live-row"><span>最后更新</span><b id="liveUpdated">--</b></div>
+      <div class="live-row"><span>设备概览</span><b id="liveSummary">--</b></div>
+      <ul class="live-list" id="liveList"></ul>
+    </div>
     <div id="equipmentDetails">
       <dl><div><dt>选中零件</dt><dd id="partName">未选择</dd></div></dl>
       <div class="button-grid"><button type="button" id="focus">聚焦设备</button><button type="button" id="isolate" aria-pressed="false">隔离查看</button></div>
