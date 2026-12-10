@@ -27,10 +27,12 @@
   </div>
   <button id="togglePanels" class="panel-toggle" type="button" aria-pressed="false" title="隐藏信息面板和操作工具">隐藏面板</button>
   <main id="viewport" aria-label="三维工厂产线"></main>
+  <div class="twin-badges" id="twinBadges" aria-hidden="true"></div>
   <aside class="inspector panel" id="inspector">
     <div class="title-row"><h2>设备与工位</h2><button type="button" class="plain" id="togglePanel" aria-label="收起设备面板" aria-expanded="true">−</button></div>
-    <label for="equipment">工位视角</label>
+    <label for="equipment">设备</label>
     <select id="equipment" disabled><option value="all">产线全景</option></select>
+    <div class="device-live" id="deviceLive" hidden></div>
     <div class="live-block" id="liveBlock" hidden>
       <div class="live-row"><span>数据来源</span><b id="liveSource">--</b></div>
       <div class="live-row"><span>最后更新</span><b id="liveUpdated">--</b></div>
@@ -47,6 +49,7 @@
     <button type="button" id="top">俯视</button>
     <button type="button" id="follow" aria-pressed="false" title="相机跟随当前工序自动构图，播放时随工序切换">工序跟随</button>
     <button type="button" id="hallView">整厂</button>
+    <button type="button" id="badges" class="active" aria-pressed="true" title="显示/隐藏设备状态牌（避免遮挡视线）">状态牌</button>
     <button type="button" id="cutaway" class="active" aria-pressed="true">剖开</button>
     <button type="button" id="roof" aria-pressed="false">屋面</button>
     <button type="button" id="shell" class="active" aria-pressed="true">厂房</button>
