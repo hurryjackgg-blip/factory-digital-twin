@@ -24,6 +24,18 @@ const stations = {
   air: { label: '气源与阀组', match: /^(?:AIR_STATION_|Valve_4|Service_Piston_)/ },
   fire: { label: '消防设施', match: /^(?:6-4消火栓|FIRE_EXTINGUISHER_|FIRE_HYDRANT_)/ },
 };
+const modelDevices = {
+  FEEDER_001: { label: '托盘阵列上料机', match: /^GG-ASM_AF0_ASM$/ },
+  CONVEYOR_001: { label: '滚筒输送线（16 段）', match: /^滚筒输送线_16段$/ },
+  CNC_001: { label: '立式铣削中心', match: /^21-000 General Assembly$/ },
+  ROBOT_001: { label: '六轴机械臂 · 上料取件（A 机）', match: /^六轴机械手装配体$/ },
+  ROBOT_002: { label: '六轴机械臂 · 加工上下料（C 机）', match: /^六轴机械手装配体\.003$/ },
+  ROBOT_003: { label: '六轴机械臂 · 检测下线（B 机）', match: /^六轴机械手装配体\.001$/ },
+  VISION_001: { label: '在线视觉复核单元', match: /^AQA-021-A01-$/ },
+  STOPPER_001: { label: '气动拦截挡停（近端）', match: /^GATE_STOPPER$/ },
+  STOPPER_002: { label: '气动拦截挡停（视觉工位）', match: /^GATE_STOPPER_VIS$/ },
+  SAFETY_001: { label: '急停柱、隔离围栏与防撞柱', match: /^(?:ESTOP_POST_00[12]$|安全 · 急停隔离围栏$|安全 · 防撞柱螺栓(?:\.\d{3})?$)/ },
+};
 const workpieceStages = [
   { start: 0, label: '机械臂上料', station: 'feeder' },
   { start: 6, label: '滚筒输送', station: 'conveyor' },
@@ -69,6 +81,8 @@ const viewProjection = new T.Matrix4();
 const renderables = [];
 const pickable = [];
 const selectable = new Map();
+const deviceMeshes = new Map();
+const modelByMesh = new Map();
 const stationMeshes = new Map();
 const visibility = { shell: true, cutaway: true, showRoof: false, isolated: false, selectedKey: 'all' };
 
@@ -128,13 +142,25 @@ function createClock(root, clips) {
   };
 }
 
-function registerMeshes() {
+function registerMeshes(asset) {
+  const deviceRoots = new Map();
+  for (const root of production.children) {
+    const name = rawName(asset, root);
+    const device = Object.entries(modelDevices).find(([, entry]) => entry.match.test(name))?.[0];
+    if (device) deviceRoots.set(root, device);
+  }
   production.traverse(mesh => {
     if (!mesh.isMesh) return;
     renderables.push(mesh);
     pickable.push(mesh);
     let parent = mesh;
     while (parent.parent !== production) parent = parent.parent;
+    const device = deviceRoots.get(parent);
+    if (device) {
+      if (!deviceMeshes.has(device)) deviceMeshes.set(device, []);
+      deviceMeshes.get(device).push(mesh);
+      modelByMesh.set(mesh, device);
+    }
     const station = Object.entries(stations).find(([, entry]) => entry.match.test(parent.name))?.[0];
     if (!station) return;
     const objects = stationMeshes.get(station) || [];
@@ -148,6 +174,12 @@ function registerMeshes() {
   for (const [key, station] of Object.entries(stations)) {
     if (stationMeshes.has(key)) $('equipment').add(new Option(station.label, key));
   }
+  const group = document.createElement('optgroup');
+  group.label = '三维设备';
+  for (const [code, device] of Object.entries(modelDevices)) {
+    if (deviceMeshes.has(code)) group.append(new Option(device.label, code));
+  }
+  $('equipment').append(group);
 }
 
 function frameOf(objects, direction = new T.Vector3(.38, .8, 1), padding = 1.06) {
@@ -258,7 +290,8 @@ function toggleState(id, state) {
 
 function applyVisibility() {
   for (const mesh of pickable) {
-    mesh.visible = !visibility.isolated || selectable.get(mesh) === selectedStation || mesh === selection;
+    mesh.visible = !visibility.isolated || selectable.get(mesh) === selectedStation
+      || modelByMesh.get(mesh) === selectedStation || mesh === selection;
   }
   updateHallVisibility(renderables, visibility);
   toggleState('shell', visibility.shell);
@@ -284,7 +317,7 @@ function home() {
 }
 
 function currentObjects() {
-  return selection ? [selection] : stationMeshes.get(selectedStation) ?? productionView();
+  return selection ? [selection] : deviceMeshes.get(selectedStation) ?? stationMeshes.get(selectedStation) ?? productionView();
 }
 
 function seek(seconds) {
@@ -428,9 +461,11 @@ function bindControls() {
     const hit = ray.intersectObjects(pickable.filter(mesh => mesh.visible), false)[0];
     if (!hit) return;
     selection = hit.object;
-    selectedStation = selectable.get(selection) ?? 'all';
+    const code = modelByMesh.get(selection);
+    selectedStation = code ?? selectable.get(selection) ?? 'all';
     $('equipment').value = selectedStation;
-    $('partName').textContent = selection.userData.CAD_Label || selection.name;
+    $('partName').textContent = code ? modelDevices[code].label : selection.userData.CAD_Label || selection.name;
+    if (visibility.isolated) applyVisibility();
   };
   renderer.domElement.ondblclick = () => { if (selection) fit([selection]); };
 }
@@ -524,7 +559,7 @@ async function init() {
   // Fan bounds are cached by prepareExhaustFans before the reviewed wall moves.
   for (const fan of exhaustFans) fan.bounds.center.copy(fan.rotors[0].part.getWorldPosition(new T.Vector3()));
   scene.add(hall, production);
-  registerMeshes();
+  registerMeshes(asset);
 
   const knownTargets = new Set();
   production.traverse(object => knownTargets.add(object.name));
@@ -545,6 +580,11 @@ async function init() {
   renderTwinModeUI();
   bindControls();
   useAnimationRange(false);
+  const requestedDevice = new URLSearchParams(location.search).get('device');
+  if (deviceMeshes.has(requestedDevice)) {
+    selectStation(requestedDevice);
+    fit(currentObjects());
+  }
   $('loading').remove();
   const assetInfo = { type: 'continuous-twin-ready', version: 'v43', clips: productionClips.length, duration, auxiliaryDuration };
   console.info('CELL_READY', JSON.stringify(assetInfo));
@@ -793,7 +833,7 @@ function renderTwinHud() {
   const stale = isSnapshotStale(snapshot, Date.now());
   $('liveSource').textContent = !twinState.connected ? '后端未连接' : (stale ? '后端已连接 · 数据超时' : '后端 /ws · MQTT 遥测');
   $('liveUpdated').textContent = snapshot.ts ? new Date(snapshot.ts).toLocaleTimeString('zh-CN', { hour12: false }) : '--';
-  const rows = hudRows(snapshot);
+  const rows = hudRows(snapshot).filter(row => row.modeled);
   const running = rows.filter(row => row.status === 'RUNNING').length;
   const abnormal = rows.filter(row => ['FAULT', 'ALARM', 'INTERLOCK'].includes(row.status)).length;
   const staleCount = rows.filter(row => row.label === '遥测超时').length;
@@ -807,8 +847,7 @@ function renderTwinHud() {
     const name = document.createElement('b');
     name.textContent = row.code;
     const meta = document.createElement('small');
-    meta.textContent = row.modeled ? row.label : `${row.label} · 无三维实体`;
-    if (!row.modeled) item.classList.add('no-model');
+    meta.textContent = row.label;
     item.append(dot, name, meta);
     list.append(item);
   }

@@ -17,7 +17,9 @@ const stage = computed(() => {
 })
 const frameUrl = computed(() => stage.value
   ? `/continuous-factory-web/v43.html?stage=${stage.value}`
-  : '/continuous-factory-web/v43.html')
+  : typeof route.query.device === 'string'
+    ? `/continuous-factory-web/v43.html?device=${encodeURIComponent(route.query.device)}`
+    : '/continuous-factory-web/v43.html')
 </script>
 
 <template>

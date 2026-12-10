@@ -97,6 +97,18 @@ body {
   pointer-events: none;
 }
 
+/* The live table and chart repaint frequently. Keep their panel backgrounds
+   without recomputing the blur behind every telemetry update. */
+#app .devices-page .panel,
+#app .devices-page .status {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+#app:has(.devices-page)::after {
+  animation: none;
+}
+
 #app .panel-head {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0));
   border-bottom: 1px solid rgba(126, 176, 204, 0.14);

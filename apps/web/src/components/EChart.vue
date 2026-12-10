@@ -51,7 +51,7 @@ watch(()=>props.option, value=>{
 },{deep:true})
 onUnmounted(()=>{disposed=true;cancelAnimationFrame(updateFrame);observer?.disconnect();chart?.off('datazoom',browseHistory);chart?.dispose()})
 </script>
-<template><div class="chart-shell"><div v-if="history" class="history-navigation"><span>{{ browsing ? '历史浏览 · 画面已固定' : '实时跟随' }}</span><small>拖动下方时间轴或图表查看前后记录</small><button type="button" :disabled="!browsing" @click="returnToLive">返回实时</button></div><div ref="host" class="chart" :style="chartStyle"></div></div></template>
+<template><div class="chart-shell"><div v-if="history" class="history-navigation"><span>{{ browsing ? '历史浏览 · 画面已固定' : '实时跟随' }}</span><small>拖动下方时间轴或图表查看前后记录</small><button v-if="browsing" type="button" @click="returnToLive">返回实时</button></div><div ref="host" class="chart" :style="chartStyle"></div></div></template>
 <style scoped>
 .chart-shell{min-width:0}.history-navigation{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 16px 2px;font-size:10px;color:#72d5e6}.history-navigation small{font-size:10px;color:#829cb1}.history-navigation button{margin-left:auto;border:1px solid #31546a;border-radius:5px;padding:5px 9px;background:#142b3e;color:#8de2f0;cursor:pointer;font-size:10px}.history-navigation button:disabled{opacity:.45;cursor:default}
 </style>
