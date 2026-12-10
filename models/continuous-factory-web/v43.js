@@ -214,9 +214,7 @@ function registerMeshes(asset) {
   $('equipment').append(group);
 }
 
-function frameOf(objects, direction = new T.Vector3(.38, .8, 1), padding = 1.06) {
-  const box = new T.Box3();
-  for (const object of objects) box.expandByObject(object);
+function frameOfBox(box, direction = new T.Vector3(.38, .8, 1), padding = 1.06) {
   if (box.isEmpty()) return null;
   const center = box.getCenter(new T.Vector3());
   const forward = direction.clone().normalize();
@@ -238,8 +236,15 @@ function frameOf(objects, direction = new T.Vector3(.38, .8, 1), padding = 1.06)
   return { target: center, position: center.clone().addScaledVector(forward, distance * padding) };
 }
 
-function fit(objects, direction) {
-  const frame = frameOf(objects, direction);
+function frameOf(objects, direction, padding) {
+  const box = new T.Box3();
+  for (const object of objects) box.expandByObject(object);
+  if (box.isEmpty()) return null;
+  return frameOfBox(box, direction, padding);
+}
+
+function fit(objects, direction, padding) {
+  const frame = frameOf(objects, direction, padding);
   if (!frame) return;
   flight = undefined;
   controls.target.copy(frame.target);
@@ -382,6 +387,47 @@ function currentObjects() {
   return selection ? [selection] : deviceMeshes.get(selectedStation) ?? stationMeshes.get(selectedStation) ?? productionView();
 }
 
+function applyCameraFrame(frame) {
+  if (!frame) return;
+  flight = undefined;
+  controls.target.copy(frame.target);
+  camera.position.copy(frame.position);
+  controls.update();
+  dirty = true;
+}
+
+const DEVICE_FOCUS_STYLE = {
+  CONVEYOR_001: { segment: true },
+  ROBOT_001: { padding: 0.55 },
+  ROBOT_002: { padding: 0.55 },
+  ROBOT_003: { padding: 0.55 },
+};
+
+/** 设备近景：输送线只取中间一段，机床取主体，机械臂贴近本体。 */
+function deviceFocusFrame(code) {
+  const meshes = deviceMeshes.get(code);
+  if (!meshes || !meshes.length) return null;
+  const style = DEVICE_FOCUS_STYLE[code] ?? {};
+  if (style.segment) {
+    const box = new T.Box3();
+    for (const mesh of meshes) box.expandByObject(mesh);
+    if (box.isEmpty()) return null;
+    const size = box.getSize(new T.Vector3());
+    const axis = size.x >= size.z ? 'x' : 'z';
+    const center = box.getCenter(new T.Vector3());
+    const half = Math.max(size[axis] / 16 / 2, 0.4);
+    const slice = box.clone();
+    slice.min[axis] = center[axis] - half;
+    slice.max[axis] = center[axis] + half;
+    return frameOfBox(slice, undefined, 0.75);
+  }
+  return frameOf(meshes, style.direction, style.padding ?? 0.65);
+}
+
+function focusSelection() {
+  applyCameraFrame(deviceFocusFrame(selectedStation) ?? frameOf(currentObjects()));
+}
+
 function seek(seconds) {
   time = T.MathUtils.clamp(seconds, 0, duration);
   mainClock?.seek(stages === auxiliaryStages ? 0 : time);
@@ -502,9 +548,9 @@ function bindControls() {
   $('equipment').onchange = () => {
     cancelFollowing();
     selectStation($('equipment').value);
-    fit(currentObjects());
+    focusSelection();
   };
-  $('focus').onclick = () => { cancelFollowing(); fit(currentObjects()); };
+  $('focus').onclick = () => { cancelFollowing(); focusSelection(); };
   $('isolate').onclick = () => {
     if (!selection && selectedStation === 'all') return;
     visibility.isolated = !visibility.isolated;
@@ -675,7 +721,7 @@ async function init() {
   const requestedDevice = new URLSearchParams(location.search).get('device');
   if (deviceMeshes.has(requestedDevice)) {
     selectStation(requestedDevice);
-    fit(currentObjects());
+    focusSelection();
   }
   $('loading').remove();
   const assetInfo = { type: 'continuous-twin-ready', version: 'v43', clips: productionClips.length, duration, auxiliaryDuration };
@@ -868,15 +914,15 @@ const twinBadges = new Map();
 
 // 每个有实体模型的设备一块状态牌（三台机械臂共用一个遥测码，但各自独立显示）。
 const TWIN_BADGE_SPECS = [
-  { key: 'FEEDER_001', code: 'FEEDER_001', label: '托盘阵列上料机', match: /^GG-ASM_AF0_ASM/, lift: 0.4 },
-  { key: 'CONVEYOR_001', code: 'CONVEYOR_001', label: '滚筒输送线（16 段）', match: /^滚筒输送线_16段/, lift: 2.8 },
-  { key: 'MOTOR_001', code: 'MOTOR_001', label: '立式铣削中心', match: /^(?:21-000|GS-260MS_)/, lift: 0.4 },
-  { key: 'ROBOT_A', code: 'ROBOT_001', label: '六轴机械臂（A·上料）', match: /^六轴机械手装配体$/, lift: 1.3 },
-  { key: 'ROBOT_C', code: 'ROBOT_001', label: '六轴机械臂（C·加工）', match: /^六轴机械手装配体003$/, lift: 1.6 },
-  { key: 'ROBOT_B', code: 'ROBOT_001', label: '六轴机械臂（B·检测）', match: /^六轴机械手装配体001$/, lift: 1.6 },
-  { key: 'VISION_001', code: 'VISION_001', label: '在线视觉复核单元', match: /^AQA-021/, lift: 0.8 },
-  { key: 'STOPPER_001', code: 'CONVEYOR_001', label: '气动挡停（近端）', match: /^GATE_STOPPER$/, lift: 0.35 },
-  { key: 'STOPPER_002', code: 'CONVEYOR_001', label: '气动挡停（视觉工位）', match: /^GATE_STOPPER_VIS$/, lift: 0.35 },
+  { key: 'FEEDER_001', code: 'FEEDER_001', label: '托盘阵列上料机', match: /^GG-ASM_AF0_ASM/, anchor: 0.72 },
+  { key: 'CONVEYOR_001', code: 'CONVEYOR_001', label: '滚筒输送线（16 段）', match: /^滚筒输送线_16段/, anchor: 0.38 },
+  { key: 'MOTOR_001', code: 'MOTOR_001', label: '立式铣削中心', match: /^(?:21-000|GS-260MS_)/, anchor: 0.66 },
+  { key: 'ROBOT_A', code: 'ROBOT_001', label: '六轴机械臂（A·上料）', match: /^六轴机械手装配体$/, anchor: 0.52 },
+  { key: 'ROBOT_C', code: 'ROBOT_001', label: '六轴机械臂（C·加工）', match: /^六轴机械手装配体003$/, anchor: 0.52 },
+  { key: 'ROBOT_B', code: 'ROBOT_001', label: '六轴机械臂（B·检测）', match: /^六轴机械手装配体001$/, anchor: 0.52 },
+  { key: 'VISION_001', code: 'VISION_001', label: '在线视觉复核单元', match: /^AQA-021/, anchor: 0.62 },
+  { key: 'STOPPER_001', code: 'CONVEYOR_001', label: '气动挡停（近端）', match: /^GATE_STOPPER$/, anchor: 0.55 },
+  { key: 'STOPPER_002', code: 'CONVEYOR_001', label: '气动挡停（视觉工位）', match: /^GATE_STOPPER_VIS$/, anchor: 0.55 },
 ];
 let showTwinBadges = true;
 
@@ -894,12 +940,18 @@ function ensureTwinBadges() {
   const layer = $('twinBadges');
   if (!layer || !production || twinBadges.size) return;
   for (const spec of TWIN_BADGE_SPECS) {
-    const [root] = findBadgeRoots(spec);
+    let roots = findBadgeRoots(spec);
+    if (spec.pick && roots.length) {
+      const picked = roots.filter(root => spec.pick.test(root.name));
+      if (picked.length) roots = picked;
+    }
+    const [root] = roots;
     if (!root) continue;
     const box = new T.Box3().setFromObject(root);
     if (box.isEmpty()) continue;
     const anchor = box.getCenter(new T.Vector3());
-    anchor.y = box.max.y + (spec.lift ?? 0.4);
+    const size = box.getSize(new T.Vector3());
+    anchor.y = box.min.y + size.y * (spec.anchor ?? 0.7);
     const el = document.createElement('div');
     el.className = 'twin-badge';
     el.hidden = true;

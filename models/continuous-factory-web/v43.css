@@ -141,7 +141,7 @@
 .live-block[hidden] { display: none; }
 
 /* 设备状态牌（2D 投影层，可自动避让重叠） */
-.twin-badges { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+.twin-badges { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .twin-badges.hidden { display: none; }
 .twin-badge { position: absolute; transform: translate(-50%, -50%); display: grid; grid-template-columns: 8px 1fr; column-gap: 7px; row-gap: 1px; align-items: center; padding: 5px 10px; max-width: 220px; background: rgba(8,20,30,.92); border: 1px solid #2f4a5c; border-left: 3px solid var(--badge, #68777e); border-radius: 5px; box-shadow: 0 4px 14px #0006; font-size: 11px; color: #e9f6fb; white-space: nowrap; }
 .twin-badge i { grid-row: 1 / span 2; width: 7px; height: 7px; border-radius: 50%; background: var(--badge, #68777e); }
