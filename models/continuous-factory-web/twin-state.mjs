@@ -85,6 +85,23 @@ export function isModeledTelemetry(code) {
   return MODELED_TELEMETRY_CODES.includes(code)
 }
 
+/** 逐设备状态（状态牌用）：遥测码 → 颜色/文案，全部来自快照。 */
+export function deviceStates(snapshot) {
+  const result = {}
+  if (!snapshot) return result
+  for (const device of snapshot.devices || []) {
+    result[device.code] = {
+      code: device.code,
+      name: device.name || device.code,
+      status: device.status,
+      stale: Boolean(device.stale),
+      color: statusColor(device.status, device.stale),
+      label: device.stale ? '遥测超时' : statusLabel(device.status),
+    }
+  }
+  return result
+}
+
 /**
  * 遥测码 → 三维工位分组。一个遥测码可以对应多个工位
  * （例如 ROBOT_001 同时代表上料、加工、检测三台机械臂）。

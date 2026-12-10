@@ -4,6 +4,7 @@ import {
   TELEMETRY_GROUPS,
   TWIN_STALE_MS,
   animationSpeedFactor,
+  deviceStates,
   groupStates,
   hudRows,
   isLineRunning,
@@ -91,6 +92,12 @@ check(feederRow.temperature === null, '缺失指标为 null')
 check(feederRow.modeled === true, '有三维实体的设备标记 modeled')
 check(isModeledTelemetry('CONVEYOR_001') === true, '输送线有三维实体')
 check(isModeledTelemetry('PACKER_001') === false, '下料单元无三维实体')
+const perDevice = deviceStates(snapshot())
+check(perDevice.CONVEYOR_001.color === '#32c78a', '逐设备状态取运行颜色')
+check(perDevice.CONVEYOR_001.label === '运行中', '逐设备状态文案正确')
+check(perDevice.FEEDER_001.name === 'FEEDER_001', '逐设备状态名称兜底为设备码')
+const staleDevice = deviceStates(snapshot({ devices: snapshot().devices.map(d => d.code === 'ROBOT_001' ? { ...d, stale: true } : d) }))
+check(staleDevice.ROBOT_001.color === '#68777e' && staleDevice.ROBOT_001.label === '遥测超时', '超时设备状态灰化')
 const withUnmodeled = hudRows(snapshot({
   devices: [...snapshot().devices, { code: 'PACKER_001', status: 'RUNNING', metrics: {}, ts: now, stale: false }],
 }))
