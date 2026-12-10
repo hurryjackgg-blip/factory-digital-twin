@@ -148,3 +148,6 @@
 .twin-badge b { font-weight: 500; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
 .twin-badge small { color: #9fb8c8; font-size: 9px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
 .embed-view .twin-badges { display: block; }
+
+/* 隐藏面板时，设备状态牌一并隐藏，保持专注查看模型 */
+.panels-hidden .twin-badges { display: none !important; }
