@@ -16,7 +16,7 @@ const keyword = ref(''), line = ref('ALL'), status = ref('ALL'), selectedCode = 
 const scope = ref('model')
 const historyLoading = ref(false), historyError = ref(''), historical = ref<HistoryPoint[]>([])
 const lastHistoryRefresh = ref<number>()
-const page = ref(1), pageSize = ref(6)
+const page = ref(1), pageSize = ref(matchMedia('(min-width: 1200px)').matches ? 8 : 6)
 const historyPanel = ref<HTMLElement>()
 const tableWrap = ref<HTMLElement>()
 let historyRequest = 0
@@ -329,8 +329,11 @@ watch(chartableKeys, keys => {
   .devices-page{align-items:stretch}
   .devices-page .data-panel{display:flex;flex-direction:column;min-width:0}
   .devices-page .filters,.devices-page .table-hint,.devices-page .device-pagination{flex-shrink:0}
-  .devices-page .table-wrap{flex:1;max-height:440px}
-  .devices-page .device-pagination{margin-top:auto}
+  .devices-page .table-wrap{flex:1;min-height:140px;max-height:none}
+  .devices-page:has(.history-panel) .table-wrap{contain:size}
+  .devices-page .data-table{height:100%}
+  .devices-page .data-table thead tr{height:36px}
+  .devices-page .data-table td{height:60px}
   .devices-page .history-panel{display:flex;flex-direction:column;min-width:0}
   .devices-page .history-body{flex:1}
   /* Override EChart's default inline height only for this desktop trend panel. */
