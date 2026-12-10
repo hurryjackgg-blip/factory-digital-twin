@@ -115,7 +115,7 @@
 .live-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 180px; overflow: auto; }
 .live-list li { display: flex; align-items: center; gap: 7px; padding: 3px 0; border-bottom: 1px solid #22384a; }
 .live-list li i { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
-.live-list li b { font: 10px Consolas, monospace; color: #cfe6ef; flex: 1; }
+.live-list li b { font: 11px 'Microsoft YaHei', sans-serif; color: #cfe6ef; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live-list li small { font-size: 9px; color: #7d9aad; white-space: nowrap; }
 
 /* 实时 / 演示 模式开关与提示条 */

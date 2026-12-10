@@ -805,9 +805,10 @@ function renderTwinHud() {
     const dot = document.createElement('i');
     dot.style.background = row.color;
     const name = document.createElement('b');
-    name.textContent = row.code;
+    name.textContent = row.name;
+    name.title = row.code;
     const meta = document.createElement('small');
-    meta.textContent = row.modeled ? row.label : `${row.label} · 无三维实体`;
+    meta.textContent = row.modeled ? `${row.code} · ${row.label}` : `${row.code} · ${row.label} · 无三维实体`;
     if (!row.modeled) item.classList.add('no-model');
     item.append(dot, name, meta);
     list.append(item);
@@ -833,7 +834,7 @@ function updateTwinBadges() {
     if (sprite.userData.key === key) continue;
     sprite.userData.key = key;
     sprite.material.map?.dispose();
-    sprite.material.map = makeBadgeTexture(state.label, state.code, state.color);
+    sprite.material.map = makeBadgeTexture(state.name, `${state.label} · ${state.deviceName}`, state.color);
     sprite.material.needsUpdate = true;
     sprite.visible = true;
     dirty = true;
