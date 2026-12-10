@@ -61,6 +61,27 @@ const $ = id => document.getElementById(id);
 const scene = new T.Scene();
 scene.background = new T.Color('#182a34');
 scene.fog = new T.Fog('#182a34', 100, 230);
+const initialTheme = new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark';
+let currentTheme = initialTheme;
+let hemisphereLight;
+let keyLight;
+
+// 白天 / 夜晚：三维场景背景、雾和灯光随主题切换；父页面通过 postMessage 同步。
+function applyTheme(name) {
+  const light = name === 'light';
+  currentTheme = light ? 'light' : 'dark';
+  document.documentElement.dataset.theme = currentTheme;
+  scene.background.set(light ? '#dfe8f0' : '#182a34');
+  scene.fog.color.set(light ? '#dfe8f0' : '#182a34');
+  if (hemisphereLight) hemisphereLight.intensity = light ? 2.4 : 1.25;
+  if (keyLight) keyLight.intensity = light ? 2.5 : 1.8;
+  if (renderer) renderer.toneMappingExposure = light ? 1.05 : 1;
+  dirty = true;
+}
+addEventListener('message', event => {
+  if (event.origin !== location.origin) return;
+  if (event.data?.type === 'twin-theme') applyTheme(event.data.theme === 'light' ? 'light' : 'dark');
+});
 const camera = new T.PerspectiveCamera(42, innerWidth / innerHeight, 0.025, 260);
 camera.position.set(20, 16, 23);
 let renderer;
@@ -582,10 +603,12 @@ async function init() {
   scene.environment = environmentTarget.texture;
   environment.dispose();
   pmrem.dispose();
-  scene.add(new T.HemisphereLight('#dce9f5', '#647b89', 1.25));
-  const light = new T.DirectionalLight('#eef7ff', 1.8);
-  light.position.set(5, 10, 8);
-  scene.add(light);
+  hemisphereLight = new T.HemisphereLight('#dce9f5', '#647b89', 1.25);
+  scene.add(hemisphereLight);
+  keyLight = new T.DirectionalLight('#eef7ff', 1.8);
+  keyLight.position.set(5, 10, 8);
+  scene.add(keyLight);
+  applyTheme(currentTheme);
 
   const loader = new GLTFLoader();
   const response = await fetch(MODEL_RELEASE + 'manifest.json', { cache: 'no-cache' });

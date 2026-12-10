@@ -1,15 +1,22 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { ArrowLeft } from '@lucide/vue'
 import { useFactoryStore } from '../stores/factory'
 import { useTwinBridge } from '../composables/useTwinBridge'
+import { theme } from '../composables/useTheme'
 
 const route = useRoute()
 const store = useFactoryStore()
 const frame = ref<HTMLIFrameElement>()
 const lineStatus = computed(() => store.lineStatus(store.selectedLine))
 useTwinBridge(frame, computed(() => store.devices), computed(() => store.connected), lineStatus)
+
+// 三维查看器是独立页面，主题通过 postMessage 同步，避免切换时重新加载模型。
+function sendTheme() {
+  frame.value?.contentWindow?.postMessage({ type: 'twin-theme', theme: theme.value }, location.origin)
+}
+watch(theme, sendTheme)
 
 const stage = computed(() => {
   const value = Number(route.query.stage)
@@ -28,6 +35,7 @@ const frameUrl = computed(() => stage.value
       ref="frame"
       class="continuous-twin__frame"
       :src="frameUrl"
+      @load="sendTheme"
       title="精密机电连续制造数字孪生"
       loading="eager"
       allowfullscreen

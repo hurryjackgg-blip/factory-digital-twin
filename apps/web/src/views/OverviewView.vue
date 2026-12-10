@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Activity, ArrowUpRight, Boxes, Gauge, ShieldCheck } from '@lucide/vue'
 import EChart from '../components/EChart.vue'
@@ -7,11 +7,16 @@ import { statusLabel, useFactoryStore } from '../stores/factory'
 import { useProductionHistory } from '../services/productionHistory'
 import { CONTINUOUS_PAGE_STAGES } from '../data/continuousFactory'
 import { useTwinBridge } from '../composables/useTwinBridge'
+import { theme } from '../composables/useTheme'
 
 const store=useFactoryStore(), history=useProductionHistory()
 const previewFrame = ref<HTMLIFrameElement>()
 const previewLineStatus = computed(() => store.lineStatus(store.selectedLine))
 useTwinBridge(previewFrame, computed(() => store.devices), computed(() => store.connected), previewLineStatus)
+function sendPreviewTheme() {
+  previewFrame.value?.contentWindow?.postMessage({ type: 'twin-theme', theme: theme.value }, location.origin)
+}
+watch(theme, sendPreviewTheme)
 const output=computed(()=>Number(store.lineMetrics(store.selectedLine).output))
 const metrics=computed(()=>[
   {label:'累计产量',value:output.value.toLocaleString(),unit:'件',note:'整线出料计数（模拟器）',icon:Boxes,color:'cyan'},
@@ -39,7 +44,7 @@ const freshness=computed(()=>{
     <section class="metric-grid overview-metrics"><article v-for="(item,index) in metrics" :key="item.label" class="metric-card" :class="item.color"><div><span class="label">{{item.label}}</span><strong>{{item.value}}<small>{{item.unit}}</small></strong><span class="metric-note">{{item.note}}</span></div><span class="metric-icon"><component :is="item.icon"/></span><span class="metric-number">0{{index+1}}</span></article></section>
     <div class="workspace-heading"><div><i class="live-dot" :class="{muted:!store.connected}"></i><h2>数字产线 · 实时现场</h2><span>LIVE PRODUCTION</span></div><span :class="['status',status]">{{statusLabel(status)}}</span></div>
     <section class="continuous-preview panel">
-      <iframe ref="previewFrame" src="/continuous-factory-web/v43.html?embed=1" title="连续制造线三维预览" loading="lazy"></iframe>
+      <iframe ref="previewFrame" src="/continuous-factory-web/v43.html?embed=1" title="连续制造线三维预览" loading="lazy" @load="sendPreviewTheme"></iframe>
       <div class="continuous-preview__label"><span>连续工艺 · 同源模型</span><b>托盘上料 → 滚筒输送 → 铣削加工 → 视觉复核</b></div>
     </section>
     <section class="process-ribbon panel"><div><span class="eyebrow">PROCESS CHAIN</span><h3>全流程工序追踪</h3></div><div class="process-stages"><RouterLink v-for="(stage,index) in stages" :key="stage.code" :to="{path:'/twin',query:{device:stage.modelCode}}"><span class="stage-index">{{String(index+1).padStart(2,'0')}}</span><span><b>{{stage.name}}</b><small>{{statusLabel(store.devices.find(item=>item.deviceCode===stage.code)?.status)}}</small></span><i :class="store.devices.find(item=>item.deviceCode===stage.code)?.status"></i></RouterLink></div></section>
