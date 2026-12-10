@@ -6,7 +6,7 @@ import { prepareExhaustFans, prepareSchemeBHall } from './hall-layout.js';
 import { fitReviewedProductionHall } from './hall-production-fit.js';
 import { prepareHallVisibility, updateHallVisibility } from './hall-visibility.js';
 import { fitInspectionStation } from './v43-inspection.js';
-import { TELEMETRY_GROUPS, groupStates, resolveTwinMode, isLineRunning, animationSpeedFactor, isSnapshotStale, hudRows } from './twin-state.mjs';
+import { TELEMETRY_GROUPS, groupStates, deviceStates, resolveTwinMode, isLineRunning, animationSpeedFactor, isSnapshotStale, hudRows } from './twin-state.mjs';
 
 const FIRST_FRAME = 1 / 24;
 const WORKPIECE_CLIP = 'PART_009-R10C05_全流程';
@@ -24,17 +24,13 @@ const stations = {
   air: { label: '气源与阀组', match: /^(?:AIR_STATION_|Valve_4|Service_Piston_)/ },
   fire: { label: '消防设施', match: /^(?:6-4消火栓|FIRE_EXTINGUISHER_|FIRE_HYDRANT_)/ },
 };
-const modelDevices = {
-  FEEDER_001: { label: '托盘阵列上料机', match: /^GG-ASM_AF0_ASM$/ },
-  CONVEYOR_001: { label: '滚筒输送线（16 段）', match: /^滚筒输送线_16段$/ },
-  CNC_001: { label: '立式铣削中心', match: /^21-000 General Assembly$/ },
-  ROBOT_001: { label: '六轴机械臂 · 上料取件（A 机）', match: /^六轴机械手装配体$/ },
-  ROBOT_002: { label: '六轴机械臂 · 加工上下料（C 机）', match: /^六轴机械手装配体\.003$/ },
-  ROBOT_003: { label: '六轴机械臂 · 检测下线（B 机）', match: /^六轴机械手装配体\.001$/ },
-  VISION_001: { label: '在线视觉复核单元', match: /^AQA-021-A01-$/ },
-  STOPPER_001: { label: '气动拦截挡停（近端）', match: /^GATE_STOPPER$/ },
-  STOPPER_002: { label: '气动拦截挡停（视觉工位）', match: /^GATE_STOPPER_VIS$/ },
-  SAFETY_001: { label: '急停柱、隔离围栏与防撞柱', match: /^(?:ESTOP_POST_00[12]$|安全 · 急停隔离围栏$|安全 · 防撞柱螺栓(?:\.\d{3})?$)/ },
+const DEVICE_OPTION_NAMES = {
+  feeder: '托盘阵列上料机',
+  conveyor: '滚筒输送线（16 段）',
+  machining: '立式铣削中心',
+  inspection: '在线视觉复核单元',
+  air: '气源与阀组',
+  fire: '消防设施',
 };
 const workpieceStages = [
   { start: 0, label: '机械臂上料', station: 'feeder' },
@@ -81,8 +77,6 @@ const viewProjection = new T.Matrix4();
 const renderables = [];
 const pickable = [];
 const selectable = new Map();
-const deviceMeshes = new Map();
-const modelByMesh = new Map();
 const stationMeshes = new Map();
 const visibility = { shell: true, cutaway: true, showRoof: false, isolated: false, selectedKey: 'all' };
 
@@ -142,25 +136,13 @@ function createClock(root, clips) {
   };
 }
 
-function registerMeshes(asset) {
-  const deviceRoots = new Map();
-  for (const root of production.children) {
-    const name = rawName(asset, root);
-    const device = Object.entries(modelDevices).find(([, entry]) => entry.match.test(name))?.[0];
-    if (device) deviceRoots.set(root, device);
-  }
+function registerMeshes() {
   production.traverse(mesh => {
     if (!mesh.isMesh) return;
     renderables.push(mesh);
     pickable.push(mesh);
     let parent = mesh;
     while (parent.parent !== production) parent = parent.parent;
-    const device = deviceRoots.get(parent);
-    if (device) {
-      if (!deviceMeshes.has(device)) deviceMeshes.set(device, []);
-      deviceMeshes.get(device).push(mesh);
-      modelByMesh.set(mesh, device);
-    }
     const station = Object.entries(stations).find(([, entry]) => entry.match.test(parent.name))?.[0];
     if (!station) return;
     const objects = stationMeshes.get(station) || [];
@@ -172,14 +154,8 @@ function registerMeshes(asset) {
     if (mesh.isMesh) renderables.push(mesh);
   });
   for (const [key, station] of Object.entries(stations)) {
-    if (stationMeshes.has(key)) $('equipment').add(new Option(station.label, key));
+    if (stationMeshes.has(key)) $('equipment').add(new Option(DEVICE_OPTION_NAMES[key] || station.label, key));
   }
-  const group = document.createElement('optgroup');
-  group.label = '三维设备';
-  for (const [code, device] of Object.entries(modelDevices)) {
-    if (deviceMeshes.has(code)) group.append(new Option(device.label, code));
-  }
-  $('equipment').append(group);
 }
 
 function frameOf(objects, direction = new T.Vector3(.38, .8, 1), padding = 1.06) {
@@ -290,8 +266,7 @@ function toggleState(id, state) {
 
 function applyVisibility() {
   for (const mesh of pickable) {
-    mesh.visible = !visibility.isolated || selectable.get(mesh) === selectedStation
-      || modelByMesh.get(mesh) === selectedStation || mesh === selection;
+    mesh.visible = !visibility.isolated || selectable.get(mesh) === selectedStation || mesh === selection;
   }
   updateHallVisibility(renderables, visibility);
   toggleState('shell', visibility.shell);
@@ -308,6 +283,34 @@ function selectStation(key) {
   selection = undefined;
   visibility.isolated = false;
   applyVisibility();
+  updateDeviceLive();
+}
+
+/** 选中设备后，在面板里显示该设备的实时状态（全部来自后端快照）。 */
+function updateDeviceLive() {
+  const box = $('deviceLive');
+  if (!box) return;
+  if (selectedStation === 'all' || twinState.devices.size === 0) {
+    box.hidden = true;
+    return;
+  }
+  const states = groupStates(twinState.snapshot, TELEMETRY_GROUPS);
+  const state = states[selectedStation];
+  if (!state) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  box.textContent = '';
+  const dot = document.createElement('i');
+  dot.style.background = state.color;
+  const text = document.createElement('span');
+  text.textContent = `状态：${state.label}`;
+  const time = document.createElement('small');
+  time.textContent = twinState.snapshot?.ts
+    ? '更新 ' + new Date(twinState.snapshot.ts).toLocaleTimeString('zh-CN', { hour12: false })
+    : '--';
+  box.append(dot, text, time);
 }
 
 function home() {
@@ -317,7 +320,7 @@ function home() {
 }
 
 function currentObjects() {
-  return selection ? [selection] : deviceMeshes.get(selectedStation) ?? stationMeshes.get(selectedStation) ?? productionView();
+  return selection ? [selection] : stationMeshes.get(selectedStation) ?? productionView();
 }
 
 function seek(seconds) {
@@ -461,11 +464,10 @@ function bindControls() {
     const hit = ray.intersectObjects(pickable.filter(mesh => mesh.visible), false)[0];
     if (!hit) return;
     selection = hit.object;
-    const code = modelByMesh.get(selection);
-    selectedStation = code ?? selectable.get(selection) ?? 'all';
+    selectedStation = selectable.get(selection) ?? 'all';
     $('equipment').value = selectedStation;
-    $('partName').textContent = code ? modelDevices[code].label : selection.userData.CAD_Label || selection.name;
-    if (visibility.isolated) applyVisibility();
+    $('partName').textContent = selection.userData.CAD_Label || selection.name;
+    updateDeviceLive();
   };
   renderer.domElement.ondblclick = () => { if (selection) fit([selection]); };
 }
@@ -500,6 +502,7 @@ function frame(now) {
   controls.update();
   updateExhaustFans(now);
   if (dirty) {
+    layoutTwinBadges();
     renderer.render(scene, camera);
     dirty = false;
   }
@@ -559,7 +562,7 @@ async function init() {
   // Fan bounds are cached by prepareExhaustFans before the reviewed wall moves.
   for (const fan of exhaustFans) fan.bounds.center.copy(fan.rotors[0].part.getWorldPosition(new T.Vector3()));
   scene.add(hall, production);
-  registerMeshes(asset);
+  registerMeshes();
 
   const knownTargets = new Set();
   production.traverse(object => knownTargets.add(object.name));
@@ -580,11 +583,6 @@ async function init() {
   renderTwinModeUI();
   bindControls();
   useAnimationRange(false);
-  const requestedDevice = new URLSearchParams(location.search).get('device');
-  if (deviceMeshes.has(requestedDevice)) {
-    selectStation(requestedDevice);
-    fit(currentObjects());
-  }
   $('loading').remove();
   const assetInfo = { type: 'continuous-twin-ready', version: 'v43', clips: productionClips.length, duration, auxiliaryDuration };
   console.info('CELL_READY', JSON.stringify(assetInfo));
@@ -773,51 +771,51 @@ addEventListener('message', event => {
 // ---------------------------------------------------------------------------
 const twinBadges = new Map();
 
-function makeBadgeTexture(label, code, color) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 320;
-  canvas.height = 88;
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = 'rgba(8,20,30,.86)';
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.roundRect(2, 2, canvas.width - 4, canvas.height - 4, 10);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(26, 34, 9, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#e9f6fb';
-  ctx.font = 'bold 26px "Microsoft YaHei", sans-serif';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, 46, 35);
-  ctx.fillStyle = 'rgba(180,205,220,.78)';
-  ctx.font = '18px Consolas, "Microsoft YaHei", sans-serif';
-  ctx.fillText(code, 46, 66);
-  const texture = new T.CanvasTexture(canvas);
-  texture.colorSpace = T.SRGBColorSpace;
-  return texture;
+// 每个有实体模型的设备一块状态牌（三台机械臂共用一个遥测码，但各自独立显示）。
+const TWIN_BADGE_SPECS = [
+  { key: 'FEEDER_001', code: 'FEEDER_001', label: '托盘阵列上料机', match: /^GG-ASM_AF0_ASM/, lift: 0.4 },
+  { key: 'CONVEYOR_001', code: 'CONVEYOR_001', label: '滚筒输送线（16 段）', match: /^滚筒输送线_16段/, lift: 2.8 },
+  { key: 'MOTOR_001', code: 'MOTOR_001', label: '立式铣削中心', match: /^(?:21-000|GS-260MS_)/, lift: 0.4 },
+  { key: 'ROBOT_A', code: 'ROBOT_001', label: '六轴机械臂（A·上料）', match: /^六轴机械手装配体$/, lift: 1.3 },
+  { key: 'ROBOT_C', code: 'ROBOT_001', label: '六轴机械臂（C·加工）', match: /^六轴机械手装配体003$/, lift: 1.6 },
+  { key: 'ROBOT_B', code: 'ROBOT_001', label: '六轴机械臂（B·检测）', match: /^六轴机械手装配体001$/, lift: 1.6 },
+  { key: 'VISION_001', code: 'VISION_001', label: '在线视觉复核单元', match: /^AQA-021/, lift: 0.8 },
+  { key: 'STOPPER_001', code: 'CONVEYOR_001', label: '气动挡停（近端）', match: /^GATE_STOPPER$/, lift: 0.35 },
+  { key: 'STOPPER_002', code: 'CONVEYOR_001', label: '气动挡停（视觉工位）', match: /^GATE_STOPPER_VIS$/, lift: 0.35 },
+];
+let showTwinBadges = true;
+
+function findBadgeRoots(spec) {
+  const direct = [];
+  const nested = [];
+  production.traverse(object => {
+    if (object.isMesh || !spec.match.test(object.name)) return;
+    (object.parent === production ? direct : nested).push(object);
+  });
+  return direct.length ? direct : nested;
 }
 
 function ensureTwinBadges() {
-  if (!production || twinBadges.size) return;
-  for (const [stationId, meshes] of stationMeshes) {
-    if (!meshes.length) continue;
-    const box = new T.Box3();
-    for (const mesh of meshes) box.expandByObject(mesh);
+  const layer = $('twinBadges');
+  if (!layer || !production || twinBadges.size) return;
+  for (const spec of TWIN_BADGE_SPECS) {
+    const [root] = findBadgeRoots(spec);
+    if (!root) continue;
+    const box = new T.Box3().setFromObject(root);
     if (box.isEmpty()) continue;
-    const center = box.getCenter(new T.Vector3());
-    const sprite = new T.Sprite(new T.SpriteMaterial({ transparent: true, depthWrite: false, sizeAttenuation: false }));
-    sprite.position.set(center.x, box.max.y + 0.45, center.z);
-    sprite.scale.set(0.2, 0.055, 1);
-    sprite.renderOrder = 6;
-    sprite.visible = false;
-    scene.add(sprite);
-    twinBadges.set(stationId, sprite);
+    const anchor = box.getCenter(new T.Vector3());
+    anchor.y = box.max.y + (spec.lift ?? 0.4);
+    const el = document.createElement('div');
+    el.className = 'twin-badge';
+    el.hidden = true;
+    const dot = document.createElement('i');
+    const name = document.createElement('b');
+    const stateText = document.createElement('small');
+    el.append(dot, name, stateText);
+    layer.append(el);
+    twinBadges.set(spec.key, { el, anchor, spec, name, stateText });
   }
+  console.info('[twin] 状态牌', [...twinBadges.keys()]);
 }
 
 /** HUD：只展示后端快照里的真实值，没有快照时整块隐藏。 */
@@ -833,7 +831,7 @@ function renderTwinHud() {
   const stale = isSnapshotStale(snapshot, Date.now());
   $('liveSource').textContent = !twinState.connected ? '后端未连接' : (stale ? '后端已连接 · 数据超时' : '后端 /ws · MQTT 遥测');
   $('liveUpdated').textContent = snapshot.ts ? new Date(snapshot.ts).toLocaleTimeString('zh-CN', { hour12: false }) : '--';
-  const rows = hudRows(snapshot).filter(row => row.modeled);
+  const rows = hudRows(snapshot);
   const running = rows.filter(row => row.status === 'RUNNING').length;
   const abnormal = rows.filter(row => ['FAULT', 'ALARM', 'INTERLOCK'].includes(row.status)).length;
   const staleCount = rows.filter(row => row.label === '遥测超时').length;
@@ -845,37 +843,71 @@ function renderTwinHud() {
     const dot = document.createElement('i');
     dot.style.background = row.color;
     const name = document.createElement('b');
-    name.textContent = row.code;
+    name.textContent = row.name;
+    name.title = row.code;
     const meta = document.createElement('small');
-    meta.textContent = row.label;
+    meta.textContent = row.modeled ? `${row.code} · ${row.label}` : `${row.code} · ${row.label} · 无三维实体`;
+    if (!row.modeled) item.classList.add('no-model');
     item.append(dot, name, meta);
     list.append(item);
   }
+  updateDeviceLive();
 }
 
 function updateTwinBadges() {
-  if (twinState.devices.size === 0) {
-    for (const sprite of twinBadges.values()) {
-      if (sprite.visible) { sprite.visible = false; dirty = true; }
-    }
-    return;
-  }
   ensureTwinBadges();
-  const states = groupStates(twinState.snapshot, TELEMETRY_GROUPS);
-  for (const [stationId, sprite] of twinBadges) {
-    const state = states[stationId];
-    if (!state) {
-      if (sprite.visible) { sprite.visible = false; dirty = true; }
+  const layer = $('twinBadges');
+  if (layer) layer.classList.toggle('hidden', !showTwinBadges);
+  const states = deviceStates(twinState.snapshot);
+  for (const entry of twinBadges.values()) {
+    const state = states[entry.spec.code];
+    if (!state || !showTwinBadges) {
+      entry.el.hidden = true;
       continue;
     }
-    const key = `${state.code}|${state.status}|${state.stale}`;
-    if (sprite.userData.key === key) continue;
-    sprite.userData.key = key;
-    sprite.material.map?.dispose();
-    sprite.material.map = makeBadgeTexture(state.label, state.code, state.color);
-    sprite.material.needsUpdate = true;
-    sprite.visible = true;
-    dirty = true;
+    entry.el.hidden = false;
+    entry.el.style.setProperty('--badge', state.color);
+    entry.name.textContent = entry.spec.label;
+    entry.stateText.textContent = `${state.label} · ${entry.spec.code}`;
+  }
+  dirty = true;
+  layoutTwinBadges();
+}
+
+/** 屏幕投影 + 矩形避让：重叠的状态牌自动上下错开，不遮挡彼此。 */
+function layoutTwinBadges() {
+  const layer = $('twinBadges');
+  if (!layer || layer.classList.contains('hidden')) return;
+  const width = innerWidth, height = innerHeight;
+  const items = [];
+  for (const entry of twinBadges.values()) {
+    const { el, anchor } = entry;
+    if (el.hidden) continue;
+    const projected = anchor.clone().project(camera);
+    if (projected.z > 1 || projected.z < -1) { el.style.opacity = '0'; continue; }
+    const x = (projected.x * .5 + .5) * width;
+    const y = (-projected.y * .5 + .5) * height;
+    if (x < -120 || x > width + 120 || y < -60 || y > height + 60) { el.style.opacity = '0'; continue; }
+    el.style.opacity = '1';
+    items.push({ el, x, y, w: el.offsetWidth || 170, h: el.offsetHeight || 26 });
+  }
+  for (let pass = 0; pass < 4; pass += 1) {
+    for (let i = 0; i < items.length; i += 1) {
+      for (let j = i + 1; j < items.length; j += 1) {
+        const a = items[i], b = items[j];
+        const minX = (a.w + b.w) / 2 + 8;
+        const minY = (a.h + b.h) / 2 + 6;
+        const dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y);
+        if (dx >= minX || dy >= minY) continue;
+        const push = (minY - dy) / 2 + 1;
+        if (b.y >= a.y) { b.y += push; a.y -= push; } else { b.y -= push; a.y += push; }
+      }
+    }
+  }
+  for (const item of items) {
+    item.y = Math.min(height - 30, Math.max(84, item.y));
+    item.el.style.left = item.x + 'px';
+    item.el.style.top = item.y + 'px';
   }
 }
 
@@ -892,6 +924,12 @@ $('liveToggle')?.addEventListener('click', () => {
   }
   renderTwinModeUI();
   renderTwinHud();
+  dirty = true;
+});
+$('badges')?.addEventListener('click', () => {
+  showTwinBadges = !showTwinBadges;
+  toggleState('badges', showTwinBadges);
+  updateTwinBadges();
   dirty = true;
 });
 renderTwinModeUI();

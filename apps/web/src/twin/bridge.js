@@ -10,6 +10,7 @@
 export const TWIN_BRIDGE_VERSION = 1
 export const TWIN_STALE_MS = 8000
 export const TWIN_MAX_HZ = 4
+export const TWIN_NAME_MAX = 40
 
 export const TWIN_METRIC_KEYS = [
   'speed', 'productCount', 'temperature', 'current', 'power', 'passRate',
@@ -38,10 +39,18 @@ export function sanitizeMetrics(metrics) {
   return out
 }
 
+export function sanitizeName(value, fallback = '') {
+  const text = String(value || '').replace(/\s+/g, ' ').trim()
+  if (!text) return String(fallback || '')
+  return text.slice(0, TWIN_NAME_MAX)
+}
+
 export function toDeviceState(device, now = Date.now()) {
   const ts = Number(device?.ts) || 0
+  const code = String(device?.code || '')
   return {
-    code: String(device?.code || ''),
+    code,
+    name: sanitizeName(device?.name, code),
     status: String(device?.status || 'OFFLINE'),
     metrics: sanitizeMetrics(device?.metrics),
     ts,

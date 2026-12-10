@@ -70,11 +70,36 @@ export const TELEMETRY_GROUPS = {
   inspection: ['VISION_001', 'ROBOT_001'],
 }
 
+/** 工位中文名（状态牌主标题）。 */
+export const STATION_NAMES = {
+  feeder: '上料工位',
+  conveyor: '输送线',
+  machining: '铣削加工',
+  inspection: '视觉检测',
+}
+
 /** 有三维实体的遥测设备码（其余设备只在 HUD 列表里标"无三维实体"）。 */
 export const MODELED_TELEMETRY_CODES = [...new Set(Object.values(TELEMETRY_GROUPS).flat())]
 
 export function isModeledTelemetry(code) {
   return MODELED_TELEMETRY_CODES.includes(code)
+}
+
+/** 逐设备状态（状态牌用）：遥测码 → 颜色/文案，全部来自快照。 */
+export function deviceStates(snapshot) {
+  const result = {}
+  if (!snapshot) return result
+  for (const device of snapshot.devices || []) {
+    result[device.code] = {
+      code: device.code,
+      name: device.name || device.code,
+      status: device.status,
+      stale: Boolean(device.stale),
+      color: statusColor(device.status, device.stale),
+      label: device.stale ? '遥测超时' : statusLabel(device.status),
+    }
+  }
+  return result
 }
 
 /**
@@ -95,6 +120,8 @@ export function groupStates(snapshot, telemetryGroups) {
     const primary = [...devices].sort((left, right) => priority.indexOf(left.status) - priority.indexOf(right.status))[0]
     result[groupId] = {
       code: primary.code,
+      name: STATION_NAMES[groupId] || groupId,
+      deviceName: primary.name || primary.code,
       status: primary.status,
       stale: Boolean(primary.stale),
       color: statusColor(primary.status, primary.stale),
@@ -119,6 +146,7 @@ export function hudRows(snapshot) {
   if (!snapshot) return []
   return (snapshot.devices || []).map(device => ({
     code: device.code,
+    name: device.name || device.code,
     status: device.status,
     modeled: isModeledTelemetry(device.code),
     label: device.stale ? '遥测超时' : statusLabel(device.status),

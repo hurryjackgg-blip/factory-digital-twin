@@ -115,7 +115,7 @@
 .live-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 180px; overflow: auto; }
 .live-list li { display: flex; align-items: center; gap: 7px; padding: 3px 0; border-bottom: 1px solid #22384a; }
 .live-list li i { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
-.live-list li b { font: 10px Consolas, monospace; color: #cfe6ef; flex: 1; }
+.live-list li b { font: 11px 'Microsoft YaHei', sans-serif; color: #cfe6ef; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live-list li small { font-size: 9px; color: #7d9aad; white-space: nowrap; }
 
 /* 实时 / 演示 模式开关与提示条 */
@@ -130,3 +130,24 @@
 .live-banner { position: absolute; top: 68px; left: 0; right: 0; z-index: 3; padding: 7px 26px; font-size: 11px; text-align: center; color: #f2c66d; background: rgba(231, 175, 77, .12); border-bottom: 1px solid rgba(231, 175, 77, .35); }
 .live-banner[data-mode="offline"] { color: #ffb3b7; background: rgba(224, 75, 82, .12); border-bottom-color: rgba(224, 75, 82, .35); }
 .live-list li.no-model { opacity: .62; }
+
+/* 选中设备后的实时状态行 */
+.device-live { display: flex; align-items: center; gap: 7px; margin-top: 9px; padding: 7px 9px; border: 1px solid #2c4354; border-radius: 4px; background: #10202d; font-size: 10px; color: #cfe6ef; }
+.device-live i { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.device-live span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.device-live small { color: #7d9aad; font-size: 9px; white-space: nowrap; }
+
+.device-live[hidden] { display: none; }
+.live-block[hidden] { display: none; }
+
+/* 设备状态牌（2D 投影层，可自动避让重叠） */
+.twin-badges { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+.twin-badges.hidden { display: none; }
+.twin-badge { position: absolute; transform: translate(-50%, -50%); display: grid; grid-template-columns: 8px 1fr; column-gap: 7px; row-gap: 1px; align-items: center; padding: 5px 10px; max-width: 220px; background: rgba(8,20,30,.92); border: 1px solid #2f4a5c; border-left: 3px solid var(--badge, #68777e); border-radius: 5px; box-shadow: 0 4px 14px #0006; font-size: 11px; color: #e9f6fb; white-space: nowrap; }
+.twin-badge i { grid-row: 1 / span 2; width: 7px; height: 7px; border-radius: 50%; background: var(--badge, #68777e); }
+.twin-badge b { font-weight: 500; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+.twin-badge small { color: #9fb8c8; font-size: 9px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+.embed-view .twin-badges { display: block; }
+
+/* 隐藏面板时，设备状态牌一并隐藏，保持专注查看模型 */
+.panels-hidden .twin-badges { display: none !important; }

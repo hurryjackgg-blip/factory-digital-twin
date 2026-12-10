@@ -6,6 +6,7 @@ import {
   buildTwinSnapshot,
   isValidSnapshot,
   sanitizeMetrics,
+  sanitizeName,
   shouldPublish,
   summarizeDevices,
   toDeviceState,
@@ -47,6 +48,10 @@ const snapshot = buildTwinSnapshot({
 check(snapshot.v === TWIN_BRIDGE_VERSION, '快照带协议版本号')
 check(snapshot.devices.length === 1, '丢弃没有设备码的条目')
 check(snapshot.devices[0].code === 'FEEDER_001', '保留设备码')
+check(snapshot.devices[0].name === 'FEEDER_001', '没有名称时用设备码兜底')
+const named = buildTwinSnapshot({ now: 2000, devices: [{ code: 'MOTOR_001', name: '立式铣削中心', status: 'RUNNING', ts: 1900 }] })
+check(named.devices[0].name === '立式铣削中心', '携带中文设备名')
+check(sanitizeName('x'.repeat(80)).length === 40, '超长名称截断到 40 字')
 check(isValidSnapshot(snapshot) === true, '合法快照通过校验')
 check(isValidSnapshot({ v: 999, devices: [], connected: true }) === false, '版本不符不通过校验')
 check(isValidSnapshot(null) === false, 'null 不通过校验')

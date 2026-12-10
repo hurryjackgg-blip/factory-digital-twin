@@ -4,6 +4,7 @@ import {
   TELEMETRY_GROUPS,
   TWIN_STALE_MS,
   animationSpeedFactor,
+  deviceStates,
   groupStates,
   hudRows,
   isLineRunning,
@@ -52,6 +53,10 @@ check(isLineRunning(snapshot({ connected: false }), now) === false, '断连时�
 console.log('== 工位状态映射 ==')
 const states = groupStates(snapshot(), TELEMETRY_GROUPS)
 check(Object.keys(states).length === 4, '四个工位都有状态')
+check(states.feeder.name === '上料工位', '工位显示中文名')
+check(states.feeder.deviceName === 'FEEDER_001', '设备名为空时用设备码兜底')
+const namedStates = groupStates(snapshot({ devices: snapshot().devices.map(d => ({ ...d, name: '托盘阵列上料机' })) }), TELEMETRY_GROUPS)
+check(namedStates.feeder.deviceName === '托盘阵列上料机', '工位状态携带设备中文名')
 check(states.feeder.code === 'ROBOT_001' || states.feeder.code === 'FEEDER_001', '上料工位取 FEEDER/ROBOT 之一')
 check(states.feeder.status === 'RUNNING', '上料工位运行')
 check(states.conveyor.label === '运行中', '输送工位文案正确')
@@ -82,10 +87,17 @@ const rows = hudRows(snapshot())
 check(rows.length === 5, 'HUD 覆盖所有设备')
 const feederRow = rows.find(row => row.code === 'FEEDER_001')
 check(feederRow.productCount === 1067, '产量取后端值')
+check(feederRow.name === 'FEEDER_001', 'HUD 行携带名称（无名称时用码）')
 check(feederRow.temperature === null, '缺失指标为 null')
 check(feederRow.modeled === true, '有三维实体的设备标记 modeled')
 check(isModeledTelemetry('CONVEYOR_001') === true, '输送线有三维实体')
 check(isModeledTelemetry('PACKER_001') === false, '下料单元无三维实体')
+const perDevice = deviceStates(snapshot())
+check(perDevice.CONVEYOR_001.color === '#32c78a', '逐设备状态取运行颜色')
+check(perDevice.CONVEYOR_001.label === '运行中', '逐设备状态文案正确')
+check(perDevice.FEEDER_001.name === 'FEEDER_001', '逐设备状态名称兜底为设备码')
+const staleDevice = deviceStates(snapshot({ devices: snapshot().devices.map(d => d.code === 'ROBOT_001' ? { ...d, stale: true } : d) }))
+check(staleDevice.ROBOT_001.color === '#68777e' && staleDevice.ROBOT_001.label === '遥测超时', '超时设备状态灰化')
 const withUnmodeled = hudRows(snapshot({
   devices: [...snapshot().devices, { code: 'PACKER_001', status: 'RUNNING', metrics: {}, ts: now, stale: false }],
 }))

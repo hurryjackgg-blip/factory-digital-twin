@@ -14,6 +14,7 @@ import { buildTwinSnapshot, shouldPublish, type TwinSnapshot } from '../twin/bri
 
 export type TwinBridgeDevice = {
   deviceCode: string
+  deviceName?: string
   status: string
   timestamp?: string
   metrics?: Record<string, unknown>
@@ -38,6 +39,7 @@ export function useTwinBridge(
     return buildTwinSnapshot({
       devices: devices.value.map(device => ({
         code: device.deviceCode,
+        name: device.deviceName,
         status: device.status,
         metrics: device.metrics || {},
         ts: Date.parse(device.timestamp || '') || 0,
