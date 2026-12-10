@@ -48,6 +48,7 @@
     <button type="button" id="home">全景</button>
     <button type="button" id="top">俯视</button>
     <button type="button" id="follow" aria-pressed="false" title="相机跟随当前工序自动构图，播放时随工序切换">工序跟随</button>
+    <button type="button" id="vision" title="跳到视觉检测工位并播放检测动画">视觉检测</button>
     <button type="button" id="hallView">整厂</button>
     <button type="button" id="badges" class="active" aria-pressed="true" title="显示/隐藏设备状态牌（避免遮挡视线）">状态牌</button>
     <button type="button" id="cutaway" class="active" aria-pressed="true">剖开</button>
@@ -55,6 +56,16 @@
     <button type="button" id="shell" class="active" aria-pressed="true">厂房</button>
     <button type="button" id="wire" aria-pressed="false">线框</button>
   </nav>
+  <section class="vision-hud" id="visionHud" hidden aria-label="视觉检测实时读数">
+    <div class="vision-head"><i></i><b>VISION-001</b><small>在线视觉检测</small></div>
+    <canvas id="visionFeed" width="264" height="132"></canvas>
+    <div class="vision-result"><b id="visionState" data-state="hold">检测中</b><span id="visionScore">—</span></div>
+    <dl class="vision-metrics">
+      <div><dt>检测项目</dt><dd>尺寸 / 外观 / 装配</dd></div>
+      <div><dt>检测节拍</dt><dd id="visionCycle">—</dd></div>
+      <div><dt>缺陷数</dt><dd id="visionDefects">—</dd></div>
+    </dl>
+  </section>
   <div class="canvas-hint">左键旋转 · 右键平移 · 滚轮缩放 · 双击聚焦</div>
   <section class="process panel" aria-label="动画时间轴">
     <div class="process-head"><strong id="phaseLabel">工序动画</strong><output id="cycleTime" for="timeline">0.0 s</output></div>

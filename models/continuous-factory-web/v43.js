@@ -6,10 +6,12 @@ import { prepareExhaustFans, prepareSchemeBHall } from './hall-layout.js';
 import { fitReviewedProductionHall } from './hall-production-fit.js';
 import { prepareHallVisibility, updateHallVisibility } from './hall-visibility.js';
 import { fitInspectionStation } from './v43-inspection.js';
+import { createVisionScan } from './v43-vision-scan.js';
 import { TELEMETRY_GROUPS, groupStates, deviceStates, resolveTwinMode, isLineRunning, animationSpeedFactor, isSnapshotStale, hudRows } from './twin-state.mjs';
 
 const FIRST_FRAME = 1 / 24;
 const WORKPIECE_CLIP = 'PART_009-R10C05_全流程';
+const WORKPIECE_OBJECT = 'Workpiece_·_料盘件_009-R10C05';
 const MODEL_RELEASE = './releases/v43/';
 const HALL_MODEL = './factory-hall-active.glb?v=5d58f61c';
 const REAR_WALL_MODEL = './hall-back-fan-opening.glb';
@@ -80,6 +82,7 @@ let stageIndex = -1;
 let stageButtons = [];
 let following = false;
 let flight;
+let vision;
 let mainClock;
 let auxiliaryClock;
 let exhaustFans = [];
@@ -362,6 +365,7 @@ function seek(seconds) {
   time = T.MathUtils.clamp(seconds, 0, duration);
   mainClock?.seek(stages === auxiliaryStages ? 0 : time);
   auxiliaryClock?.seek(time);
+  vision?.update(time, stages !== auxiliaryStages);
   $('timeline').value = time;
   $('timelineTrack').style.setProperty('--progress', time / duration * 100 + '%');
   $('cycleTime').textContent = time.toFixed(1) + ' / ' + duration.toFixed(1) + ' s';
@@ -433,6 +437,21 @@ function bindControls() {
   $('brandHome').onclick = event => { event.preventDefault(); cancelFollowing(); home(); };
   $('top').onclick = () => { cancelFollowing(); fit(currentObjects(), new T.Vector3(0, 1, .001)); };
   $('follow').onclick = () => setFollowing(!following);
+  // 视觉检测：跳到工件进入检测工位前，拉近取景并播放检测动画。
+  $('vision').onclick = () => {
+    cancelFollowing();
+    const index = stages.findIndex(stage => stage.station === 'inspection');
+    if (index < 0) return;
+    const stage = stages[index];
+    const range = vision?.findWindow(stage.start, Math.min(stage.start + 22, duration));
+    const start = range ? Math.max(stage.start, range.start - .8) : stage.start;
+    selectStation('inspection');
+    seek(start);
+    setRunning(true);
+    const frame = vision ? vision.demoView() : null;
+    if (frame) flyTo(frame);
+    else fit(currentObjects());
+  };
   $('hallView').onclick = () => {
     cancelFollowing();
     selectStation('all');
@@ -600,6 +619,16 @@ async function init() {
   for (const fan of exhaustFans) fan.bounds.center.copy(fan.rotors[0].part.getWorldPosition(new T.Vector3()));
   scene.add(hall, production);
   registerMeshes(asset);
+  vision = createVisionScan(T, {
+    production,
+    sample: seconds => {
+      mainClock?.seek(T.MathUtils.clamp(seconds, 0, processDuration));
+      const workpieceObject = production.getObjectByName(WORKPIECE_OBJECT);
+      if (!workpieceObject) return null;
+      workpieceObject.updateWorldMatrix(true, false);
+      return workpieceObject.getWorldPosition(new T.Vector3());
+    },
+  });
 
   const knownTargets = new Set();
   production.traverse(object => knownTargets.add(object.name));
@@ -644,6 +673,7 @@ async function init() {
     mainClock.dispose();
     auxiliaryClock.dispose();
     controls.dispose();
+    vision?.dispose();
     const textures = new Set();
     const materials = new Set();
     const geometries = new Set();

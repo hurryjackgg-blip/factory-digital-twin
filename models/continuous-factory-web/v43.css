@@ -151,3 +151,110 @@
 
 /* 隐藏面板时，设备状态牌一并隐藏，保持专注查看模型 */
 .panels-hidden .twin-badges { display: none !important; }
+
+/* 视觉检测读数面板（检测窗口内显示） */
+.vision-hud {
+  position: absolute;
+  top: 104px;
+  left: 24px;
+  width: 296px;
+  padding: 13px 14px 12px;
+  background: var(--bg);
+  border: 1px solid #385261a6;
+  border-radius: 8px;
+  box-shadow: 0 8px 30px #08121a21;
+  backdrop-filter: blur(10px);
+  z-index: 2;
+}
+
+.vision-hud[hidden] {
+  display: none;
+}
+
+.vision-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: .04em;
+}
+
+.vision-head i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 9px #60dab266;
+}
+
+.vision-head b {
+  font: 600 12px Consolas, monospace;
+  color: #9bf1d7;
+}
+
+.vision-head small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+#visionFeed {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 10px 0 9px;
+  border: 1px solid #2f4c5a;
+  border-radius: 5px;
+  background: #08161f;
+}
+
+.vision-result {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.vision-result b {
+  font-size: 15px;
+  font-weight: 500;
+  color: #ffd27a;
+}
+
+.vision-result b[data-state="pass"] {
+  color: #7dffc4;
+}
+
+.vision-result span {
+  font: 13px Consolas, monospace;
+  color: #a8bcc8;
+}
+
+.vision-metrics {
+  margin: 9px 0 0;
+  font-size: 10px;
+}
+
+.vision-metrics > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.vision-metrics dt {
+  color: var(--muted);
+}
+
+.vision-metrics dd {
+  margin: 0;
+  color: #b9d6de;
+}
+
+.panels-hidden .vision-hud {
+  display: none !important;
+}
+
+@media (max-width: 700px) {
+  .vision-hud {
+    display: none;
+  }
+}
