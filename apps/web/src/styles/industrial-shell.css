@@ -1,0 +1,160 @@
+/* Shared application chrome. */
+#app:has(> .shell)::after { display: none; }
+
+.shell {
+  --chrome-start: #13233b;
+  --chrome-end: #0b1425;
+  --chrome-rail: #102641;
+  --chrome-rail-end: #0b1425;
+  --chrome-active: #1b404f;
+  --chrome-accent: #7aeee3;
+  --chrome-ink: #edf5ff;
+  --chrome-muted: #a4bad3;
+  --chrome-line: #36516f;
+  --chrome-tile: #172b45;
+  --chrome-hover: #233d57;
+  --chrome-good: #86edc0;
+  --chrome-waiting: #ffcd77;
+  --deck-start: #112744;
+  --deck-end: #0a1527;
+  --deck-grid: #789fce19;
+  background: var(--deck-end);
+}
+
+html[data-theme="light"] .shell {
+  --chrome-start: #143370;
+  --chrome-end: #102553;
+  --chrome-rail: #204995;
+  --chrome-rail-end: #10234f;
+  --chrome-active: #315bab;
+  --chrome-accent: #badfff;
+  --chrome-ink: #f4f8ff;
+  --chrome-muted: #bfd1ef;
+  --chrome-line: #4569a7;
+  --chrome-tile: #214482;
+  --chrome-hover: #2a5196;
+  --chrome-good: #9cf1cf;
+  --chrome-waiting: #ffdf9b;
+  --deck-start: #c1d6f0;
+  --deck-end: #dce7f6;
+  --deck-grid: #3a679820;
+}
+
+html[data-theme] .shell .sidebar {
+  color: var(--chrome-ink);
+  border-color: var(--chrome-line);
+  background: linear-gradient(157deg, var(--chrome-rail), var(--chrome-rail-end) 79%);
+  box-shadow: 9px 0 23px -16px #071b36b3;
+  backdrop-filter: none;
+}
+html[data-theme] .shell .sidebar::before {
+  inset: 0 0 auto;
+  height: 270px;
+  opacity: .3;
+  background:
+    radial-gradient(circle, var(--chrome-accent) .8px, transparent 1.3px) 50% 0 / 17px 17px;
+  mask-image: linear-gradient(#000, transparent);
+}
+html[data-theme] .shell .logo,
+html[data-theme] .shell .sidebar-foot { border-color: var(--chrome-line); }
+html[data-theme] .shell .logo > span,
+html[data-theme] .shell .user > span {
+  flex: none;
+  color: var(--chrome-accent);
+  background: var(--chrome-tile);
+  border: 1px solid var(--chrome-line);
+  border-radius: 6px;
+}
+html[data-theme] .shell .logo b,
+html[data-theme] .shell .head-left h2,
+html[data-theme] .shell .user b,
+html[data-theme] .shell .header-clock b { color: var(--chrome-ink); }
+html[data-theme] .shell .logo small,
+html[data-theme] .shell .nav-section,
+html[data-theme] .shell .connection,
+html[data-theme] .shell .user small,
+html[data-theme] .shell .header-clock small,
+html[data-theme] .shell .head-left .breadcrumbs > span { color: var(--chrome-muted); }
+
+html[data-theme] .shell .sidebar nav { min-height: 0; overflow-y: auto; }
+html[data-theme] .shell .sidebar nav a { color: var(--chrome-muted); }
+html[data-theme] .shell .sidebar nav a:hover { color: var(--chrome-ink); background: var(--chrome-hover); border-color: var(--chrome-line); transform: none; }
+html[data-theme] .shell .sidebar nav a.router-link-active {
+  color: var(--chrome-ink);
+  background: var(--chrome-active);
+  border-color: var(--chrome-line);
+  box-shadow: inset 3px 0 var(--chrome-accent);
+}
+html[data-theme] #app .sidebar-line {
+  background: var(--chrome-tile);
+  border-color: var(--chrome-line);
+  color: var(--chrome-ink);
+  box-shadow: none;
+}
+html[data-theme] #app .sidebar-line > b { color: var(--chrome-ink); margin-top: 0; }
+html[data-theme] #app .sidebar-line small,
+html[data-theme] #app .sidebar-line small > span { color: var(--chrome-muted); }
+html[data-theme] .shell .sidebar-foot button,
+html[data-theme] .shell .mobile-close { color: var(--chrome-muted); }
+html[data-theme] .shell .connection i.online,
+html[data-theme] .shell .sidebar-line i.online { background: var(--chrome-good); }
+
+.shell .content-shell {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 79% 0%, var(--deck-start), transparent 70%) 0 0 / 100% 760px no-repeat,
+    linear-gradient(var(--deck-grid) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, var(--deck-grid) 1px, transparent 1px) 0 0 / 32px 32px,
+    var(--deck-end);
+}
+html[data-theme] .shell .app-header {
+  border-color: var(--chrome-line);
+  background: linear-gradient(103deg, var(--chrome-start), var(--chrome-end) 74%);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+html[data-theme] .shell .head-left h2 { font-size: 13px; font-weight: 650; }
+html[data-theme] .shell .header-icon,
+html[data-theme] .shell .menu {
+  background: var(--chrome-tile);
+  border-color: var(--chrome-line);
+  color: var(--chrome-muted);
+}
+html[data-theme] .shell .header-icon:hover,
+html[data-theme] .shell .menu:hover {
+  background: var(--chrome-hover);
+  border-color: var(--chrome-accent);
+  color: var(--chrome-ink);
+}
+html[data-theme] .shell .theme-toggle { color: var(--chrome-accent); }
+html[data-theme] .shell .divider { border-color: var(--chrome-line); }
+
+html[data-theme] .shell .system-strip {
+  min-height: 33px;
+  height: auto;
+  padding-block: 5px;
+  background: var(--chrome-tile);
+  border-color: var(--chrome-line);
+  color: var(--chrome-ink);
+  backdrop-filter: none;
+}
+html[data-theme] .shell .system-strip b { color: var(--chrome-good); }
+html[data-theme] .shell .system-strip b.waiting { color: var(--chrome-waiting); }
+html[data-theme] .shell .system-strip svg,
+html[data-theme] .shell .system-strip .strip-process,
+html[data-theme] .shell .strip-split { color: var(--chrome-muted); }
+
+.shell :is(.sidebar, .app-header) :is(button, a):focus-visible {
+  outline: 2px solid var(--chrome-accent);
+  outline-offset: 2px;
+}
+
+.shell .system-strip .strip-process { margin-left: auto; font-size: 10px; }
+
+@media (max-width: 800px) {
+  .shell .system-strip .strip-process { display: none; }
+}
+
+@media (max-width: 460px) {
+  .shell .breadcrumbs > span { display: none; }
+}
