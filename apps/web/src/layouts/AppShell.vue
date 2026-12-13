@@ -4,6 +4,7 @@ import { useRoute, useRouter, RouterLink, RouterView } from 'vue-router'
 import { Activity, AlertTriangle, ArrowLeft, BarChart3, Bell, Boxes, ChevronLeft, ChevronRight, Factory, Gauge, Menu, MonitorCog, Moon, ShieldAlert, Sun, UserRound, X } from '@lucide/vue'
 import { useFactoryStore } from '../stores/factory'
 import { useTheme } from '../composables/useTheme'
+import { CONTINUOUS_LINE } from '../data/continuousFactory'
 
 const route = useRoute(), router = useRouter(), store = useFactoryStore()
 const { isLight, toggleTheme } = useTheme()
@@ -41,13 +42,13 @@ function goBack(){ if (window.history.length > 1) router.back(); else router.rep
     <aside class="sidebar" :class="{ open: mobileOpen }">
       <div class="logo"><span><Factory /></span><div><b>恒智数字工厂</b><small>HENGZHI · DIGITAL TWIN</small></div><button class="mobile-close" title="关闭导航" @click="mobileOpen=false"><X /></button></div>
       <nav><template v-for="(item,index) in nav" :key="item.to"><p v-if="index===0||index===4" class="nav-section">{{ index===0?'生产运营':'运行保障' }}</p><RouterLink :to="item.to" :title="item.label" @click="mobileOpen=false"><component :is="item.icon" class="icon"/><span>{{ item.label }}</span></RouterLink></template></nav>
-      <div class="sidebar-line"><span class="eyebrow">CONNECTED PRODUCTION</span><b>精密机电连续制造线</b><small><i :class="{online:fresh}"></i>{{fresh?'设备数据持续接入':'等待设备数据'}}<span>{{store.devices.length}} 台</span></small></div>
+      <div class="sidebar-line"><b>精密机电连续制造线</b><small><i :class="{online:fresh}"></i>{{fresh?'设备数据持续接入':'等待设备数据'}}<span>{{store.devices.length}} 台</span></small></div>
       <div class="sidebar-foot"><div class="connection"><i :class="{ online: store.connected }"></i><span>{{ store.connected ? '实时链路正常' : '正在重新连接' }}</span></div><button title="收起导航" @click="collapsed=!collapsed"><ChevronRight v-if="collapsed"/><ChevronLeft v-else/></button></div>
     </aside>
     <div v-if="mobileOpen" class="scrim" @click="mobileOpen=false"></div>
     <section class="content-shell">
 <header class="app-header"><div class="head-left"><button class="menu" title="打开导航" @click="mobileOpen=true"><Menu/></button><div class="breadcrumbs"><span>{{groupName}}</span><span class="breadcrumb-slash">/</span><h2>{{ title }}</h2></div></div><div class="head-actions"><div class="header-clock"><b>{{timeText}}</b><small>{{dateText}}</small></div><button class="header-icon theme-toggle" :title="isLight?'切换到夜间模式':'切换到白天模式'" :aria-label="isLight?'切换到夜间模式':'切换到白天模式'" :aria-pressed="isLight" @click="toggleTheme"><Sun v-if="isLight"/><Moon v-else/></button><RouterLink to="/alarms" class="header-icon" title="告警通知"><Bell/><i v-if="store.alarms.length">{{ store.alarms.length }}</i></RouterLink><span class="divider"></span><RouterLink to="/profile" class="user" title="打开个人中心"><span><UserRound/></span><div><b>{{ displayName }}</b><small>{{ roleName }}</small></div></RouterLink><button class="header-icon" title="返回上一级" @click="goBack"><ArrowLeft/></button></div></header>
-      <div class="system-strip"><span><Activity/> {{ store.currentLine.name }}</span><span class="strip-split">/</span><b :class="{waiting:!fresh}">{{fresh?'设备遥测在线':store.connected?'总线已连接 · 等待设备遥测':'正在连接实时总线'}}</b><time>工序协同 · 托盘上料 → 滚筒输送 → 铣削加工 → 视觉复核</time></div>
+      <div class="system-strip"><span><Activity/> {{ store.currentLine.name }}</span><span class="strip-split">/</span><b :class="{waiting:!fresh}">{{fresh?'设备遥测在线':store.connected?'总线已连接 · 等待设备遥测':'正在连接实时总线'}}</b><span class="strip-process">{{ CONTINUOUS_LINE.process }}</span></div>
       <div v-if="store.usingFallback" class="fallback-banner"><AlertTriangle/><span><b>后端未连接</b> · 当前显示的是占位设备（非真实遥测），产线状态不可信</span><button type="button" :disabled="retrying" @click="retryBackend">{{ retrying ? '重试中…' : '重试' }}</button></div>
       <RouterView />
     </section>

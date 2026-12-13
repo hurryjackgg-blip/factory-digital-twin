@@ -151,10 +151,10 @@ def run(*, settings: Settings | None = None, catalog: Catalog | None = None,
     ticks = 0
     try:
         while not stop.is_set():
-            now = time.monotonic()
-            dt = max(0.0, now - previous_tick)
-            previous_tick = now
             with state_lock:
+                now = time.monotonic()
+                dt = max(0.0, now - previous_tick)
+                previous_tick = now
                 batch = build_telemetry_batch(catalog=catalog, states=states, now=now, dt=dt,
                                               elapsed=now - started_at, rng=rng, line_codes=line_codes,
                                               qos=config.qos_telemetry)

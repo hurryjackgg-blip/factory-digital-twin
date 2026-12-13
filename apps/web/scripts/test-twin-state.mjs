@@ -10,6 +10,7 @@ import {
   isLineRunning,
   isModeledTelemetry,
   isSnapshotStale,
+  productionClock,
   resolveTwinMode,
   statusColor,
   statusLabel,
@@ -49,6 +50,19 @@ console.log('== 线体运行判定 ==')
 check(isLineRunning(snapshot(), now) === true, 'RUNNING + 有效快照 = 运行')
 check(isLineRunning(snapshot({ lineStatus: 'STOPPED' }), now) === false, 'STOPPED 不运行')
 check(isLineRunning(snapshot({ connected: false }), now) === false, '断连时不算运行')
+
+console.log('== 三维生产时钟 ==')
+const production = snapshot()
+const conveyor = production.devices.find(device => device.code === 'CONVEYOR_001')
+conveyor.metrics.runSeconds = 79
+check(productionClock(production, now + 500)?.seconds === 79.5, '运行时间跨过一轮模型节拍继续累加')
+conveyor.status = 'STOPPED'
+check(productionClock(production, now + 500)?.seconds === 79, '停机时使用设备上报的停机时刻')
+check(productionClock(production, now + 500)?.running === false, '单台输送线停机不会被汇总运行状态覆盖')
+conveyor.status = 'RUNNING'
+conveyor.metrics.mode = 'MANUAL'
+check(productionClock(production, now + 500)?.running === false, '手动点动不会推动整线工序')
+check(productionClock(production, now + TWIN_STALE_MS + 1) === null, '遥测超时停止外推')
 
 console.log('== 工位状态映射 ==')
 const states = groupStates(snapshot(), TELEMETRY_GROUPS)

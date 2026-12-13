@@ -7,6 +7,7 @@ import './styles/element-theme.css'
 import './styles/operations.css'
 import './styles/frost.css'
 import './styles/theme-light.css'
+import './styles/industrial-shell.css'
 import { installUiMotion } from './effects/uiMotion'
 import './composables/useTheme'
 

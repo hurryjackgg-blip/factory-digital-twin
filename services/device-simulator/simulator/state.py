@@ -99,6 +99,8 @@ class LineState:
     manual_stage: int = 0
     manual_cycle_count: int = 0
     product_count: float = 0.0
+    run_seconds: float = 0.0
+    run_clock_at: float | None = None
     overheat_active: bool = False
     overheat_started_at: float | None = None
     safety_event: str | None = None
@@ -137,6 +139,13 @@ def is_auto_running(state: LineState) -> bool:
     """自动联动是否正在出料：自动模式 + 已启动 + 无故障 + 无联锁 + 主电源正常。"""
     return (state.mode == MODE_AUTO and state.running and not state.device_faults
             and not state.interlock and state.main_power)
+
+
+def update_run_clock(state: LineState, now: float, initial_dt: float = 0.0) -> None:
+    previous = state.run_clock_at
+    if is_auto_running(state):
+        state.run_seconds += max(0.0, initial_dt if previous is None else now - previous)
+    state.run_clock_at = now
 
 
 def expire_jog(state: LineState, now: float) -> str | None:
@@ -249,6 +258,7 @@ def _apply_jog(state: LineState, line: LineSpec, device_code: str, *, now: float
 def apply_command(line: LineSpec, state: LineState, device_code: str, command: str, *,
                   now: float, duration_ms: int | None = None) -> CommandOutcome:
     """执行一条指令并更新状态，返回可回执的执行结果。"""
+    update_run_clock(state, now)
     normalized = "" if command is None else str(command).strip().upper()
     device_code = "" if device_code is None else str(device_code)
     outcome = _dispatch(line, state, device_code, normalized, now=now, duration_ms=duration_ms)

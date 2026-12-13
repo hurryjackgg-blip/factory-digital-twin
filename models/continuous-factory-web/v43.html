@@ -10,12 +10,18 @@
   <script type="importmap">
     {"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}
   </script>
-  <script>if (new URLSearchParams(location.search).get('embed') === '1') document.documentElement.classList.add('embed-view')</script>
+  <script>
+    if (new URLSearchParams(location.search).get('embed') === '1') {
+      document.documentElement.classList.add('embed-view');
+    } else if (window.self === window.top) {
+      document.documentElement.classList.add('standalone-view');
+    }
+  </script>
 </head>
 <body>
   <header>
     <a class="brand" id="brandHome" href="#viewport"><span class="mark">M</span><span>MOTORWORKS <small>精密机电制造车间</small></span></a>
-    <div class="header-right"><button type="button" id="liveToggle" class="live-toggle" data-mode="demo" title="点击切换：实时数据 / 演示动画"><i></i><b id="liveModeText">演示动画</b></button><span class="source">v43 模型</span><span class="status"><i></i><b id="systemState">待载入</b></span></div>
+    <div class="header-right"><span id="liveIndicator" class="live-toggle" data-mode="offline"><i></i><b id="liveModeText">等待实时数据</b></span><span class="source">v43 模型</span><span class="status"><i></i><b id="systemState">待载入</b></span></div>
   </header>
   <div class="live-banner" id="liveBanner" hidden></div>
   <div id="loading" role="status">
@@ -25,69 +31,99 @@
     <div class="loadbar"><span id="loadbar"></span></div>
     <button id="retryModel" type="button" hidden>重新加载</button>
   </div>
+  <a class="viewer-back" href="/overview">← 返回系统总览</a>
   <button id="togglePanels" class="panel-toggle" type="button" aria-pressed="false" title="隐藏信息面板和操作工具">隐藏面板</button>
   <main id="viewport" aria-label="三维工厂产线"></main>
   <div class="twin-badges" id="twinBadges" aria-hidden="true"></div>
-  <aside class="inspector panel" id="inspector">
-    <div class="title-row"><h2>设备与工位</h2><button type="button" class="plain" id="togglePanel" aria-label="收起设备面板" aria-expanded="true">−</button></div>
-    <label for="equipment">设备</label>
-    <select id="equipment" disabled><option value="all">产线全景</option></select>
-    <div class="device-live" id="deviceLive" hidden></div>
-    <div class="live-block" id="liveBlock" hidden>
-      <div class="live-row"><span>数据来源</span><b id="liveSource">--</b></div>
-      <div class="live-row"><span>最后更新</span><b id="liveUpdated">--</b></div>
-      <div class="live-row"><span>设备概览</span><b id="liveSummary">--</b></div>
-      <ul class="live-list" id="liveList"></ul>
+  <aside class="inspector panel" id="inspector" aria-labelledby="inspectorTitle">
+    <div class="title-row inspector-heading">
+      <h2 id="inspectorTitle">设备与工位</h2>
+      <button type="button" class="plain" id="togglePanel" aria-label="收起设备面板" aria-controls="inspectorBody" aria-expanded="true">−</button>
     </div>
-    <div id="equipmentDetails">
-      <dl><div><dt>选中零件</dt><dd id="partName">未选择</dd></div></dl>
-      <div class="button-grid"><button type="button" id="focus">聚焦设备</button><button type="button" id="isolate" aria-pressed="false">隔离查看</button></div>
+    <div class="inspector-body" id="inspectorBody">
+      <div class="inspector-switch" role="group" aria-label="面板内容">
+        <button type="button" id="showEquipmentList" aria-pressed="true" aria-controls="equipmentList">设备列表</button>
+        <button type="button" id="showEquipmentInfo" aria-pressed="false" aria-controls="equipmentInfo">设备信息</button>
+      </div>
+      <div class="inspector-scroll">
+        <div id="equipmentList" class="equipment-list" aria-label="选择设备"></div>
+        <div id="equipmentInfo" hidden>
+          <section class="inspector-section" aria-labelledby="inspectedEquipment">
+            <h3 id="inspectedEquipment">整线概览</h3>
+            <div class="device-live" id="deviceLive" hidden></div>
+            <dl class="inspector-facts">
+              <div><dt>模型网格</dt><dd id="equipmentMeshCount">—</dd></div>
+              <div><dt>选中零件</dt><dd id="partName">未选择</dd></div>
+            </dl>
+          </section>
+          <section class="inspector-section live-block" id="liveBlock" aria-labelledby="liveHeading" hidden>
+            <h3 id="liveHeading">设备遥测</h3>
+            <div class="live-row"><span>数据来源</span><b id="liveSource">—</b></div>
+            <div class="live-row"><span>最后更新</span><b id="liveUpdated">—</b></div>
+            <div class="live-row"><span>设备概览</span><b id="liveSummary">—</b></div>
+            <ul class="live-list" id="liveList"></ul>
+          </section>
+        </div>
+      </div>
+    </div>
+    <div class="inspector-actions" id="inspectorActions" role="group" aria-label="模型操作">
+      <div class="inspector-selection"><span>当前选择</span><b id="equipmentSelection">整线全景</b></div>
+      <div class="button-grid">
+        <button type="button" id="focus" disabled>聚焦设备</button>
+        <button type="button" id="isolate" aria-pressed="false" disabled>隔离查看</button>
+        <button type="button" id="restoreVisibility" hidden>显示全部</button>
+      </div>
     </div>
   </aside>
   <nav class="viewbar" aria-label="视图工具">
     <button type="button" id="home">全景</button>
     <button type="button" id="top">俯视</button>
-    <button type="button" id="follow" aria-pressed="false" title="相机跟随当前工序自动构图，播放时随工序切换">工序跟随</button>
-    <button type="button" id="vision" title="跳到视觉检测工位并播放检测动画">视觉检测</button>
+    <button type="button" id="follow" aria-pressed="false" title="相机跟随当前工序自动构图">工序跟随</button>
+    <button type="button" id="vision" disabled aria-controls="visionHud" aria-expanded="false">视觉检测</button>
     <button type="button" id="hallView">整厂</button>
-    <button type="button" id="badges" class="active" aria-pressed="true" title="显示/隐藏设备状态牌（避免遮挡视线）">状态牌</button>
+    <button type="button" id="badges" class="active" aria-pressed="true" aria-label="设备状态牌" aria-controls="twinBadges">隐藏状态牌</button>
     <button type="button" id="cutaway" class="active" aria-pressed="true">剖开</button>
     <button type="button" id="roof" aria-pressed="false">屋面</button>
     <button type="button" id="shell" class="active" aria-pressed="true">厂房</button>
     <button type="button" id="wire" aria-pressed="false">线框</button>
   </nav>
-  <section class="vision-hud" id="visionHud" hidden aria-label="视觉检测实时读数">
-    <div class="vision-head"><i></i><b>VISION-001</b><small>在线视觉检测</small></div>
-    <canvas id="visionFeed" width="264" height="132"></canvas>
-    <div class="vision-result"><b id="visionState" data-state="hold">检测中</b><span id="visionScore">—</span></div>
+  <section class="vision-hud" id="visionHud" hidden aria-label="视觉检测读数">
+    <div class="vision-head"><i></i><b>视觉检测</b><small id="visionSource">跟随实时产线</small><button type="button" id="closeVision" aria-label="关闭视觉检测面板">×</button></div>
+    <canvas id="visionFeed" width="264" height="132" aria-label="工件扫描模拟画面"></canvas>
+    <div class="vision-result"><b id="visionState" data-state="hold">等待工件进入</b><span id="visionScore">—</span></div>
     <dl class="vision-metrics">
       <div><dt>检测项目</dt><dd>尺寸 / 外观 / 装配</dd></div>
       <div><dt>检测节拍</dt><dd id="visionCycle">—</dd></div>
       <div><dt>缺陷数</dt><dd id="visionDefects">—</dd></div>
     </dl>
+    <a id="visionModeLink" href="/twin?demo=1" target="_top">查看扫描演示 ↗</a>
   </section>
   <div class="canvas-hint">左键旋转 · 右键平移 · 滚轮缩放 · 双击聚焦</div>
-  <section class="process panel" aria-label="动画时间轴">
-    <div class="process-head"><strong id="phaseLabel">工序动画</strong><output id="cycleTime" for="timeline">0.0 s</output></div>
+  <section class="process panel" aria-label="生产工序进度">
+    <div class="process-head"><strong id="phaseLabel">当前工序</strong><output id="cycleTime" for="timeline">0.0 s</output></div>
     <div class="steps" id="processSteps"></div>
     <div id="timelineTrack">
       <div id="timelineTicks" aria-hidden="true"></div>
-      <input id="timeline" type="range" min="0" max="1" step="any" value="0" aria-label="动画时间" disabled>
+      <input id="timeline" type="range" min="0" max="1" step="any" value="0" aria-label="工序进度" disabled>
     </div>
     <div class="control-row">
-      <button id="play" type="button" class="primary" disabled>播放动画</button>
+      <button id="play" type="button" class="primary" disabled>启动整线</button>
       <button id="step" type="button" disabled>下一工序</button>
       <button id="reset" type="button" disabled>复位</button>
-      <label class="speed-label">速度
+      <label class="speed-label demo-control">速度
         <select id="speed">
           <option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
         </select>
       </label>
-      <label class="speed-label">动画
+      <label class="speed-label demo-control">工序视图
         <select id="animationRange" disabled>
           <option value="process">主流程</option><option value="auxiliary">辅助设备</option>
         </select>
       </label>
+      <div class="warehouse-status" id="warehouseStatus" hidden aria-label="成品仓库模拟状态">
+        <b id="warehousePhase">托盘集料</b><span>出料盘 <strong id="warehouseFill">—</strong> 件</span><span>备盘 <strong id="warehouseReserves">—</strong> 盘<span id="warehouseReservePhase"></span></span><span>模拟在库 <strong id="warehouseStock">—</strong> 盘</span><span>累计入库 <strong id="warehouseReceived">—</strong> 盘</span><span>模拟出库 <strong id="warehouseDispatched">—</strong> 盘</span>
+      </div>
+      <span id="lineCommandFeedback" class="line-command-feedback" role="status"></span>
     </div>
   </section>
   <script type="module" src="./viewer-panels.js"></script>

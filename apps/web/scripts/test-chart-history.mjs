@@ -16,7 +16,7 @@ let mount, unmount, nextFrame = 0, chartDisposed = false
 const props = reactive({ history: true, option: { __height: 280, animation: false, grid: { bottom: 36 }, xAxis: { type: 'category', data: ['10:00', '10:01', '10:02', '10:03'] }, yAxis: { type: 'value' }, series: [{ id: 'speed', type: 'line', data: [1, 2, 3, 4] }] } })
 const chart = { setOption: value => calls.push(value), on: (event, fn) => handlers.set(event, fn), off: event => handlers.delete(event), resize() {}, dispose() { chartDisposed = true } }
 globalThis.__historyTest = {
-  computed, ref, watch, onMounted: fn => { mount = fn }, onUnmounted: fn => { unmount = fn },
+  computed, ref, watch, theme: ref('dark'), onMounted: fn => { mount = fn }, onUnmounted: fn => { unmount = fn },
   echarts: { use() {}, init: () => chart }, defineProps: () => props,
   BarChart: {}, LineChart: {}, PieChart: {}, DataZoomComponent: {}, GridComponent: {}, LegendComponent: {}, TitleComponent: {}, TooltipComponent: {}, CanvasRenderer: {},
 }
@@ -28,7 +28,7 @@ const flush = () => { for (const [id, fn] of frames) { frames.delete(id); fn() }
 const scope = effectScope()
 let component
 await scope.run(async () => {
-  component = await import(`data:text/javascript;base64,${Buffer.from(`const { computed, ref, watch, onMounted, onUnmounted, echarts, defineProps, BarChart, LineChart, PieChart, DataZoomComponent, GridComponent, LegendComponent, TitleComponent, TooltipComponent, CanvasRenderer } = globalThis.__historyTest;\n${js}\nexport { returnToLive, browsing };`).toString('base64')}`)
+  component = await import(`data:text/javascript;base64,${Buffer.from(`const { computed, ref, watch, theme, onMounted, onUnmounted, echarts, defineProps, BarChart, LineChart, PieChart, DataZoomComponent, GridComponent, LegendComponent, TitleComponent, TooltipComponent, CanvasRenderer } = globalThis.__historyTest;\n${js}\nexport { returnToLive, browsing };`).toString('base64')}`)
 })
 mount()
 assert.equal(calls[0].animation, false, 'Explicitly disabled animation must stay disabled')

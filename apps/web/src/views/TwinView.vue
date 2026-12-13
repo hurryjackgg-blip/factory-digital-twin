@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { ArrowLeft } from '@lucide/vue'
 import { useFactoryStore } from '../stores/factory'
 import { useTwinBridge } from '../composables/useTwinBridge'
 import { theme } from '../composables/useTheme'
+import { commandErrorMessage } from '../services/api'
 
 const route = useRoute()
 const store = useFactoryStore()
@@ -18,15 +19,59 @@ function sendTheme() {
 }
 watch(theme, sendTheme)
 
+let commandInFlight = false
+let commandAwaitingState: { command: 'START' | 'STOP'; requestId: number; sentAt: number; target: Window } | undefined
+watch(() => store.lastCommandAck(store.selectedLine), ack => {
+  const pending = commandAwaitingState
+  if (!pending || Date.now() - pending.sentAt > 10000 || !ack || ack.accepted || ack.command !== pending.command ||
+      !(Date.parse(ack.timestamp) >= pending.sentAt)) return
+  pending.target.postMessage({
+    type: 'twin-line-command-result', requestId: pending.requestId, error: ack.reason || '设备拒绝了整线指令',
+  }, location.origin)
+  commandAwaitingState = undefined
+})
+
+async function onLineCommand(event: MessageEvent) {
+  if (event.origin !== location.origin || event.source !== frame.value?.contentWindow) return
+  const { type, command, requestId } = event.data ?? {}
+  if (type !== 'twin-line-command' || (command !== 'START' && command !== 'STOP') ||
+      !Number.isSafeInteger(requestId) || !event.source) return
+
+  const target = event.source as Window
+  const respond = (error = '') => target.postMessage({ type: 'twin-line-command-result', requestId, error }, location.origin)
+  if (commandInFlight || !store.connected) {
+    respond(commandInFlight ? '正在处理上一条整线指令' : '实时数据未连接')
+    return
+  }
+  commandInFlight = true
+  commandAwaitingState = { command, requestId, sentAt: Date.now(), target }
+  try {
+    await store.command(store.selectedLine, command)
+  } catch (error) {
+    commandAwaitingState = undefined
+    respond(commandErrorMessage(error, '整线指令发送失败'))
+  } finally {
+    commandInFlight = false
+  }
+}
+onMounted(() => window.addEventListener('message', onLineCommand))
+onBeforeUnmount(() => window.removeEventListener('message', onLineCommand))
+
 const stage = computed(() => {
   const value = Number(route.query.stage)
   return Number.isInteger(value) && value > 0 ? value : 0
 })
-const frameUrl = computed(() => stage.value
-  ? `/continuous-factory-web/v43.html?stage=${stage.value}`
-  : typeof route.query.device === 'string'
-    ? `/continuous-factory-web/v43.html?device=${encodeURIComponent(route.query.device)}`
-    : '/continuous-factory-web/v43.html')
+const frameUrl = computed(() => {
+  const base = '/continuous-factory-web/v43.html'
+  if (route.query.demo === '1') {
+    const requested = route.query.device
+    const device = requested === 'AMR_001' || requested === 'TRAY_LIFT_001' ? requested : 'VISION_001'
+    return base + '?demo=1&device=' + device
+  }
+  if (stage.value) return base + '?stage=' + stage.value
+  if (typeof route.query.device === 'string') return base + '?device=' + encodeURIComponent(route.query.device)
+  return base
+})
 </script>
 
 <template>

@@ -62,6 +62,25 @@ export function isLineRunning(snapshot, now = Date.now()) {
   return snapshot.lineStatus === 'RUNNING'
 }
 
+export function productionClock(snapshot, now = Date.now()) {
+  const conveyor = snapshot?.devices?.find(device => device.code === 'CONVEYOR_001');
+  if (!conveyor || conveyor.stale || isSnapshotStale(snapshot, now) ||
+      conveyor.status === 'OFFLINE' || !conveyor.ts || now - conveyor.ts > TWIN_STALE_MS) return null;
+
+  const seconds = conveyor.metrics?.runSeconds;
+  const status = ['FAULT', 'INTERLOCK'].includes(snapshot.lineStatus) ? snapshot.lineStatus : conveyor.status;
+  const automatic = (conveyor.metrics?.mode ?? 'AUTO') === 'AUTO';
+  const running = status === 'RUNNING' && automatic;
+  return {
+    status,
+    automatic,
+    running,
+    seconds: Number.isFinite(seconds) && seconds >= 0
+      ? seconds + (running ? Math.max(0, now - conveyor.ts) / 1000 : 0)
+      : null,
+  };
+}
+
 /** 遥测码 → 三维工位分组的固定映射（与 v43.js 的 stations 键对应）。 */
 export const TELEMETRY_GROUPS = {
   feeder: ['FEEDER_001', 'ROBOT_001'],

@@ -100,6 +100,24 @@ def test_stopped_line_reports_stopped_devices(run_batch, make_states, payload_fo
     assert payload_for(batch, "MOTOR_001")["metrics"]["current"] == 0
 
 
+def test_run_clock_freezes_at_stop_and_resumes_from_the_same_position(run_batch, make_states, payload_for, line_001):
+    states = make_states()
+    state = states["LINE_001"]
+
+    def clock_at(now, dt):
+        return payload_for(run_batch(states, now=now, dt=dt), "CONVEYOR_001")["metrics"]["runSeconds"]
+
+    assert clock_at(NOW, 0) == 0
+    assert clock_at(NOW + 80, 80) == 80
+    apply_command(line_001, state, "CONVEYOR_001", "STOP", now=NOW + 80.4)
+    assert clock_at(NOW + 81, 1) == 80.4
+    assert clock_at(NOW + 90, 9) == 80.4
+    apply_command(line_001, state, "CONVEYOR_001", "START", now=NOW + 90.6)
+    assert clock_at(NOW + 91, 1) == 80.8
+    apply_command(line_001, state, "CONVEYOR_001", "FIRE", now=NOW + 91.2)
+    assert clock_at(NOW + 92, 1) == 81
+
+
 def test_faulted_device_is_marked_and_peers_stop(run_batch, make_states, payload_for, line_001):
     states = make_states(("LINE_001",))
     apply_command(line_001, states["LINE_001"], "MOTOR_001", "INJECT_FAULT", now=NOW)

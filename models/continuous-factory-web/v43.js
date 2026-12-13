@@ -1,17 +1,18 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { prepareExhaustFans, prepareSchemeBHall } from './hall-layout.js';
 import { fitReviewedProductionHall } from './hall-production-fit.js';
 import { prepareHallVisibility, updateHallVisibility } from './hall-visibility.js';
 import { fitInspectionStation } from './v43-inspection.js';
 import { createVisionScan } from './v43-vision-scan.js';
-import { TELEMETRY_GROUPS, groupStates, deviceStates, resolveTwinMode, isLineRunning, animationSpeedFactor, isSnapshotStale, hudRows } from './twin-state.mjs';
+import { BATCH_SIZE, createWarehouse, openWarehouseRoom, warehouseCycle, WAREHOUSE_CAPACITY, RESERVE_CAPACITY } from './warehouse-motion.js';
+import { TELEMETRY_GROUPS, groupStates, deviceStates, productionClock, isSnapshotStale, statusLabel, hudRows } from './twin-state.mjs';
 
 const FIRST_FRAME = 1 / 24;
 const WORKPIECE_CLIP = 'PART_009-R10C05_全流程';
-const WORKPIECE_OBJECT = 'Workpiece_·_料盘件_009-R10C05';
 const MODEL_RELEASE = './releases/v43/';
 const HALL_MODEL = './factory-hall-active.glb?v=5d58f61c';
 const REAR_WALL_MODEL = './hall-back-fan-opening.glb';
@@ -22,17 +23,10 @@ const stations = {
   feeder: { label: '机械臂上料', match: /^(?:六轴机械手装配体$|TRAY_|GG-ASM_AF0_ASM)/ },
   conveyor: { label: '主线输送', match: /^滚筒输送线_16段/ },
   machining: { label: '夹持与机床加工', match: /^(?:六轴机械手装配体003|GS-260MS_|FIX_|DOOR_Pivot|21-)/ },
+  warehouse: { label: '成品搬运入库', match: /^(?:AMR_001|TRAY_LIFT_001|WAREHOUSE_001)$/ },
   inspection: { label: '视觉检测与出料', match: /^(?:六轴机械手装配体001|AQA-021|GATE_STOPPER_VIS|VIS_SCAN_LINE)/ },
   air: { label: '气源与阀组', match: /^(?:AIR_STATION_|Valve_4|Service_Piston_)/ },
   fire: { label: '消防设施', match: /^(?:6-4消火栓|FIRE_EXTINGUISHER_|FIRE_HYDRANT_)/ },
-};
-const DEVICE_OPTION_NAMES = {
-  feeder: '托盘阵列上料机',
-  conveyor: '滚筒输送线（16 段）',
-  machining: '立式铣削中心',
-  inspection: '在线视觉复核单元',
-  air: '气源与阀组',
-  fire: '消防设施',
 };
 const modelDevices = {
   FEEDER_001: { telemetry: 'FEEDER_001', label: '托盘阵列上料机', match: /^GG-ASM_AF0_ASM$/ },
@@ -44,9 +38,18 @@ const modelDevices = {
   VISION_001: { telemetry: 'VISION_001', label: '在线视觉复核单元', match: /^AQA-021-A01-$/ },
   STOPPER_001: { label: '气动拦截挡停（近端）', match: /^GATE_STOPPER$/ },
   STOPPER_002: { label: '气动拦截挡停（视觉工位）', match: /^GATE_STOPPER_VIS$/ },
+  AMR_001: { label: '成品搬运机器人' },
+  TRAY_LIFT_001: { label: '空盘升降架' },
+  WAREHOUSE_001: { label: '成品仓库' },
   SAFETY_001: { label: '急停柱、隔离围栏与防撞柱', match: /^(?:ESTOP_POST_00[12]$|安全 · 急停隔离围栏$|安全 · 防撞柱螺栓(?:\.\d{3})?$)/ },
 };
-const workpieceStages = [
+const equipmentGroups = [
+  { label: '生产设备', keys: ['FEEDER_001', 'CONVEYOR_001', 'CNC_001', 'VISION_001'] },
+  { label: '机械臂', keys: ['ROBOT_001', 'ROBOT_002', 'ROBOT_003'] },
+  { label: '成品物流', keys: ['AMR_001', 'TRAY_LIFT_001', 'WAREHOUSE_001'] },
+  { label: '辅助与安全设施', keys: ['STOPPER_001', 'STOPPER_002', 'air', 'SAFETY_001', 'fire'] },
+];
+const productionStages = [
   { start: 0, label: '机械臂上料', station: 'feeder' },
   { start: 6, label: '滚筒输送', station: 'conveyor' },
   { start: 13.75, label: '取件与加工', station: 'machining' },
@@ -55,11 +58,15 @@ const workpieceStages = [
 ];
 
 const auxiliaryStages = [{ start: 0, label: '气源与辅助设备', station: 'air' }];
+let workpieceStages = productionStages;
 let stages = workpieceStages;
 
 const $ = id => document.getElementById(id);
+const overviewPreview = document.documentElement.classList.contains('embed-view');
+const monitorPreview = overviewPreview && new URLSearchParams(location.search).get('monitor') === '1';
+if (monitorPreview) document.documentElement.classList.add('monitor-preview');
 const scene = new T.Scene();
-scene.background = new T.Color('#182a34');
+scene.background = overviewPreview ? null : new T.Color('#182a34');
 scene.fog = new T.Fog('#182a34', 100, 230);
 const initialTheme = new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark';
 let currentTheme = initialTheme;
@@ -71,7 +78,7 @@ function applyTheme(name) {
   const light = name === 'light';
   currentTheme = light ? 'light' : 'dark';
   document.documentElement.dataset.theme = currentTheme;
-  scene.background.set(light ? '#dfe8f0' : '#182a34');
+  scene.background?.set(light ? '#dfe8f0' : '#182a34');
   scene.fog.color.set(light ? '#dfe8f0' : '#182a34');
   if (hemisphereLight) hemisphereLight.intensity = light ? 2.4 : 1.25;
   if (keyLight) keyLight.intensity = light ? 2.5 : 1.8;
@@ -80,6 +87,20 @@ function applyTheme(name) {
 }
 addEventListener('message', event => {
   if (event.origin !== location.origin) return;
+  if (monitorPreview && event.source === parent && event.data?.type === 'twin-overview-focus' && controlsEnabled) {
+    const { device } = event.data;
+    if (device === undefined) home();
+    else if (device === 'VISION_001') focusVision();
+    else if (deviceMeshes.has(device)) {
+      vision?.setOpen(false);
+      selectStation(device);
+      const frame = device === 'AMR_001' || device === 'WAREHOUSE_001' || device === 'TRAY_LIFT_001'
+        ? deviceFocusFrame(device) : frameOf(deviceMeshes.get(device), new T.Vector3(.28, .66, 1), 1.12);
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) applyCameraFrame(frame);
+      else flyTo(frame);
+    }
+    return;
+  }
   if (event.data?.type === 'twin-theme') applyTheme(event.data.theme === 'light' ? 'light' : 'dark');
 });
 const camera = new T.PerspectiveCamera(42, innerWidth / innerHeight, 0.025, 260);
@@ -92,9 +113,15 @@ let running = false;
 let speed = 1;
 let time = 0;
 let processDuration = 0;
+let demoRuntime = 0;
+let warehouse;
+let warehouseReadout;
+let warehouseReadoutKey;
+let trackingWarehouse = false;
 let auxiliaryDuration = 0;
 let duration = 0;
 let lastFrame;
+let publishedCycle = '';
 let frameId;
 let dirty = true;
 let selection;
@@ -116,6 +143,7 @@ const selectable = new Map();
 const deviceMeshes = new Map();
 const modelByMesh = new Map();
 const stationMeshes = new Map();
+const equipmentButtons = new Map();
 const visibility = { shell: true, cutaway: true, showRoof: false, isolated: false, selectedKey: 'all' };
 
 function showError(error) {
@@ -146,8 +174,47 @@ function prepareProduction(asset, hallAsset) {
       root.removeFromParent();
     }
   }
+  // The overview deck has its own footprint. Keep the full workshop markings
+  // in the dedicated workbench, where their extent is visible.
+  if (monitorPreview) {
+    for (const root of [...asset.scene.children]) {
+      if (/^(?:人员疏散通道|人行导向|通道边线|地坪切缝)/.test(rawName(asset, root))) root.removeFromParent();
+    }
+  }
   // The current hall carries the reviewed symmetric fire fixtures. Legacy
   // hydrants and extinguishers are excluded above to avoid duplicate equipment.
+}
+
+function fitMachiningArm(asset) {
+  const arm = asset.scene.children.find(root => modelDevices.ROBOT_002.match.test(rawName(asset, root)));
+  const elbow = arm?.getObjectByName('RIG_C_ELBOW');
+  const forearm = elbow?.children.find(node => rawName(asset, node) === 'CHX3_J3_FOREARM.002');
+  if (!forearm) return;
+
+  // These bearings fit the forearm's rotary flange in the exported CAD pose.
+  // Keeping them on the boom makes them leave the flange as the elbow rotates.
+  const [outerBearing, innerBearing] = ['CHX-3轴承1-1.002', 'CHX-3轴承1-2.002']
+    .map(name => elbow.parent.children.find(node => rawName(asset, node) === name));
+  if (!outerBearing || !innerBearing) return;
+  forearm.attach(outerBearing);
+  forearm.attach(innerBearing);
+
+  // Seat the outer bearing farther inside the flange to clear the linkage
+  // at full elbow travel. Use the bearing centers to preserve coaxiality.
+  const shaftAxis = innerBearing.position.clone().sub(outerBearing.position).normalize();
+  outerBearing.position.addScaledVector(shaftAxis, .03);
+}
+
+function retimePickupStopper(clips) {
+  const clip = clips.find(candidate => candidate.name === 'GATE_Blade动作');
+  const track = clip?.tracks.find(candidate => candidate.name === 'GATE_Blade.position');
+  if (track?.times.length !== 6 || Math.abs(track.times[3] - 430 / 24) > .001 ||
+      Math.abs(track.times[4] - 448 / 24) > .001) return;
+
+  // Keep the stop for the arriving part. Lower the blade before the fingers
+  // reach it, preserving the exported easing and the rest of the timeline.
+  track.times[3] -= 2.5;
+  track.times[4] -= 2.5;
 }
 
 function createClock(root, clips) {
@@ -178,7 +245,7 @@ function registerMeshes(asset) {
   const deviceRoots = new Map();
   for (const root of production.children) {
     const name = rawName(asset, root);
-    const device = Object.entries(modelDevices).find(([, entry]) => entry.match.test(name))?.[0];
+    const device = Object.entries(modelDevices).find(([, entry]) => entry.match?.test(name))?.[0];
     if (device) deviceRoots.set(root, device);
   }
   production.traverse(mesh => {
@@ -203,15 +270,42 @@ function registerMeshes(asset) {
   hall.traverse(mesh => {
     if (mesh.isMesh) renderables.push(mesh);
   });
-  for (const [key, station] of Object.entries(stations)) {
-    if (stationMeshes.has(key)) $('equipment').add(new Option(DEVICE_OPTION_NAMES[key] || station.label, key));
+}
+
+function equipmentName(key) {
+  return modelDevices[key]?.label ?? stations[key]?.label ?? '整线全景';
+}
+
+function renderEquipmentList() {
+  function createButton(key) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'equipment-choice';
+    button.setAttribute('aria-pressed', String(key === selectedStation));
+    button.textContent = equipmentName(key);
+    button.onclick = () => {
+      cancelFollowing();
+      if (key === 'all') home();
+      else {
+        selectStation(key);
+        focusSelection();
+      }
+    };
+    equipmentButtons.set(key, button);
+    return button;
   }
-  const group = document.createElement('optgroup');
-  group.label = '三维设备';
-  for (const [code, device] of Object.entries(modelDevices)) {
-    if (deviceMeshes.has(code)) group.append(new Option(device.label, code));
+
+  const list = $('equipmentList');
+  list.append(createButton('all'));
+  for (const { label, keys } of equipmentGroups) {
+    const available = keys.filter(key => deviceMeshes.has(key) || stationMeshes.has(key));
+    if (!available.length) continue;
+    const group = document.createElement('section');
+    const title = document.createElement('h3');
+    title.textContent = label;
+    group.append(title, ...available.map(createButton));
+    list.append(group);
   }
-  $('equipment').append(group);
 }
 
 function frameOfBox(box, direction = new T.Vector3(.38, .8, 1), padding = 1.06) {
@@ -317,7 +411,7 @@ function cancelFollowing() {
 }
 
 function productionView() {
-  return ['feeder', 'conveyor', 'machining', 'inspection'].flatMap(key => stationMeshes.get(key) ?? []);
+  return ['feeder', 'conveyor', 'machining', 'inspection', 'warehouse'].flatMap(key => stationMeshes.get(key) ?? []);
 }
 
 function toggleState(id, state) {
@@ -331,20 +425,43 @@ function applyVisibility() {
       || modelByMesh.get(mesh) === selectedStation || mesh === selection;
   }
   updateHallVisibility(renderables, visibility);
+  if (warehouse) {
+    warehouse.layout.walls.visible = !visibility.isolated && (visibility.shell || monitorPreview);
+    warehouse.layout.panels.visible = !visibility.isolated && visibility.shell && !visibility.cutaway;
+    warehouse.dock.visible = !visibility.isolated || selectedStation === 'AMR_001' || selectedStation === 'TRAY_LIFT_001';
+    warehouse.robot.visible = !visibility.isolated || selectedStation === 'AMR_001';
+    warehouse.storage.visible = !visibility.isolated || selectedStation === 'WAREHOUSE_001';
+    warehouse.setPartVisibility(!visibility.isolated || selectedStation === 'AMR_001');
+  }
   toggleState('shell', visibility.shell);
   toggleState('roof', visibility.showRoof);
   toggleState('cutaway', visibility.cutaway);
   toggleState('isolate', visibility.isolated);
+  $('isolate').disabled = selectedStation === 'all' && !selection;
+  $('restoreVisibility').hidden = !visibility.isolated;
+  $('isolate').textContent = visibility.isolated ? '退出隔离' : '隔离查看';
   dirty = true;
 }
 
+function updateEquipmentDetails() {
+  const name = equipmentName(selectedStation);
+  for (const [key, button] of equipmentButtons) {
+    button.setAttribute('aria-pressed', String(key === selectedStation));
+  }
+  const meshes = deviceMeshes.get(selectedStation) ?? stationMeshes.get(selectedStation) ?? pickable;
+  $('equipmentSelection').textContent = name;
+  $('inspectedEquipment').textContent = selectedStation === 'all' ? '整线概览' : name;
+  $('equipmentMeshCount').textContent = meshes.length.toLocaleString('zh-CN');
+  $('partName').textContent = selection?.userData.CAD_Label || selection?.name || '未选择';
+}
+
 function selectStation(key) {
+  if (key !== 'AMR_001') trackingWarehouse = false;
   selectedStation = key;
-  $('equipment').value = key;
-  $('partName').textContent = '未选择';
   selection = undefined;
   visibility.isolated = false;
   applyVisibility();
+  updateEquipmentDetails();
   updateDeviceLive();
 }
 
@@ -377,9 +494,121 @@ function updateDeviceLive() {
   box.append(dot, text, time);
 }
 
+const previewDevices = ['FEEDER_001', 'CONVEYOR_001', 'CNC_001', 'ROBOT_001', 'ROBOT_002', 'ROBOT_003', 'VISION_001', 'AMR_001', 'WAREHOUSE_001'];
+
+function previewEquipment() {
+  return previewDevices.flatMap(code => deviceMeshes.get(code) ?? []);
+}
+
+// Collapse the static CAD parts into one mesh per material. The STEP assembly
+// keeps individual components, while all eight bays reuse these render meshes.
+function batchRackGeometry(rack) {
+  rack.updateMatrixWorld(true);
+  const byMaterial = new Map();
+  rack.traverse(object => {
+    if (!object.isMesh) return;
+    const geometry = object.geometry.index ? object.geometry.toNonIndexed() : object.geometry.clone();
+    geometry.applyMatrix4(object.matrixWorld);
+    const group = byMaterial.get(object.material) ?? [];
+    group.push(geometry);
+    byMaterial.set(object.material, group);
+  });
+  const result = new T.Group();
+  for (const [material, geometries] of byMaterial) {
+    const merged = mergeGeometries(geometries);
+    if (merged) {
+      result.add(new T.Mesh(merged, material));
+      geometries.forEach(geometry => geometry.dispose());
+    } else {
+      for (const geometry of geometries) result.add(new T.Mesh(geometry, material));
+    }
+  }
+  const sourceGeometries = new Set();
+  rack.traverse(object => { if (object.isMesh) sourceGeometries.add(object.geometry); });
+  sourceGeometries.forEach(geometry => geometry.dispose());
+  return result;
+}
+
+function installWarehouse([robotAsset, rackAsset]) {
+  const part = production.getObjectByName('Workpiece_·_料盘件_009-R10C05');
+  const floor = hall.getObjectByName('floor_slab');
+  const trayPieces = ['TRAY_Plate', 'TRAY_Lip0', 'TRAY_Lip1', 'TRAY_Lip2', 'TRAY_Lip3', 'TRAY_Tag']
+    .map(name => production.getObjectByName(name));
+  if (!part || !floor || trayPieces.some(piece => !piece)) return;
+  const layout = openWarehouseRoom(T, hall);
+  if (!layout) return;
+  const removed = new Set([...trayPieces, layout.originalWall, layout.originalRoom]);
+  for (const list of [pickable, renderables]) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (removed.has(list[i])) list.splice(i, 1);
+    }
+  }
+  mainClock.seek(processDuration);
+  warehouse = createWarehouse(T, { robotAsset: robotAsset.scene, rackAsset: batchRackGeometry(rackAsset.scene), part, trayPieces, layout });
+  scene.add(warehouse.group);
+  mainClock.seek(0);
+  for (const node of [warehouse.robot, warehouse.storage, warehouse.magazine]) {
+    const meshes = [];
+    node.traverse(mesh => { if (mesh.isMesh) meshes.push(mesh); });
+    deviceMeshes.set(node.name, meshes);
+    for (const mesh of meshes) {
+      modelByMesh.set(mesh, node.name);
+      pickable.push(mesh);
+    }
+  }
+  stationMeshes.set('warehouse', [warehouse.robot, warehouse.magazine, ...warehouse.racks, ...warehouse.layout.walls.children.filter(object => object.name === '仓门门框')]);
+  warehouse.group.traverse(node => {
+    if (node.geometry && node.material) renderables.push(node);
+  });
+  workpieceStages = [...productionStages, { start: processDuration, label: '成品搬运入库', station: 'warehouse' }];
+}
+
+function renderWarehouseReadout() {
+  const box = $('warehouseStatus');
+  if (!warehouseReadout) return;
+  box.hidden = false;
+  const available = demoMode || Boolean(lineClock());
+  const { phase, stored, received, dispatched, filling, reserves, reservePhase } = warehouseReadout;
+  $('warehouseFill').textContent = available ? filling + ' / ' + BATCH_SIZE : '—';
+  $('warehousePhase').textContent = available ? phase : '等待产线数据';
+  $('warehouseReserves').textContent = available ? reserves + ' / ' + RESERVE_CAPACITY : '—';
+  $('warehouseReservePhase').textContent = available && reservePhase !== '备盘就绪' ? ' · ' + reservePhase : '';
+  $('warehouseStock').textContent = available ? stored + ' / ' + WAREHOUSE_CAPACITY : '—';
+  $('warehouseReceived').textContent = available ? String(received) : '—';
+  $('warehouseDispatched').textContent = available ? String(dispatched) : '—';
+}
+
+function mountMonitorDeck() {
+  const floor = hall.getObjectByName('floor_slab');
+  const equipmentBox = new T.Box3();
+  for (const mesh of previewEquipment()) equipmentBox.expandByObject(mesh);
+  if (warehouse) equipmentBox.union(warehouse.layout.room);
+  if (!floor || equipmentBox.isEmpty()) return;
+
+  const floorTop = new T.Box3().setFromObject(floor).max.y;
+  const size = equipmentBox.getSize(new T.Vector3());
+  const center = equipmentBox.getCenter(new T.Vector3());
+  const geometry = new T.BoxGeometry(size.x + 2, .15, size.z + 1.55);
+  const material = new T.MeshStandardMaterial({ color: '#466584', roughness: .78, metalness: .18 });
+  const deck = new T.Mesh(geometry, material);
+  deck.position.set(center.x, floorTop - .075, center.z);
+  deck.add(new T.LineSegments(new T.EdgesGeometry(geometry), new T.LineBasicMaterial({ color: '#64a9e8' })));
+  scene.add(deck);
+  hall.visible = false;
+  renderables.push(deck, ...deck.children);
+}
+
 function home() {
-  Object.assign(visibility, { shell: true, cutaway: true, showRoof: false });
+  vision?.setOpen(false);
+  Object.assign(visibility, { shell: !monitorPreview, cutaway: true, showRoof: false });
   selectStation('all');
+  if (overviewPreview) {
+    const meshes = previewEquipment();
+    if (meshes.length) {
+      fit(meshes, new T.Vector3(.25, .7, 1), monitorPreview ? 1.16 : 1.04);
+      return;
+    }
+  }
   fit(productionView());
 }
 
@@ -407,6 +636,30 @@ const DEVICE_FOCUS_STYLE = {
 function deviceFocusFrame(code) {
   const meshes = deviceMeshes.get(code);
   if (!meshes || !meshes.length) return null;
+  if (code === 'AMR_001') return frameOf([warehouse.robot], new T.Vector3(-.65, .6, 1), 1.12);
+  if (code === 'TRAY_LIFT_001') {
+    const box = new T.Box3().setFromObject(warehouse.magazine).union(new T.Box3().setFromObject(warehouse.transferTrack));
+    const direction = new T.Vector3(-.20,.38,1);
+    const frame = frameOfBox(box, direction, 1.06);
+    const right = new T.Vector3().crossVectors(camera.up, direction).normalize();
+    const up = new T.Vector3().crossVectors(direction, right).normalize();
+    const offset = right.multiplyScalar(.63).addScaledVector(up, -.26);
+    frame.target.add(offset);
+    frame.position.add(offset);
+    return frame;
+  }
+  if (code === 'WAREHOUSE_001') {
+    const direction = new T.Vector3(.10, 1, .76);
+    const frame = frameOf(warehouse.racks, direction, 1.09);
+    if (frame && !overviewPreview) {
+      const right = new T.Vector3().crossVectors(camera.up, direction).normalize();
+      const up = new T.Vector3().crossVectors(direction, right).normalize();
+      const offset = right.multiplyScalar(.62).addScaledVector(up, -.91);
+      frame.target.add(offset);
+      frame.position.add(offset);
+    }
+    return frame;
+  }
   const style = DEVICE_FOCUS_STYLE[code] ?? {};
   if (style.segment) {
     const box = new T.Box3();
@@ -428,11 +681,54 @@ function focusSelection() {
   applyCameraFrame(deviceFocusFrame(selectedStation) ?? frameOf(currentObjects()));
 }
 
-function seek(seconds) {
+function visionReading() {
+  const snapshot = twinState.snapshot;
+  const device = twinState.devices.get('VISION_001');
+  if (demoMode || !device || isSnapshotStale(snapshot) || device.stale ||
+      !device.ts || isSnapshotStale({ connected: true, ts: device.ts }) || device.status === 'OFFLINE') return null;
+  return {
+    status: statusLabel(device.status),
+    passRate: device.metrics?.passRate,
+    cycleTime: device.metrics?.cycleTime,
+    defects: device.metrics?.defects,
+  };
+}
+
+function focusVision() {
+  if (!vision) return;
+  cancelFollowing();
+  selectStation('inspection');
+  if (demoMode) {
+    if (stages === auxiliaryStages) useAnimationRange(false);
+    selectStation('inspection');
+    const inspection = stages.find(stage => stage.station === 'inspection');
+    const entry = vision.findEntry(inspection.start, processDuration, seconds => mainClock.seek(seconds));
+    demoRuntime = Math.max(inspection.start, (entry ?? inspection.start) - .8);
+    seekDemoRuntime();
+    setRunning(true);
+  }
+  vision.setOpen(true, visionReading());
+  const frame = vision.cameraFrame();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) applyCameraFrame(frame);
+  else flyTo(frame);
+  if (overviewPreview) parent.postMessage({ type: 'twin-vision-focus' }, location.origin);
+}
+
+function seek(seconds, auxiliarySeconds = seconds, runtime = seconds) {
   time = T.MathUtils.clamp(seconds, 0, duration);
-  mainClock?.seek(stages === auxiliaryStages ? 0 : time);
-  auxiliaryClock?.seek(time);
-  vision?.update(time, stages !== auxiliaryStages);
+  const mainRange = stages !== auxiliaryStages;
+  mainClock?.seek(mainRange ? Math.min(time, processDuration) : 0);
+  auxiliaryClock?.seek(auxiliarySeconds);
+  vision?.update(time, mainRange);
+  if (warehouse) {
+    const next = warehouse.update(mainRange ? runtime : 0, processDuration);
+    const signature = next.phase + '/' + next.stored + '/' + next.received + '/' + next.filling + '/' + next.reserves + '/' + next.reservePhase;
+    if (signature !== warehouseReadoutKey) {
+      warehouseReadoutKey = signature;
+      warehouseReadout = next;
+      renderWarehouseReadout();
+    }
+  }
   $('timeline').value = time;
   $('timelineTrack').style.setProperty('--progress', time / duration * 100 + '%');
   $('cycleTime').textContent = time.toFixed(1) + ' / ' + duration.toFixed(1) + ' s';
@@ -447,27 +743,60 @@ function seek(seconds) {
     });
     if (following) followStage(active);
   }
+  if (overviewPreview) {
+    const signature = stageIndex + '/' + Math.floor(time * 4);
+    if (signature !== publishedCycle && lineClock()) {
+      publishedCycle = signature;
+      const { label, station } = stages[active];
+      parent.postMessage({ type: 'twin-cycle', stage: label, station, time, duration, warehouse: warehouseReadout }, location.origin);
+    }
+  }
   dirty = true;
 }
 
 function setRunning(value) {
+  if (running !== value) lastFrame = undefined;
   running = value;
-  $('play').textContent = running ? '暂停动画' : time > 0 && time < duration ? '继续播放' : '播放动画';
-  $('systemState').textContent = running ? '动画播放中' : time >= duration ? '演示完成' : '已暂停';
+  renderTwinControls();
 }
 
 function jumpToStage(index) {
   const stage = stages[index];
-  seek(stage.start);
-  setRunning(false);
+  if (currentTwinMode() === 'demo') {
+    const current = warehouse && stages !== auxiliaryStages ? warehouseCycle(demoRuntime, processDuration) : null;
+    const start = current && stage.station === 'warehouse'
+      ? current.start + (BATCH_SIZE - 1 - current.piece) * processDuration
+      : current?.start ?? 0;
+    demoRuntime = start + stage.start;
+    seekDemoRuntime();
+    setRunning(false);
+  }
   selectStation(stage.station);
   if (following) followStage(index);
   else fit(currentObjects());
 }
 
+function updateCycleDuration(runtime) {
+  const cycle = warehouseCycle(runtime, processDuration);
+  const next = warehouse && stages !== auxiliaryStages ? cycle.duration : duration;
+  if (next !== duration) {
+    duration = next;
+    $('timeline').max = duration;
+    for (const tick of $('timelineTicks').children) tick.style.left = Number(tick.dataset.start) / duration * 100 + '%';
+  }
+  return cycle;
+}
+
+function seekDemoRuntime() {
+  const isBatch = warehouse && stages !== auxiliaryStages;
+  const phase = isBatch ? updateCycleDuration(demoRuntime).elapsed : Math.min(demoRuntime, duration);
+  seek(phase, demoRuntime % auxiliaryDuration, demoRuntime);
+}
+
 function useAnimationRange(auxiliary) {
   stages = auxiliary ? auxiliaryStages : workpieceStages;
   duration = auxiliary ? auxiliaryDuration : processDuration;
+  demoRuntime = 0;
   $('timeline').max = duration;
   $('step').disabled = stages.length < 2;
   stageIndex = -1;
@@ -476,7 +805,7 @@ function useAnimationRange(auxiliary) {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = stage.label;
-    button.title = stage.start.toFixed(2) + ' s';
+    button.title = '查看' + stage.label + '工位';
     button.onclick = () => jumpToStage(index);
     wrapper.append(button);
     return button;
@@ -484,6 +813,7 @@ function useAnimationRange(auxiliary) {
   $('processSteps').replaceChildren(...stageButtons.map(button => button.parentElement));
   const ticks = stages.slice(1).map(stage => {
     const tick = document.createElement('span');
+    tick.dataset.start = stage.start;
     tick.style.left = stage.start / duration * 100 + '%';
     return tick;
   });
@@ -504,20 +834,10 @@ function bindControls() {
   $('brandHome').onclick = event => { event.preventDefault(); cancelFollowing(); home(); };
   $('top').onclick = () => { cancelFollowing(); fit(currentObjects(), new T.Vector3(0, 1, .001)); };
   $('follow').onclick = () => setFollowing(!following);
-  // 视觉检测：跳到工件进入检测工位前，拉近取景并播放检测动画。
-  $('vision').onclick = () => {
-    cancelFollowing();
-    const index = stages.findIndex(stage => stage.station === 'inspection');
-    if (index < 0) return;
-    const stage = stages[index];
-    const range = vision?.findWindow(stage.start, Math.min(stage.start + 22, duration));
-    const start = range ? Math.max(stage.start, range.start - .8) : stage.start;
-    selectStation('inspection');
-    seek(start);
-    setRunning(true);
-    const frame = vision ? vision.demoView() : null;
-    if (frame) flyTo(frame);
-    else fit(currentObjects());
+  $('vision').onclick = focusVision;
+  $('closeVision').onclick = () => {
+    vision?.setOpen(false);
+    $('vision').focus({ preventScroll: true });
   };
   $('hallView').onclick = () => {
     cancelFollowing();
@@ -545,34 +865,54 @@ function bindControls() {
     toggleState('wire', wireframe);
     dirty = true;
   };
-  $('equipment').onchange = () => {
-    cancelFollowing();
-    selectStation($('equipment').value);
-    focusSelection();
+  const showEquipmentInfo = show => {
+    $('equipmentList').hidden = show;
+    $('equipmentInfo').hidden = !show;
+    $('showEquipmentList').setAttribute('aria-pressed', String(!show));
+    $('showEquipmentInfo').setAttribute('aria-pressed', String(show));
+    $('equipmentList').parentElement.scrollTop = 0;
   };
+  $('showEquipmentList').onclick = () => showEquipmentInfo(false);
+  $('showEquipmentInfo').onclick = () => showEquipmentInfo(true);
   $('focus').onclick = () => { cancelFollowing(); focusSelection(); };
   $('isolate').onclick = () => {
     if (!selection && selectedStation === 'all') return;
     visibility.isolated = !visibility.isolated;
     applyVisibility();
   };
-  $('togglePanel').onclick = () => {
-    const collapsed = $('inspector').classList.toggle('collapsed');
+  $('restoreVisibility').onclick = () => {
+    visibility.isolated = false;
+    applyVisibility();
+  };
+  const setInspectorCollapsed = collapsed => {
+    $('inspectorBody').hidden = collapsed;
+    $('inspectorActions').hidden = collapsed;
     $('togglePanel').textContent = collapsed ? '+' : '−';
     $('togglePanel').setAttribute('aria-expanded', String(!collapsed));
     $('togglePanel').setAttribute('aria-label', collapsed ? '展开设备面板' : '收起设备面板');
   };
+  setInspectorCollapsed(matchMedia('(max-width: 700px)').matches);
+  $('togglePanel').onclick = () => setInspectorCollapsed(!$('inspectorBody').hidden);
   $('animationRange').onchange = () => useAnimationRange($('animationRange').value === 'auxiliary');
   $('speed').onchange = () => { speed = Number($('speed').value); };
-  $('timeline').oninput = () => { seek(Number($('timeline').value)); setRunning(false); };
+  $('timeline').oninput = () => {
+    const start = warehouse && stages !== auxiliaryStages ? warehouseCycle(demoRuntime, processDuration).start : 0;
+    demoRuntime = start + Number($('timeline').value);
+    seekDemoRuntime();
+    setRunning(false);
+  };
   $('step').onclick = () => jumpToStage((stageIndex + 1) % stages.length);
-  $('reset').onclick = () => { seek(0); setRunning(false); };
+  $('reset').onclick = () => { demoRuntime = 0; seekDemoRuntime(); setRunning(false); };
   $('play').onclick = () => {
-    if (!running && time >= duration) seek(0);
+    if (currentTwinMode() !== 'demo') {
+      requestLineCommand();
+      return;
+    }
+    if (!running && time >= duration && (!warehouse || stages === auxiliaryStages)) { demoRuntime = 0; seekDemoRuntime(); }
     setRunning(!running);
   };
   // 用户一旦自己拖动视角，就中断当前飞行，避免和手动操作抢相机。
-  controls.addEventListener('start', () => { flight = undefined; });
+  controls.addEventListener('start', () => { flight = undefined; trackingWarehouse = false; });
 
   const pointer = new T.Vector2();
   const ray = new T.Raycaster();
@@ -582,14 +922,16 @@ function bindControls() {
     if (!down || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 5) return;
     pointer.set(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2);
     ray.setFromCamera(pointer, camera);
-    const hit = ray.intersectObjects(pickable.filter(mesh => mesh.visible), false)[0];
+    const hit = ray.intersectObjects(pickable.filter(mesh => mesh.visible &&
+      (warehouse?.robot.visible || modelByMesh.get(mesh) !== 'AMR_001') &&
+      (warehouse?.storage.visible || modelByMesh.get(mesh) !== 'WAREHOUSE_001') &&
+      (warehouse?.dock.visible || modelByMesh.get(mesh) !== 'TRAY_LIFT_001')), false)[0];
     if (!hit) return;
     selection = hit.object;
     const code = modelByMesh.get(selection);
     selectedStation = code ?? selectable.get(selection) ?? 'all';
-    $('equipment').value = selectedStation;
-    $('partName').textContent = code ? modelDevices[code].label : selection.userData.CAD_Label || selection.name;
-    if (visibility.isolated) applyVisibility();
+    applyVisibility();
+    updateEquipmentDetails();
     updateDeviceLive();
   };
   renderer.domElement.ondblclick = () => { if (selection) fit([selection]); };
@@ -599,7 +941,8 @@ function updateExhaustFans(now) {
   if (!visibility.shell || visibility.isolated || now - lastFanFrame < FAN_FRAME_INTERVAL_MS) return;
   camera.updateMatrixWorld();
   fanFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  const angle = (now % FAN_TURN_MS) / FAN_TURN_MS * Math.PI * 2;
+  const fanTime = (demoMode ? time : liveSeconds) * 1000;
+  const angle = (fanTime % FAN_TURN_MS) / FAN_TURN_MS * Math.PI * 2;
   lastFanFrame = now;
   for (const { bounds, rotors } of exhaustFans) {
     if (!fanFrustum.intersectsSphere(bounds)) continue;
@@ -614,25 +957,37 @@ function updateExhaustFans(now) {
 function frame(now) {
   frameId = requestAnimationFrame(frame);
   if (document.hidden) { lastFrame = undefined; return; }
-  applyLiveRunState();
-  if (running) {
-    const delta = lastFrame === undefined ? 0 : Math.min((now - lastFrame) / 1000, .12);
-    seek(time + delta * speed * liveSpeedFactor());
-    if (time >= duration) setRunning(false);
+  const delta = lastFrame === undefined ? 0 : Math.min((now - lastFrame) / 1000, .12);
+  if (currentTwinMode() === 'demo') {
+    if (running) {
+      demoRuntime += delta * speed;
+      if (!warehouse || stages === auxiliaryStages) demoRuntime %= duration;
+      seekDemoRuntime();
+    }
+  } else {
+    syncLineMotion(delta);
   }
   lastFrame = now;
   updateFlight(now);
+  if (trackingWarehouse && warehouse) {
+    const position = warehouse.robot.position;
+    const target = new T.Vector3(position.x + .68, position.y + .80, position.z - .12);
+    const offset = new T.Vector3(-3.55, 3.05, 4.85);
+    controls.target.lerp(target, .1);
+    camera.position.lerp(target.add(offset), .1);
+    dirty = true;
+  }
   controls.update();
   updateExhaustFans(now);
   if (dirty) {
-    layoutTwinBadges();
     renderer.render(scene, camera);
+    layoutTwinBadges();
     dirty = false;
   }
 }
 
 async function init() {
-  renderer = new T.WebGLRenderer({ antialias: true });
+  renderer = new T.WebGLRenderer({ antialias: true, alpha: overviewPreview });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -661,7 +1016,7 @@ async function init() {
   if (!response.ok) throw new Error('找不到 v43 资源清单');
   const { modelHash } = await response.json();
   if (!/^[a-f0-9]{64}$/.test(modelHash)) throw new Error('v43 资源清单无效');
-  const [asset, hallAsset, rearWallAsset] = await Promise.all([
+  const [asset, hallAsset, rearWallAsset, logistics] = await Promise.all([
     loader.loadAsync(MODEL_RELEASE + 'factory.glb?v=' + modelHash, event => {
       if (event.total) {
         const percent = Math.min(100, Math.round(event.loaded / event.total * 100));
@@ -671,6 +1026,8 @@ async function init() {
     }),
     loader.loadAsync(HALL_MODEL),
     loader.loadAsync(REAR_WALL_MODEL),
+    Promise.all([loader.loadAsync('./warehouse/warehouse-amr.glb?v=2'), loader.loadAsync('./warehouse/warehouse-rack.glb?v=3')])
+      .catch(error => { console.warn('仓储模型暂不可用', error); return null; }),
   ]);
   const workpiece = asset.animations.find(clip => clip.name === WORKPIECE_CLIP);
   if (!workpiece) throw new Error('模型缺少工件全流程动画');
@@ -678,6 +1035,7 @@ async function init() {
 
   prepareProduction(asset, hallAsset);
   production = asset.scene;
+  fitMachiningArm(asset);
   fitInspectionStation(T, production);
   hall = hallAsset.scene;
   prepareSchemeBHall(T, hall);
@@ -688,16 +1046,10 @@ async function init() {
   for (const fan of exhaustFans) fan.bounds.center.copy(fan.rotors[0].part.getWorldPosition(new T.Vector3()));
   scene.add(hall, production);
   registerMeshes(asset);
-  vision = createVisionScan(T, {
-    production,
-    sample: seconds => {
-      mainClock?.seek(T.MathUtils.clamp(seconds, 0, processDuration));
-      const workpieceObject = production.getObjectByName(WORKPIECE_OBJECT);
-      if (!workpieceObject) return null;
-      workpieceObject.updateWorldMatrix(true, false);
-      return workpieceObject.getWorldPosition(new T.Vector3());
-    },
-  });
+
+  initTwinBadges();
+  vision = createVisionScan(T, { production, demo: demoMode });
+  $('vision').disabled = !vision;
 
   const knownTargets = new Set();
   production.traverse(object => knownTargets.add(object.name));
@@ -705,6 +1057,7 @@ async function init() {
     const nodeName = T.PropertyBinding.parseTrackName(track.name).nodeName;
     return knownTargets.has(nodeName);
   }));
+  retimePickupStopper(productionClips);
   auxiliaryDuration = Math.round((Math.max(...productionClips.map(clip => clip.duration)) - FIRST_FRAME) * 24) / 24;
   const [mainClips, auxiliaryClips] = [[], []];
   for (const clip of productionClips) {
@@ -712,19 +1065,36 @@ async function init() {
   }
   mainClock = createClock(production, mainClips);
   auxiliaryClock = createClock(production, auxiliaryClips);
+  if (logistics) installWarehouse(logistics);
+  if (monitorPreview) mountMonitorDeck();
+  renderEquipmentList();
   $('animationRange').disabled = auxiliaryDuration <= processDuration;
-  for (const id of ['play', 'reset', 'timeline', 'equipment']) $(id).disabled = false;
+  for (const id of ['play', 'reset', 'timeline', 'focus']) $(id).disabled = false;
   controlsEnabled = true;
   renderTwinModeUI();
   bindControls();
   useAnimationRange(false);
   const requestedDevice = new URLSearchParams(location.search).get('device');
-  if (deviceMeshes.has(requestedDevice)) {
+  if (demoMode && requestedDevice === 'AMR_001' && warehouse) {
+    demoRuntime = (BATCH_SIZE - 1) * processDuration + processDuration - 2;
+    seekDemoRuntime();
+    selectStation('AMR_001');
+    focusSelection();
+    trackingWarehouse = true;
+    setRunning(true);
+  } else if (demoMode && requestedDevice === 'TRAY_LIFT_001' && warehouse) {
+    demoRuntime = BATCH_SIZE * processDuration + 8;
+    seekDemoRuntime();
+    selectStation(requestedDevice);
+    focusSelection();
+    setRunning(true);
+  } else if (requestedDevice === 'VISION_001' && vision) focusVision();
+  else if (deviceMeshes.has(requestedDevice)) {
     selectStation(requestedDevice);
     focusSelection();
   }
   $('loading').remove();
-  const assetInfo = { type: 'continuous-twin-ready', version: 'v43', clips: productionClips.length, duration, auxiliaryDuration };
+  const assetInfo = { type: 'continuous-twin-ready', version: 'v43', clips: productionClips.length, duration, auxiliaryDuration, warehouseCapacity: warehouse ? WAREHOUSE_CAPACITY : 0 };
   console.info('CELL_READY', JSON.stringify(assetInfo));
   parent.postMessage(assetInfo, location.origin);
   requestTwinState();
@@ -734,6 +1104,7 @@ async function init() {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
+    if (monitorPreview && selectedStation === 'all') home();
     dirty = true;
   });
   addEventListener('pagehide', event => {
@@ -770,87 +1141,96 @@ $('retryModel').onclick = () => location.reload();
 // ---------------------------------------------------------------------------
 const TWIN_PROTOCOL_VERSION = 1;
 const twinState = { snapshot: null, receivedAt: 0, connected: false, lineStatus: 'OFFLINE', devices: new Map() };
+const standalone = window.self === window.top;
 const twinParams = new URLSearchParams(location.search);
-let twinForced = twinParams.get('live') === '1' ? 'live' : (twinParams.get('demo') === '1' ? 'demo' : null);
+const demoMode = !overviewPreview && (twinParams.get('demo') === '1' || (standalone && twinParams.get('live') !== '1'));
 let controlsEnabled = false;
+let liveSeconds = 0;
+let lastRunSeconds = null;
+let commandSequence = 0;
+let pendingLineCommand;
 
-/**
- * 当前展示模式：
- *   live    实时数据（后端快照有效）
- *   demo    演示动画（无快照，或手动切换/强制 ?demo=1）
- *   offline 强制实时但后端不可用，或实时数据中断
- */
 function currentTwinMode() {
-  if (twinForced === 'demo') return 'demo';
-  if (!twinState.snapshot) return twinForced === 'live' ? 'offline' : 'demo';
-  const mode = resolveTwinMode(twinState.snapshot, Date.now());
-  if (mode === 'live') return 'live';
-  return twinForced === 'live' ? 'offline' : mode;
+  if (demoMode) return 'demo';
+  return lineClock() ? 'live' : 'offline';
 }
 
-function setUrlFlag(flag) {
-  try {
-    const url = new URL(location.href);
-    url.searchParams.delete('live');
-    url.searchParams.delete('demo');
-    if (flag) url.searchParams.set(flag, '1');
-    history.replaceState(null, '', url);
-  } catch (error) {
-    /* file:// 等环境忽略 */
-  }
+function lineClock() {
+  return productionClock(twinState.snapshot);
 }
 
 function renderTwinModeUI() {
   const mode = currentTwinMode();
-  const toggle = $('liveToggle');
+  const indicator = $('liveIndicator');
   const banner = $('liveBanner');
-  if (toggle) {
-    toggle.dataset.mode = mode;
-    toggle.setAttribute('aria-pressed', String(mode === 'live'));
-    const text = $('liveModeText');
-    if (text) text.textContent = mode === 'live' ? '实时数据' : (mode === 'offline' ? '实时不可用' : '演示动画');
-    toggle.title = mode === 'live' ? '当前显示后端实时数据，点击切回演示动画' : '点击尝试连接后端实时数据';
-  }
-  if (banner) {
-    if (mode === 'live') {
-      banner.hidden = true;
-    } else {
-      banner.hidden = false;
-      banner.dataset.mode = mode;
-      banner.textContent = mode === 'demo'
-        ? (twinForced === 'live' ? '实时数据不可用：后端未连接，请确认后端与模拟器已启动。' : '演示动画 · 未连接设备数据，页面不显示任何伪造数值。')
-        : '实时数据已中断（后端断连或遥测超时），已暂停自动播放。';
-    }
-  }
-  if (controlsEnabled) {
-    const locked = mode === 'live';
-    for (const id of ['play', 'step', 'reset', 'timeline']) {
-      const el = $(id);
-      if (el) el.disabled = locked;
-    }
-  }
+  indicator.dataset.mode = mode;
+  $('liveModeText').textContent = mode === 'live' ? '实时数据' : mode === 'offline' ? '实时不可用' : '本地演示';
+  banner.hidden = mode === 'live';
+  banner.dataset.mode = mode;
+  banner.textContent = mode === 'demo'
+    ? '本地演示 · 可查看工序和设备模型'
+    : '等待产线遥测 · 模型保持当前工序';
+  renderTwinControls();
+  renderWarehouseReadout();
 }
 
-function twinLiveMode() {
-  return currentTwinMode() === 'live';
+function renderTwinControls(clock = demoMode ? null : lineClock()) {
+  const control = $('play');
+  const starting = pendingLineCommand?.command === 'START';
+  const status = clock?.status ?? 'OFFLINE';
+  const canStart = clock?.automatic && status === 'STOPPED';
+  control.textContent = pendingLineCommand ? (starting ? '等待启动确认' : '等待停机确认')
+    : demoMode ? (running ? '暂停演示' : '运行演示') : clock?.running ? '停止整线' : '启动整线';
+  control.disabled = !controlsEnabled || Boolean(pendingLineCommand) ||
+    (!demoMode && !clock?.running && !canStart);
+  const state = $('systemState');
+  state.dataset.state = (demoMode ? running : clock?.running) ? 'running' : status.toLowerCase();
+  state.textContent = demoMode ? (running ? '演示运行中' : '演示已暂停')
+    : clock ? (clock.running ? '生产运行中' : status === 'FAULT' ? '故障停机'
+      : status === 'INTERLOCK' ? '联锁停机' : !clock.automatic ? '非自动模式' : '生产已停止')
+    : '等待实时数据';
+  $('timeline').disabled = !controlsEnabled || !demoMode;
+  $('step').hidden = !demoMode;
+  $('step').disabled = !controlsEnabled || stages.length < 2;
+  $('reset').hidden = !demoMode;
+  for (const item of document.querySelectorAll('.demo-control')) item.hidden = !demoMode;
 }
 
-/** 实时模式下由后端状态决定播放/暂停；演示模式保持用户手动控制。 */
-function applyLiveRunState() {
-  if (!twinState.snapshot) return;
-  const mode = currentTwinMode();
-  if (mode === 'live') {
-    const shouldRun = isLineRunning(twinState.snapshot);
-    if (shouldRun !== running) setRunning(shouldRun);
-    return;
+function finishLineCommand(message) {
+  clearTimeout(pendingLineCommand?.timeout);
+  pendingLineCommand = undefined;
+  $('lineCommandFeedback').textContent = message;
+  renderTwinControls();
+}
+
+function requestLineCommand() {
+  const clock = lineClock();
+  if (!clock || pendingLineCommand || (!clock.running && !(clock.automatic && clock.status === 'STOPPED'))) return;
+  const command = clock.running ? 'STOP' : 'START';
+  const requestId = ++commandSequence;
+  const timeout = setTimeout(() => finishLineCommand('未收到设备状态确认，请检查产线状态'), 10000);
+  pendingLineCommand = { command, requestId, timeout };
+  $('lineCommandFeedback').textContent = '等待设备状态确认';
+  renderTwinControls(clock);
+  parent.postMessage({ type: 'twin-line-command', command, requestId }, location.origin);
+}
+
+function syncLineMotion(delta) {
+  const clock = lineClock();
+  if (!clock || !duration) return;
+  if (clock.seconds !== null) {
+    // Reconcile to the simulator clock on both transitions and telemetry updates.
+    liveSeconds = clock.seconds;
+  } else if (clock.running) {
+    // Allow existing equipment that provides only its run state to keep cycling.
+    liveSeconds += delta;
   }
-  if (mode !== 'demo' && running) setRunning(false);
-}
-
-/** 动画倍速：实时模式按输送速度缩放，其他模式保持 1×。 */
-function liveSpeedFactor() {
-  if (currentTwinMode() !== 'live') return 1;
-  return Math.max(0.2, animationSpeedFactor(twinState.snapshot, 1.6, Date.now()));
+  const phase = warehouse ? updateCycleDuration(liveSeconds).elapsed : liveSeconds % processDuration;
+  const auxiliaryPhase = auxiliaryDuration ? liveSeconds % auxiliaryDuration : phase;
+  if (phase !== time || liveSeconds !== lastRunSeconds) {
+    seek(phase, auxiliaryPhase, liveSeconds);
+    lastRunSeconds = liveSeconds;
+  }
 }
 
 function isValidTwinSnapshot(payload) {
@@ -882,7 +1262,13 @@ function applyTwinSnapshot(payload) {
   twinState.devices = devices;
   updateTwinBadges();
   renderTwinHud();
+  const clock = demoMode ? null : lineClock();
+  if (pendingLineCommand && clock &&
+      (pendingLineCommand.command === 'START' ? clock.running : clock.status === 'STOPPED')) {
+    finishLineCommand(clock.running ? '整线已启动' : '整线已停止');
+  }
   renderTwinModeUI();
+  vision?.updateReading(visionReading());
   try {
     parent.postMessage({ type: 'twin-ack', ts: twinState.receivedAt }, location.origin);
   } catch (error) {
@@ -894,7 +1280,12 @@ addEventListener('message', event => {
   if (event.origin !== location.origin) return;
   const data = event.data;
   if (!data || typeof data !== 'object') return;
-  if (data.type !== 'twin-snapshot') return;
+  if (data.type === 'twin-line-command-result' && event.source === parent &&
+      pendingLineCommand && data.requestId === pendingLineCommand.requestId && data.error) {
+    finishLineCommand(data.error);
+    return;
+  }
+  if (data.type !== 'twin-snapshot' || event.source !== parent || demoMode) return;
   if (!isValidTwinSnapshot(data.payload)) {
     console.warn('[twin] 忽略非法快照');
     return;
@@ -911,20 +1302,25 @@ addEventListener('message', event => {
 // 没有快照（演示模式）时全部隐藏，不遮挡原模型动画。
 // ---------------------------------------------------------------------------
 const twinBadges = new Map();
+const badgeCamera = new T.Matrix4();
+const badgeProjection = new T.Matrix4();
+const badgePoint = new T.Vector3();
+let badgeViewportWidth = 0;
+let badgeViewportHeight = 0;
 
 // 每个有实体模型的设备一块状态牌（三台机械臂共用一个遥测码，但各自独立显示）。
 const TWIN_BADGE_SPECS = [
   { key: 'FEEDER_001', code: 'FEEDER_001', label: '托盘阵列上料机', match: /^GG-ASM_AF0_ASM/, anchor: 0.72 },
   { key: 'CONVEYOR_001', code: 'CONVEYOR_001', label: '滚筒输送线（16 段）', match: /^滚筒输送线_16段/, anchor: 0.38 },
   { key: 'MOTOR_001', code: 'MOTOR_001', label: '立式铣削中心', match: /^(?:21-000|GS-260MS_)/, anchor: 0.66 },
-  { key: 'ROBOT_A', code: 'ROBOT_001', label: '六轴机械臂（A·上料）', match: /^六轴机械手装配体$/, anchor: 0.52 },
-  { key: 'ROBOT_C', code: 'ROBOT_001', label: '六轴机械臂（C·加工）', match: /^六轴机械手装配体003$/, anchor: 0.52 },
-  { key: 'ROBOT_B', code: 'ROBOT_001', label: '六轴机械臂（B·检测）', match: /^六轴机械手装配体001$/, anchor: 0.52 },
+  { key: 'ROBOT_A', code: 'ROBOT_001', label: '六轴机械臂（A·上料）', match: /^六轴机械手装配体$/, anchor: 0.52, atBase: true },
+  { key: 'ROBOT_C', code: 'ROBOT_001', label: '六轴机械臂（C·加工）', match: /^六轴机械手装配体003$/, anchor: 0.52, atBase: true },
+  { key: 'ROBOT_B', code: 'ROBOT_001', label: '六轴机械臂（B·检测）', match: /^六轴机械手装配体001$/, anchor: 0.52, atBase: true },
   { key: 'VISION_001', code: 'VISION_001', label: '在线视觉复核单元', match: /^AQA-021/, anchor: 0.62 },
   { key: 'STOPPER_001', code: 'CONVEYOR_001', label: '气动挡停（近端）', match: /^GATE_STOPPER$/, anchor: 0.55 },
   { key: 'STOPPER_002', code: 'CONVEYOR_001', label: '气动挡停（视觉工位）', match: /^GATE_STOPPER_VIS$/, anchor: 0.55 },
 ];
-let showTwinBadges = true;
+let showTwinBadges = !overviewPreview;
 
 function findBadgeRoots(spec) {
   const direct = [];
@@ -936,33 +1332,28 @@ function findBadgeRoots(spec) {
   return direct.length ? direct : nested;
 }
 
-function ensureTwinBadges() {
+function initTwinBadges() {
   const layer = $('twinBadges');
-  if (!layer || !production || twinBadges.size) return;
   for (const spec of TWIN_BADGE_SPECS) {
-    let roots = findBadgeRoots(spec);
-    if (spec.pick && roots.length) {
-      const picked = roots.filter(root => spec.pick.test(root.name));
-      if (picked.length) roots = picked;
-    }
-    const [root] = roots;
+    const [root] = findBadgeRoots(spec);
     if (!root) continue;
     const box = new T.Box3().setFromObject(root);
     if (box.isEmpty()) continue;
-    const anchor = box.getCenter(new T.Vector3());
-    const size = box.getSize(new T.Vector3());
-    anchor.y = box.min.y + size.y * (spec.anchor ?? 0.7);
+    // Capture the installation position before any tracks move the equipment.
+    const anchor = spec.atBase ? root.getWorldPosition(new T.Vector3()) : box.getCenter(new T.Vector3());
+    anchor.y = T.MathUtils.lerp(box.min.y, box.max.y, spec.anchor);
     const el = document.createElement('div');
     el.className = 'twin-badge';
     el.hidden = true;
     const dot = document.createElement('i');
     const name = document.createElement('b');
+    name.textContent = spec.label;
     const stateText = document.createElement('small');
     el.append(dot, name, stateText);
     layer.append(el);
-    twinBadges.set(spec.key, { el, anchor, spec, name, stateText });
+    twinBadges.set(spec.key, { el, anchor, spec, stateText });
   }
-  console.info('[twin] 状态牌', [...twinBadges.keys()]);
+  updateTwinBadges();
 }
 
 /** HUD：只展示后端快照里的真实值，没有快照时整块隐藏。 */
@@ -1001,48 +1392,45 @@ function renderTwinHud() {
 }
 
 function updateTwinBadges() {
-  ensureTwinBadges();
-  const layer = $('twinBadges');
-  if (layer) layer.classList.toggle('hidden', !showTwinBadges);
   const states = deviceStates(twinState.snapshot);
   for (const entry of twinBadges.values()) {
     const state = states[entry.spec.code];
-    if (!state || !showTwinBadges) {
-      entry.el.hidden = true;
-      continue;
-    }
-    entry.el.hidden = false;
+    entry.el.hidden = !state;
+    if (!state) continue;
     entry.el.style.setProperty('--badge', state.color);
-    entry.name.textContent = entry.spec.label;
-    entry.stateText.textContent = `${state.label} · ${entry.spec.code}`;
+    const text = `${state.label} · ${entry.spec.code}`;
+    if (entry.stateText.textContent !== text) entry.stateText.textContent = text;
   }
-  dirty = true;
-  layoutTwinBadges();
 }
 
 /** 屏幕投影 + 矩形避让：重叠的状态牌自动上下错开，不遮挡彼此。 */
 function layoutTwinBadges() {
-  const layer = $('twinBadges');
-  if (!layer || layer.classList.contains('hidden')) return;
+  if (!showTwinBadges) return;
   const width = innerWidth, height = innerHeight;
+  if (width === badgeViewportWidth && height === badgeViewportHeight &&
+      badgeCamera.equals(camera.matrixWorldInverse) && badgeProjection.equals(camera.projectionMatrix)) return;
+  badgeViewportWidth = width;
+  badgeViewportHeight = height;
+  badgeCamera.copy(camera.matrixWorldInverse);
+  badgeProjection.copy(camera.projectionMatrix);
+  const style = getComputedStyle($('twinBadges'));
+  const minX = parseFloat(style.getPropertyValue('--badge-width')) + 8;
+  const minY = parseFloat(style.getPropertyValue('--badge-height')) + 6;
   const items = [];
   for (const entry of twinBadges.values()) {
     const { el, anchor } = entry;
-    if (el.hidden) continue;
-    const projected = anchor.clone().project(camera);
-    if (projected.z > 1 || projected.z < -1) { el.style.opacity = '0'; continue; }
+    const projected = badgePoint.copy(anchor).project(camera);
     const x = (projected.x * .5 + .5) * width;
     const y = (-projected.y * .5 + .5) * height;
-    if (x < -120 || x > width + 120 || y < -60 || y > height + 60) { el.style.opacity = '0'; continue; }
-    el.style.opacity = '1';
-    items.push({ el, x, y, w: el.offsetWidth || 170, h: el.offsetHeight || 26 });
+    const inView = projected.z >= -1 && projected.z <= 1 &&
+      x >= -minX / 2 && x <= width + minX / 2 && y >= -minY / 2 && y <= height + minY / 2;
+    el.style.visibility = inView ? '' : 'hidden';
+    if (inView) items.push({ el, x, y });
   }
   for (let pass = 0; pass < 4; pass += 1) {
     for (let i = 0; i < items.length; i += 1) {
       for (let j = i + 1; j < items.length; j += 1) {
         const a = items[i], b = items[j];
-        const minX = (a.w + b.w) / 2 + 8;
-        const minY = (a.h + b.h) / 2 + 6;
         const dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y);
         if (dx >= minX || dy >= minY) continue;
         const push = (minY - dy) / 2 + 1;
@@ -1057,26 +1445,18 @@ function layoutTwinBadges() {
   }
 }
 
-setInterval(() => { renderTwinHud(); renderTwinModeUI(); }, 1000);
-$('liveToggle')?.addEventListener('click', () => {
-  const mode = currentTwinMode();
-  if (mode === 'live') {
-    twinForced = 'demo';
-    setUrlFlag('demo');
-  } else {
-    twinForced = 'live';
-    setUrlFlag('live');
-    requestTwinState();
-  }
-  renderTwinModeUI();
-  renderTwinHud();
-  dirty = true;
-});
-$('badges')?.addEventListener('click', () => {
-  showTwinBadges = !showTwinBadges;
+setInterval(() => { renderTwinHud(); renderTwinModeUI(); vision?.updateReading(visionReading()); }, 1000);
+function renderBadgeToggle() {
   toggleState('badges', showTwinBadges);
-  updateTwinBadges();
+  $('badges').textContent = showTwinBadges ? '隐藏状态牌' : '显示状态牌';
+  $('twinBadges').hidden = !showTwinBadges;
+}
+
+$('badges').addEventListener('click', () => {
+  showTwinBadges = !showTwinBadges;
+  renderBadgeToggle();
   dirty = true;
 });
+renderBadgeToggle();
 renderTwinModeUI();
 init().catch(showError);

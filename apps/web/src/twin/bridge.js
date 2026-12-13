@@ -14,7 +14,7 @@ export const TWIN_NAME_MAX = 40
 
 export const TWIN_METRIC_KEYS = [
   'speed', 'productCount', 'temperature', 'current', 'power', 'passRate',
-  'pressure', 'cycleTime', 'weight', 'interlockActive', 'safetyEvent', 'mainPower',
+  'pressure', 'cycleTime', 'weight', 'interlockActive', 'safetyEvent', 'mainPower', 'mode', 'runSeconds',
 ]
 
 export const TWIN_STATUS_LABELS = {

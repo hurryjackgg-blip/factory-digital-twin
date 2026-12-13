@@ -20,6 +20,7 @@ from .state import (
     is_auto_running,
     jog_remaining_ms,
     safety_device_status,
+    update_run_clock,
 )
 
 TOPIC_PREFIX = "factory"
@@ -92,6 +93,7 @@ def build_telemetry_batch(*, catalog: Catalog, states: dict[str, LineState], now
         line = catalog.line(code)
         state = states[line.code]
         expire_jog(state, now)
+        update_run_clock(state, now, dt)
 
         auto_running = is_auto_running(state)
         jogging = state.jog_device is not None and not state.interlock and state.main_power
@@ -133,6 +135,8 @@ def build_telemetry_batch(*, catalog: Catalog, states: dict[str, LineState], now
                 "faultSource": device.code in state.device_faults,
                 "lineInterlocked": line_interlocked,
             })
+            if device.type == "CONVEYOR":
+                metrics["runSeconds"] = round(state.run_seconds, 3)
             batch.append(Outgoing(telemetry_topic(line.code, device.code),
                                   telemetry_payload(device.code, device.type, status, metrics,
                                                     line_code=line.code, device_name=device.name,

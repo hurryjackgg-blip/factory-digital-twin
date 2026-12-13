@@ -11,6 +11,7 @@ const PASS_COLOR = '#7dffc4';
 const HOLD_COLOR = '#ffb84d';
 const CAPTURE_TIMES = [.25, 1.15, 2.05];
 const PASS_AT = 2.45;
+const INSPECTION_OFFSET = [1.5, .85, 2.55];
 
 function radialTexture(T, size = 128) {
   const canvas = document.createElement('canvas');
@@ -80,7 +81,7 @@ function localPoint(T, production, world) {
   return production.worldToLocal(world.clone());
 }
 
-export function createVisionScan(T, { production, sample }) {
+export function createVisionScan(T, { production, demo }) {
   const scanLine = production.getObjectByName('VIS_SCAN_LINE');
   const part = production.getObjectByName('Workpiece_·_料盘件_009-R10C05');
   if (!scanLine || !part) return null;
@@ -163,7 +164,7 @@ export function createVisionScan(T, { production, sample }) {
 
   const stateLabels = {
     hold: labelTexture(T, '检测中', HOLD_COLOR),
-    pass: labelTexture(T, '合格 PASS', PASS_COLOR),
+    complete: labelTexture(T, demo ? '合格 PASS' : '扫描结束', PASS_COLOR),
   };
   const label = new T.Sprite(new T.SpriteMaterial({
     map: stateLabels.hold, transparent: true, opacity: .96, depthTest: false,
@@ -185,6 +186,16 @@ export function createVisionScan(T, { production, sample }) {
   let dwellStart = null;
   let shown = false;
   let result = 'hold';
+  let pinned = false;
+  let dismissed = false;
+  let reading = null;
+  let lastReadingKey;
+  document.getElementById('visionSource').textContent = demo ? '扫描演示' : '随产线同步 · 模拟画面';
+  const modeLink = document.getElementById('visionModeLink');
+  if (demo) {
+    modeLink.href = '/twin?device=VISION_001';
+    modeLink.textContent = '返回实时检测 ↗';
+  }
 
   function inCell(position) {
     return Boolean(position)
@@ -210,10 +221,61 @@ export function createVisionScan(T, { production, sample }) {
     label.visible = false;
     for (const sprite of flashes) sprite.material.opacity = 0;
     flashLight.intensity = 0;
-    if (hud) hud.hidden = true;
     shown = false;
     dwellStart = null;
-    result = 'hold';
+    renderPanel();
+  }
+
+  function renderPanel() {
+    const visible = (pinned || shown) && !dismissed;
+    hud.hidden = !visible;
+    document.getElementById('vision').setAttribute('aria-expanded', String(visible));
+    if (!visible) return;
+    const complete = shown && result === 'complete';
+    hudState.textContent = complete ? (demo ? '合格 PASS' : '扫描结束')
+      : shown ? '检测中' : demo ? '等待工件进入' : reading?.status ?? '等待设备遥测';
+    hudState.dataset.state = complete ? 'pass' : 'hold';
+    const { passRate, cycleTime, defects } = reading ?? {};
+    hudScore.textContent = demo && complete ? '演示置信度 99.7%'
+      : Number.isFinite(passRate) ? '工位合格率 ' + passRate.toFixed(2) + '%' : '—';
+    hudCycle.textContent = demo && complete ? '1.8 s'
+      : Number.isFinite(cycleTime) ? cycleTime.toFixed(1) + ' s' : '—';
+    hudDefects.textContent = demo && complete ? '0' : Number.isFinite(defects) ? String(defects) : '—';
+    if (!shown) {
+      feedCtx?.clearRect(0, 0, feed.width, feed.height);
+      if (feedCtx) {
+        feedCtx.fillStyle = '#b2d6e2';
+        feedCtx.font = '14px "Microsoft YaHei", sans-serif';
+        feedCtx.fillText('等待工件进入检测位', 14, 25);
+      }
+    }
+  }
+
+  function updateReading(next) {
+    const key = JSON.stringify(next);
+    if (key === lastReadingKey) return;
+    lastReadingKey = key;
+    reading = next;
+    renderPanel();
+  }
+
+  function setOpen(open, next = reading) {
+    pinned = open;
+    dismissed = !open && shown;
+    updateReading(next);
+    renderPanel();
+  }
+
+  function cameraFrame() {
+    return { target: cell.clone(), position: cell.clone().add(new T.Vector3(...INSPECTION_OFFSET)) };
+  }
+
+  function findEntry(from, to, seek) {
+    for (let seconds = from; seconds <= to; seconds += .2) {
+      seek(seconds);
+      if (inCell(partPosition())) return seconds;
+    }
+    return null;
   }
 
   function drawFeed(progress, done) {
@@ -274,37 +336,37 @@ export function createVisionScan(T, { production, sample }) {
     }
     feedCtx.fillStyle = color;
     feedCtx.font = 'bold 15px Consolas, monospace';
-    feedCtx.fillText(done ? 'OK  PASS' : 'SCANNING', 10, 20);
+    feedCtx.fillText(done ? (demo ? 'OK  PASS' : 'SCAN COMPLETE') : 'SCANNING', 10, 20);
     feedCtx.fillStyle = 'rgba(164,201,214,.9)';
     feedCtx.font = '12px Consolas, monospace';
     feedCtx.fillText('AX-001', 10, height - 10);
     feedCtx.fillStyle = 'rgba(120,168,186,.75)';
-    feedCtx.fillText(done ? '0 defect' : '3 / 6', width - 74, height - 10);
+    if (demo && done) feedCtx.fillText('0 defect', width - 74, height - 10);
   }
 
   function update(seconds, mainRange) {
-    if (!mainRange) {
-      if (shown) hide();
-      return;
-    }
-    const position = partPosition();
+    const position = mainRange ? partPosition() : null;
     if (!inCell(position)) {
-      if (shown) hide();
+      if (shown) {
+        dismissed = false;
+        hide();
+      }
       return;
     }
-    if (!shown) {
+    if (!shown || seconds < dwellStart) {
       shown = true;
       dwellStart = seconds;
-      if (hud) hud.hidden = false;
+      renderPanel();
     }
     const elapsed = Math.max(0, seconds - dwellStart);
     const done = elapsed >= PASS_AT;
-    if (done !== (result === 'pass')) {
-      result = done ? 'pass' : 'hold';
+    if (done !== (result === 'complete')) {
+      result = done ? 'complete' : 'hold';
       label.material.map = stateLabels[result];
       label.material.needsUpdate = true;
       boxMaterial.color.set(done ? PASS_COLOR : HOLD_COLOR);
       ringMaterial.color.set(done ? PASS_COLOR : HOLD_COLOR);
+      renderPanel();
     }
 
     // 光幕随扫描节拍呼吸；扫描光环自下而上逐层扫过工件。
@@ -340,30 +402,7 @@ export function createVisionScan(T, { production, sample }) {
     }
     flashLight.intensity = flash * 7;
 
-    drawFeed(done ? 1 : Math.min(1, elapsed / PASS_AT), done);
-    if (hudState) hudState.textContent = done ? '合格 PASS' : '检测中';
-    if (hudState) hudState.dataset.state = done ? 'pass' : 'hold';
-    if (hudScore) hudScore.textContent = done ? '99.7%' : '—';
-    if (hudCycle) hudCycle.textContent = done ? '1.8 s' : '—';
-    if (hudDefects) hudDefects.textContent = done ? '0' : '—';
-  }
-
-  // 视觉检测演示机位：站在检测工位右前方，能同时看到工件、光幕和上方的相机头。
-  const DEMO_OFFSET = new T.Vector3(1.5, .85, 2.55);
-  function demoView() {
-    return { target: cell.clone(), position: cell.clone().add(DEMO_OFFSET) };
-  }
-
-  function findWindow(from, to) {
-    let start = null;
-    let end = null;
-    for (let t = from; t <= to; t += .2) {
-      const position = sample(t);
-      if (!inCell(position)) continue;
-      if (start === null) start = t;
-      end = t;
-    }
-    return start === null ? null : { start, end };
+    if (!hud.hidden) drawFeed(done ? 1 : Math.min(1, elapsed / PASS_AT), done);
   }
 
   function dispose() {
@@ -378,5 +417,5 @@ export function createVisionScan(T, { production, sample }) {
     overlay.removeFromParent();
   }
 
-  return { update, demoView, findWindow, dispose };
+  return { update, updateReading, setOpen, cameraFrame, findEntry, dispose };
 }
