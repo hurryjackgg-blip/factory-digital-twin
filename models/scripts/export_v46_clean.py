@@ -15,8 +15,8 @@ import bpy
 import os
 import runpy
 
-os.environ["V43_STRIP_HALL"] = "1"
-os.environ["V43_INCLUDE_HIDDEN"] = "0"
+os.environ.setdefault("V43_STRIP_HALL", "1")
+os.environ.setdefault("V43_INCLUDE_HIDDEN", "0")
 
 
 def has_image_upstream(inp, seen=None):
