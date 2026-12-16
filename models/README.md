@@ -1,8 +1,11 @@
-# 全流程机械臂加工工件传送带流水线 · 三维资产
+# 全流程机械臂加工工件传送带流水线 · 三维资产（v46 交付版，S38 全量烘焙）
 
 数字孪生课程项目（大二）的 Blender 建模 / CAD 资产转换模块。
 旧项目 **LINE_001 已推翻**，本目录只保留坐标契约与脚本经验，资产全部为重做版本。
 
+> **当前交付模型 = v46**（2026-12-16，S38 方案 C 全量烘焙）：67 条动画，97 个程序化材质 + 墙 + 地已全部烘成内嵌图集，单文件自包含（304 张贴图，190.1 MB）。
+> 前端 / 后端 / 演示各取所需，见 §0。
+>
 > **路径契约**：`apps/web/vite.config.mjs` 里 `publicDir = ../../models`，
 > 浏览器里的 `/gltf/safety-console/index.html` 就是 `models/gltf/safety-console/index.html`。
 
@@ -10,73 +13,184 @@
 
 ## 0. 使用流程（先看这里）
 
-按你的目的选一条，三条互不依赖。
+### A. 只想看动画 / 交作业演示（不需要 Blender 工程）
 
-### A. 只想看动画 / 交作业演示
-
-1. 解压 `models/gltf/factory-v43.7z` → 得到 `完整厂房_连续工艺联动1_机械臂取放_全流程_v43.glb`（115,749,540 B）
+1. 解压 `models/gltf/factory-v46.7z`（**49,698,487 B**，sha256 `4b8b44780ca46c2f4e31a8fb09a8431d44a621db330009182b796560094ae610`）
+   → 得到 `完整厂房_连续工艺联动1_机械臂取放_全流程_v46.glb`（**190,137,936 B**）
    ```powershell
-   mkdir $env:TEMP\v43
-   C:\Windows\System32\tar.exe -xf "模型仓库\models\gltf\factory-v43.7z" -C $env:TEMP\v43
+   mkdir $env:TEMP\v46
+   Start-Process 'D:\EnUES\7-Zip\7z.exe' -ArgumentList 'x -y "C:\dev\chizhouxueyuan25jike2ban2\models\gltf\factory-v46.7z" -o"$env:TEMP\v46"' -NoNewWindow -Wait
    ```
-2. 校验（可选）：sha256 应为 `A0FF6BC3A4DA2FCF985D73EEA4E95ADDFEB72AFDA0115AD51758BB2C76692AB9`
-3. 拖进 Blender 5.2 或任意 glTF 查看器
-4. **Blender 里按播放不动**是正常的：导入器把 44 条动画放进了静音 NLA 轨道。
-   在 Blender 里打开 `models/scripts/fix_gltf_import_anim.py` 跑一次（Scripting → Text Editor → Run Script）即可，
-   输出 `NLA tracks=44, unmuted now=44, muted left=0`，场景自动设成 24 fps / 帧 1–1900。
+   （`7z.exe` 不在 PATH；也可以用 WinRAR / 7-Zip 图形界面解压。）
+2. 校验：解压出的 GLB sha256 必须是
+   `fe09492d645e923e7618aeb63c74649f30b62541164a7db7cc99460af6071a20`
+3. 拖进 Blender 5.2.2 或任意 glTF 查看器 / 在线查看器。
+   - **Blender 里按空格不动是正常的**：glTF 导入器把 67 条动画全部放进了**静音 NLA 轨道**（实测 67/67 静音）。
+     修法任选：NLA 编辑器里逐条取消静音；或用 `models/scripts/fix_gltf_import_anim.py`（原为 v43 写，适用 v46 需自己确认帧范围）；
+     或者直接按 §0-B 在网页里看。
+   - Blender 里 **Solid 视图不显示贴图**，要按 `Z` 切 Material Preview / Rendered。
+4. 不需要 `.blend`，也不需要 `models/textures/`：GLB 自带全部 304 张图（内嵌 packed）。
+5. 一键核对交付物：`powershell -ExecutionPolicy Bypass -File models\scripts\verify_v46_delivery.ps1`
+   → 输出 `SUMMARY pass=77 fail=0`、exit 0（只读；需要 `D:\nodejs\node.exe`、`D:\Blender\blender.exe`）。
 
-### B. 要改模型
+### B. 前端接入（three.js / 网页）
 
-1. 用 Blender 5.2.2 打开 `models/完整厂房_连续工艺联动1_机械臂取放_全流程_v43.blend`（77.5 MB，约 3 s）
-   —— 45 条 action 直接在场景里，没有 NLA 静音问题
-2. 改完重新导出 GLB：
-   ```powershell
-   & .\models\scripts\export_v43_oneclick.ps1 -CheckOnly   # 先体检，3~4 s
-   & .\models\scripts\export_v43_oneclick.ps1              # 再导出，约 75 s
-   ```
-3. `-CheckOnly` 会打印 `needs_bake_before`。**只要它不是 0**，说明新改的动画结构又触发了导出器
-   逐帧烘焙（单条 20 分钟起、内存 17 GB），先看本文档 §3「必须知道的导出器坑」再动手。
+GLB 就是普通的 glTF 2.0 Binary，**不用 Draco**（未启用压缩扩展），贴图已内嵌，`GLTFLoader` 直接加载：
 
-### C. 跑前端三维大屏
+```js
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const gltf = await new GLTFLoader().loadAsync('…/完整厂房_连续工艺联动1_机械臂取放_全流程_v46.glb');
+scene.add(gltf.scene);
+const mixer = new THREE.AnimationMixer(gltf.scene);
+// 67 条 clip，按名挑：
+const clip = gltf.animations.find(c => c.name === 'PART_009-R10C05_全流程'); // 工件全流程，网页主时间轴就是它
+mixer.clipAction(clip).play();
+// 渲染循环里 mixer.update(dt)
+```
 
-1. `cd apps/web`
-2. `npm install`
-3. 执行 `npm run models:prepare`。命令使用 Blender 5.2，按当前导出脚本将 v43 主工程导出到 `models/continuous-factory-web/releases/v43/`。如果 Blender 不在 PATH，请先设置 `BLENDER_EXECUTABLE`。
-4. 运行 `npm run dev`，打开系统总览或进入三维工作台。大屏支持按工序跳转、拖动时间轴、调速和暂停。主流程时间轴随工件动画结束。通过「动画」下拉菜单可切换到气源与阀组的辅助动画。
-5. 若需回看旧版网页，执行 `npm run models:prepare:legacy` 后访问 `/continuous-factory-web/cell.html`。
-
----
-
-## 1. 当前主工程
+#### B-1. 坐标 / 单位 / 结构（S38 实测）
 
 | 项 | 值 |
 |---|---|
-| 文件 | `models/完整厂房_连续工艺联动1_机械臂取放_全流程_v43.blend` |
-| 体积 / 时间 | **81,223,809 B（77.5 MiB）** / 2026-11-23 20:32:50 |
-| Blender | 5.2.2 LTS（`D:\Blender\blender.exe`），无头打开约 3 s |
-| 场景 | `Scene`，EEVEE，**24 fps，帧 1–1900**，unit_scale 1.0 |
-| 规模 | 12,886 对象（场景内 **12,628**）/ 3,136 mesh 数据 / 232 材质 / **18,281,671 三角面** |
-| 动画 | **45 条 action**，44 个对象有 animation_data，无骨骼、无形态键 |
-| 坐标 | 米制；厂房 42×12 m，柱网 x=-12/-6/0/6、y=±6，产线本体 x=-11.1…9.3 |
+| 单位 | 米（Blender `unit_scale = 1.0`） |
+| 坐标 | 导出 `export_yup=True`：GLB / three.js 里是 **Y 轴向上**，直接可用；Blender 源是 Z 向上（three 的 `(x, y高, z)` ↔ Blender 的 `(x, z, −y)`） |
+| 根节点 | 场景 `Scene`，1,441 个根子节点；**根节点是单位 TRS**，整线坐标已烘进模型，前端把 `gltf.scene` 放原点即可 |
+| 规模（JSON chunk） | nodes 14,356 / meshes 4,117 / prims 4,302 / 三角面 **5,209,881** / 材质 **266**（带贴图 **103** = 99 个 `*_BAKED` 图集材质 + 4 个原贴图材质；无基色无贴图 3 个）/ images **304** / textures **304**（内嵌 34,794,443 B） / 动画 **67** / 相机 **10** |
+| glTF 扩展 | 用了 `KHR_materials_clearcoat`、`KHR_materials_emissive_strength`、`KHR_materials_specular`、`KHR_materials_ior`，**均不在 `extensionsRequired`**（不认识这些扩展的加载器也能加载，只是少了对应的增强效果）；发光材质：`S20_cam_led` 0.08、`视觉检测 · mat_14.002` 0.6 |
+| 灯光 | **不导出灯**（`export_lights=False`），网页/渲染器自己打光；GLB 里只有相机没有灯 |
+| 相机（10） | `_ins_cam` `CHK_CAM` `FR_CAM` `SEQ_CAM` `SIDE_CAM` `TMPCAM` `TMPCAM2` `U_CAM` `VIS_VERIFY_CAM_OBJ` `WIDE_CAM`（节点名；相机名少 `_OBJ` 后缀的那一个） |
+| 体积大是正常的 | 190.1 MB = 贴图 34.8 MB + 1113 个对象的 UV 约 25 MB + 自有几何；进仓库的是 7z 压缩包（49.7 MB），别再直接 `git add` 原始 GLB（GitHub 单文件硬上限 100 MB，`.gitignore` 已排除 `…_v46.glb`） |
 
-导出后的成品 GLB 见第 3 节；历史版本（v5…v42 + 未命名）堆在
-`models/continuous-factory-handoff/01_主模型/`，约 3.4 GB。
+#### B-2. 按设备拾取：读 `userData`（`export_extras=True` 写入）
+
+每个节点都带 extras（three.js 里在 `mesh.userData` 上）。**3,945 个节点带 extras**，其中：
+
+- `deviceCode`：**2,157 个节点**，只落在 7 个设备上
+
+| deviceCode | 子节点 `deviceType` | 节点数 | 说明 |
+|---|---|---|---|
+| `WAREHOUSE_001` | `warehouse` | 1,641 | 立体库（货架/库位等都用这个码） |
+| `AMR_001` | `amr` + `scanner`×2 / `chassis` / `gripper_jaw_left` / `gripper_jaw_right` / `fork_extension` / `lift_carriage` / `lift_mast` / `wheel_drive`×2 / `wheel_caster`×4 | 255 | 仓储 AMR（含可动件） |
+| `TRAY_LIFT_001` | `lift_magazine` | 223 | 托盘提升 / 备盘机 |
+| `TRAY_OUT_001` | `outfeed_tray` | 20 | 出料托盘 |
+| `ROBOT_001` | `robotic_arm`×3（`六轴机械手装配体` / `.001` / `.003`）+ `wrist_pitch`（`CHX3_J5_WRIST_PITCH`） | 16 | 六轴机械臂 |
+| `ESTOP_POST_001` / `ESTOP_POST_002` | `safety_estop_post` | 各 1 | 急停柱 |
+
+- 其余工艺设备（`GS-260MS_机床`、`滚筒输送带_模块01…16`、`滚筒输送线_16段`、上料机、视觉检测等）**没有 `deviceCode`**，需要按节点名找（`gltf.scene.getObjectByName(...)`）。
+- 机械臂 rig 节点另有 `rig_rest_loc / rig_rest_quat / rig_rest_scale`（静止基准位姿，11 个节点）和 `joint_axis`（9 处）——做 MQTT 实时驱动要以这些为基准，**不要拿当前帧位姿当零位**。
+- 其他 extras 是建模溯源信息（`step_source_file` / `s12_build` / `s24_win` / `s3_build` / `GEN_SCRIPT` / `cell_id` 等），前端忽略即可。
+
+#### B-3. 动画数据（67 条 clip）
+
+- 全部是**对象级 TRS 关键帧**（无骨骼、无形态键），名称 = Blender action 名，中文名要按 UTF-8 处理。
+- 主工序时间轴：`PART_009-R10C05_全流程`（工件 009-R10C05 走完整线，79.1667 s；网页 `models/continuous-factory-web/v43.js` 里 `WORKPIECE_CLIP` 常量就是这个名字，找不到会报错）。
+- 清单见 §2。glTF 只存数据，**必须在渲染循环里自己 `mixer.update(dt)`**；做进度联动 / 暂停 / 跳帧就用 `action.time`。
+- 配套还有一份**离线动画 JSON**（给不方便解 GLB 的后端 / 工具 / 校验用）：
+  `models/gltf/完整厂房_连续工艺联动1_机械臂取放_全流程_v46_animations.json`
+  **3,004,283 B**，sha256 `f066657f19119c17e5d63de2a54ed902d8e442aa06eb6b2a50ea434df7465524`（与 GLB 逐条一致，67 clips / 88 tracks）：
+
+  ```json
+  {
+    "source": "完整厂房_连续工艺联动1_机械臂取放_全流程_v46.glb",
+    "clipCount": 67,
+    "nodeCount": 14356,
+    "clips": [
+      {
+        "name": "PART_009-R10C05_全流程",
+        "duration": 79.1667,
+        "tracks": [
+          { "node": "Workpiece · 料盘件 009-R10C05", "path": "scale|translation|rotation",
+            "interpolation": "LINEAR", "times": [ …秒… ], "values": [ … ] }
+        ]
+      }
+    ]
+  }
+  ```
+
+  （实测：该 clip 3 条轨道都作用在同一个工件节点 `Workpiece · 料盘件 009-R10C05` 上；67 条 clip 时长 10 s ~ 264.0417 s。）
+
+  重新抽取（GLB 一变就要重跑）：
+  `D:\nodejs\node.exe models\scripts\split_glb_animations.mjs <in.glb> <out_animations.json>`
+  （`tracks[].node` 用的是节点**名字**而不是下标，所以节点重排不影响读取。）
+
+#### B-4. 网页 release 与交付 GLB 是两份，别混
+
+- `models/continuous-factory-web/releases/v43/factory.glb` 是**网页侧单独一份**（当前仍是 S31 烘色干净版 148,992,752 B，`.gitignore` 排除，由 `npm run models:prepare` 本地生成；它读的是 `models/*_v43.blend` + `export_v43_glb.py`，**产出的不是 v46 交付 GLB**）。
+- v43 页面同时加载 `factory-hall-active.glb`（方案 B 厂房）并按节点名去重；`models/continuous-factory-web/README.md` 有厂房侧说明。
+- **v46 交付 GLB 目前没有接进 `releases/v43/`**，前端若要直接用 v46，请把解压出的 GLB 放到自己的静态资源路径加载，并注意上表差异（材质从常量折叠换成烘焙图集、节点/网格数略增，clip 名与 v43 页面用的一致）。
+
+### C. 后端 / 模拟器对接（遥测与命令）
+
+- **模型只提供几何 + 动画 + 节点命名**，不含遥测数据；遥测 / 命令走 MQTT，主题与指令集见仓库根 `README.md`「MQTT 约定」「设备控制命令」。
+- 后端 → 前端的状态映射接口就是上面 §B-2 的 `deviceCode`（`userData.deviceCode`）；设备台账、三方一致性清单在 `catalog/`、`services/backend/`、`services/device-simulator/`。
+- 模型里目前带 `deviceCode` 的设备只有 7 个（`WAREHOUSE_001`、`AMR_001`、`TRAY_LIFT_001`、`TRAY_OUT_001`、`ROBOT_001`、`ESTOP_POST_001`、`ESTOP_POST_002`）；如果后端要驱动上料机 / 视觉检测 / 机床，需要约定节点名（目前按名字找：`GS-260MS_机床`、`滚筒输送带_模块01…16`、`滚筒输送线_16段` 等）。
+- 模型里已经做好的动画是"离线演示轨迹"；实时数字孪生按约定不直接用动画，而是按遥测驱动关节 / 状态（rig 基准位姿见 §B-2）。
+
+### D. 要改模型 / 重导 GLB（需要 Blender 5.2.2 LTS）
+
+- 源工程：`models/完整厂房_连续工艺联动1_机械臂取放_全流程_v46.blend`（**429,360,981 B**，sha256 `c4645066cc9dee3ef94513d0abb316703d9f2c0bf3c1e9ce23dc085240ac95f2`）。**目前不在仓库里**（>100 MB，只有主人本机 `models/` 下有），分卷入库方案见 `docs/整理记录_2026-12-15-S34-交付还原SOP.md` §4-2。
+- **现行交付 GLB 的唯一构建入口 = `scripts/s38_bake_export.py`**（方案 C 全量烘焙，约 1026 s ≈ 17 min，幂等）：
+  ```powershell
+  $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'
+  $out='C:\dev\chizhouxueyuan25jike2ban2\models\gltf\完整厂房_连续工艺联动1_机械臂取放_全流程_v46.glb'
+  Start-Process 'D:\Blender\blender.exe' -ArgumentList ('-b "C:\dev\chizhouxueyuan25jike2ban2\models\完整厂房_连续工艺联动1_机械臂取放_全流程_v46.blend" --python-exit-code 1 --python "C:\dev\chizhouxueyuan25jike2ban2\models\scripts\s38_bake_export.py" -- "'+$out+'" "'+$env:TEMP+'\s38_baketmp2"') -NoNewWindow
+  ```
+  它只读 blend、不保存 blend；烘 97 个程序化材质 1206 对 + 墙 7 对象 + 地 2 对象 → per-material 图集 → 尾部调 `export_v46_clean_v2.py`（内含 `export_v43_glb.py` + `patch_glb_basecolor`）。完整命令 / 踩坑 / 指纹见 `docs/整理记录_2026-12-16-S38-方案C全量烘焙.md` 与 `docs/整理记录_2026-12-15-S34-交付还原SOP.md`（R3）。
+- 不要用 GUI 手动导出 / 覆盖：导出参数不同会得到不同文件（比如 2 scenes）。
 
 ---
 
-## 2. 目录结构
+## 1. 当前交付物（S38，2026-12-16，origin/main = `d45d67a`）
 
-| 路径 | 内容 | 体积 | git |
+| 文件（相对仓库根） | 字节 | sha256 | Git |
 |---|---|---|---|
-| `完整厂房_…_v43.blend` | **当前主工程** | 77.5 MiB | 已跟踪 |
-| `gltf/` | `safety-console/` 安全大屏网页 + **v43 整线 GLB 压缩包** | 约 15 MiB（压缩包） | 压缩包已跟踪 |
-| `continuous-factory-handoff/` | 交接包：历史 blend、CAD 源、工艺参考、分卷脚本 | **6.77 GB** | 文本+分卷已跟踪 |
-| `continuous-factory-web/` | 三维前端运行包（`cell.html/js` + 本地生成的 GLB） | 生成后按本地文件计 | 代码及厂房模型已跟踪 |
-| `preview/` | 全部出图（`arm_v2_anim/`、`arm_v2_pose/`、`连续工艺_验收图/` …） | 730 MB | 部分跟踪 |
-| `scripts/` | Blender 脚本 137 个 + 桥客户端；一次性探针在 `archive/` | 6.9 MB | 已跟踪 |
-| `docs/` | 整理记录 / 交接文档（按 `整理记录_<日期>-<主题>.md` 命名） | 0.2 MB | 已跟踪 |
-| `incoming/` | 外部素材原件（许可待核） | 27.9 MB | 不进版本库 |
-| `layout.json`、`LINE_001_demo.glb` | 旧项目坐标契约与演示 GLB，**前端仍在引用，不能挪** | 12 MB | 已跟踪 |
+| `models\gltf\完整厂房_…_v46.glb` | 190,137,936 | `fe09492d645e923e7618aeb63c74649f30b62541164a7db7cc99460af6071a20` | 🚫 `.gitignore`（由 7z 交付） |
+| `models\gltf\factory-v46.7z` | 49,698,487 | `4b8b44780ca46c2f4e31a8fb09a8431d44a621db330009182b796560094ae610` | ✅ tracked（`7z t` OK，解压 sha 一致） |
+| `models\gltf\…_v46_animations.json` | 3,004,283 | `f066657f19119c17e5d63de2a54ed902d8e442aa06eb6b2a50ea434df7465524` | ✅ tracked |
+| `models\完整厂房_…_v46.blend` | 429,360,981 | `c4645066cc9dee3ef94513d0abb316703d9f2c0bf3c1e9ce23dc085240ac95f2` | ❌ 未入库（>100 MB，本地） |
+| `models\scripts\s38_bake_export.py` | 42,835 | `26dc457a…f9a106f` | ✅ tracked（现行构建入口） |
+| `models\scripts\verify_v46_delivery.ps1` | 8,607 | `7bb9aa26…c298f7` | ✅ tracked（`pass=77 fail=0`） |
+
+GLB 结构实测（`verify_glb_v46.mjs`）：scenes 1 / nodes 14,356 / meshes 4,117 / prims 4,302 / tris 5,209,881 / materials 266 / texturedMats 103 / noBaseColorNoTex 3 / images 304 / textures 304 / animations 67。
+场景标志：`hall_roof` `hall_back` `hall_front` `floor_slab` 在；`AIR_STATION_001` `TRAY_Plate` `slat` `外围护实墙` `完整屋面防水层` `框架柱` 不在；含 `PART_009-R10C05` 动画。
+
+v46.blend 结构实测：场景对象 15,275 / 全部对象 15,533 / mesh 4,289 / 材质 335 / 集合 40 / action 148 / 帧 1–3005 fps 24 / images 10（packed 8）/ hide_viewport 83 / hide_render 209 / 相机 11 / 灯 3 / 空物体 3,633 / unit_scale 1.0 / Blender 5.2.2 LTS。
+
+---
+
+## 2. 动画清单（67 条，名称 = GLB `animations[].name`）
+
+| 分组 | 名称（省略统一后缀时写全名） | 条数 |
+|---|---|---|
+| 机械臂 A（取放段） | `ARM_A_RIG_YAW.003` `ARM_A_RIG_SHOULDER.003` `ARM_A_RIG_ELBOW.003` `ARM_A_RIG_WRIST.003` `ARM_A_Part5-1.004` `ARM_A_Part5-2.004` | 6 |
+| 机械臂 C（全流程 1–3005 帧） | `RIG_C_YAW.001_动作` `RIG_C_SHOULDER.001_动作` `RIG_C_ELBOW.001_动作` `RIG_C_ROLL.001_动作` `RIG_C_WRIST.001_动作` | 5 |
+| 机械臂 C（加工段） | `RIG_C_YAW动作` `RIG_C_SHOULDER动作` `RIG_C_ELBOW动作` `RIG_C_ROLL动作` `RIG_C_WRIST动作` | 5 |
+| 夹头 / 夹爪 | `GRIP_SPIN_V25`、`Part5-1.002动作` `Part5-2.002动作`、`Part5-1.003动作` `Part5-2.003动作` | 5 |
+| 工件 | `PART_009-R10C05_全流程`（**网页主时间轴**，3 条轨道） | 1 |
+| 加工中心（铣削中心） | `DOOR_Pivot动作` `DOOR_PIVOT_S6动作.002` `FIX_Jaw_1动作.002` `FIX_Jaw_2动作.002` `FIX_Jaw_3动作.002` `HOOD_SLIDE_V25.001` | 6 |
+| 输送 / 检测 | `GATE_Blade动作` `GATE_Blade.001动作` `VIS_SCAN_LINE动作.013` | 3 |
+| 车间长循环（264.04 s） | `Flow_horizontal_return_1/2/3动作.001` `Hall_Fan_排风机轮毂` `Hall_Fan_排风机轮毂.001/002/003` `Hall_Fan_排风机轮毂动作.001` `Hall_Fan_排风机轮毂.001动作.001` `Service_Piston_Part__Feature044动作` `Service_Piston_Part__Feature082动作` `Valve_4动作.001` | 12 |
+| 仓储（立体库 / AMR / 备盘） | `WAREHOUSE_CYCLE_46s` `Lift_carriage动作.002` `Extension动作.002` `Jaw_Left动作.002` `Jaw_Right动作.002` `Wheel_1动作.002` `Wheel_2动作.002` `TRAY_LIFT_001_备盘1…5动作.002` `TRAY_LIFT_001_底层补货托盘动作.002` `横移滚轮_1_1…1_5动作.002` `横移滚轮_3_1…3_5动作.002` `TRAY_OUT_001动作.002` | 24 |
+
+合计 67 条（最长 264.0417 s；12 条为多轨道，合计 88 条轨道：translation 35 / rotation 42 / scale 11）。
+
+夹爪开合指 `Part5-1 / Part5-2`（爪指原点在指块根部）；机械臂关节绕真实枢轴旋转，静止基准位在节点 extras 的 `rig_rest_loc / rig_rest_quat / rig_rest_scale` 里。
+
+---
+
+## 3. 目录结构
+
+| 路径 | 内容 | git |
+|---|---|---|
+| `完整厂房_…_v46.blend` | **当前主工程**（S38 状态，429.4 MB） | 未入库（本地） |
+| `gltf/` | `factory-v46.7z`（交付 GLB）、`…_v46_animations.json`、`safety-console/` 安全大屏网页 | 交付文件已跟踪 |
+| `gltf/factory-v43.7z`、`…_v43.blend`、`…_v44.glb` | 历史版本（保留） | v43.7z / v43.blend tracked（勿删），v44.glb 未跟踪 |
+| `continuous-factory-web/` | 三维前端运行包（`v43.js`、`cell.js`、方案 B 厂房 `factory-hall-active.glb`、`releases/v43/` 本地生成） | 代码已跟踪，release 排除 |
+| `scripts/` | Blender / node / PowerShell 脚本（导出、烘焙、校验、渲染对比、桥） | 已跟踪 |
+| `docs/` | 整理记录 / 交接文档（`整理记录_<日期>-<主题>.md`） | 已跟踪 |
+| `preview/` | 出图（验收图等），`S38_方案C探测/` 等过程图只在本地 | 部分跟踪 |
+| `incoming/` | 外部素材原件（许可待核） | 不进库 |
+| `layout.json`、`LINE_001_demo.glb` | 旧项目坐标契约与演示 GLB，**前端仍在引用，不能挪** | 已跟踪 |
 
 **三条不许动的路径**：
 1. `models/gltf/safety-console/` —— 前端 `publicDir` 下的固定 URL；
@@ -85,166 +199,59 @@
 
 ---
 
-## 3. 导出 GLB
-
-### 下载现成的 GLB
-
-解压 `models/gltf/factory-v43.7z`，即可得到完整 v43 GLB（115,749,540 B，44 条动画）。解压后的 GLB 可放在 `models/gltf/` 目录；Git 跟踪压缩包和 Blender 源文件。
-
-解压后可用 SHA-256 `A0FF6BC3A4DA2FCF985D73EEA4E95ADDFEB72AFDA0115AD51758BB2C76692AB9` 校验。
-
-> **旧厂房的建筑壳不在里面**：blend 里 `Hall | 墙体门窗与屋面`、`Hall | CAD柱网与梁板`、
-> `Hall | 机电消防与照明` 三个集合（墙体、门窗玻璃、卷帘门、屋面女儿墙/次梁、框架柱、柱网轴号、
-> 桥架、风管、喷淋、灯具、排水篦子等，共 754 个对象）在导出前整批剔除；
-> 而 **工艺与安全设施保留**：气源站 `AIR_STATION_001..003`、灭火器 `FIRE_EXTINGUISHER_*`（11）、
-> 消火栓、垃圾桶、地坪、安全轮廓、人员疏散通道。
-> 需要建筑壳时设 `V43_STRIP_HALL=0` 重导。
-
-前端使用 Blender 主工程和仓库当前的导出脚本生成网页资源，准备方式见 §0-C。
-
-### 从 Blender 源文件导出
-
-```powershell
-# 完整体检 + 导出（约 75 s），自动覆盖 models/gltf/ 下的同名 GLB
-& C:\dev\chizhouxueyuan25jike2ban2\models\scripts\export_v43_oneclick.ps1
-
-# 只体检（3~4 s）：报告有几条 action 会被 Blender 导出器强制烘焙
-& ...\export_v43_oneclick.ps1 -CheckOnly
-```
-
-### 当前成品
-
-`models/gltf/完整厂房_连续工艺联动1_机械臂取放_全流程_v43.glb`
-
-| 项 | 值 |
-|---|---|
-| 体积 | **115,749,540 B** |
-| sha256 | `A0FF6BC3A4DA2FCF985D73EEA4E95ADDFEB72AFDA0115AD51758BB2C76692AB9`（压缩包同名文件） |
-| 节点 / mesh / 材质 | 11,869 / 2,877 / 174 |
-| 三角面 | 4,208,454（`export_apply=True` 应用了 Decimate，原始 18.28 M） |
-| 动画 | **44 条，名称 = action 名**，最长 264.04 s（6337 帧循环） |
-| 相机 / extras 节点 | 10 / 1,360 |
-| 参数 | `yup + apply + extras + ACTIONS + 无 Draco + 相机导出 + 不裁剪帧范围 + 剔除建筑壳` |
-
-剔除清单与保留清单见 §3「下载现成的 GLB」下方说明。
-
-### 必须知道的导出器坑
-
-Blender 5.2 的 glTF 导出器，**只要一条 action 里某个通道组的关键帧数量/位置/插值不一致，就对整条 action 逐帧烘焙**，而烘焙通道
-（`sampled/sampling_cache.py`）会遍历**场景全部 12,628 个节点 × 全场景帧范围（1…6337）≈ 8×10⁷ 次**：
-
-- 实测：20 分钟跑不完 1 条，内存从 4 GB 涨到 17.7 GB（本机 31.7 GB）
-- `export_force_sampling=True` 会让 44 条**全部**走这条路 —— 绝对不能开
-- 本场景只有 5 条 action（7 个通道组）不规则，`export_v43_glb.py` 会**先在内存里对齐关键帧**
-  （时间取并集 + `fcurve.evaluate` 补点 + 组内插值统一），曲线偏差实测 **2.4e-7**，然后 70 s 出成品
-- 单帧 `frame_set` 本身只要 0.023 s，瓶颈不在求值
-
-> 导出脚本：`scripts/export_v43_glb.py`（幂等，`--check-only` 只体检不写文件）
-
----
-
-## 4. 导入 GLB 后「没有动画」怎么办
-
-**这不是文件问题**。Blender 的 glTF 导入器会把每条动画塞进**静音的 NLA 轨道**，导入后按空格当然不动。
-实测导入后 `NLA 轨道 44 条 / 静音 44 条`；frame 1 vs frame 120 的世界矩阵差全为 0.0。
-
-修复：导入 GLB 后，在 Blender 里打开 `scripts/fix_gltf_import_anim.py` 跑一次（Scripting → Text Editor → Run Script）：
-
-```
-NLA tracks=44, unmuted now=44, muted left=0
-actions=44, objects with animation_data=44, actions re-assigned=43
-scene: fps=24 frames=1..1900
-```
-
-跑完实测运动量（frame 1 vs 120 矩阵最大差）：RIG_YAW / RIG_SHOULDER / RIG_ELBOW **1.7198**、
-工件 009-R10C05 **2.92591**、GATE_Blade 0.64469、DOOR_Pivot 0.65811。
-
-手动等价操作：NLA Editor 里逐条取消「静音」勾选，或 Action Editor 里给对象指派 action。
-要完整 264 s 循环，把脚本里 `FRAME_END` 改成 6337。
-
-**网页/three.js** 里必须自己驱动，glTF 只提供数据：
-
-```js
-const gltf = await loader.loadAsync(url);
-scene.add(gltf.scene);
-const mixer = new THREE.AnimationMixer(gltf.scene);
-gltf.animations.forEach(c => mixer.clipAction(c).play()); // 44 条，可按名挑
-// 渲染循环里 mixer.update(dt)
-```
-
-> 前端总览和三维工作台读取 v43 导出结果，搭配方案 B 厂房。
-
----
-
-## 5. 动画清单（44 条）
-
-| 分组 | action | 帧范围 |
-|---|---|---|
-| 机械臂 A（取放） | `ARM_A_RIG_YAW/SHOULDER/ELBOW/WRIST.003`、`ARM_A_Part5-1/2.004` | 1–240 |
-| 机械臂 C（1–1900 全流程） | `RIG_C_YAW/SHOULDER/ELBOW/ROLL/WRIST.001_动作` | 1–1900 |
-| 机械臂 C（加工段） | `RIG_C_YAW/SHOULDER/ELBOW/ROLL/WRIST动作` | 340–1358 |
-| 夹头 | `GRIP_SPIN_V25` | 340–1450 |
-| 工件 | `PART_009-R10C05_全流程`（1019 关键帧） | 1–1900 |
-| 加工单元 | `21-300 Spindle Assembly动作`、`21-410-001 Table动作`、`DOOR_Pivot动作`、`FIX_Jaw_1/2/3动作`、`HOOD_SLIDE_V25.001` | 1–1450 |
-| 输送 / 检测 | `GATE_Blade动作`、`GATE_Blade.001动作`、`VIS_SCAN_LINE动作.013` | 520 / 1900 / 1900 |
-| 车间长循环（264 s） | `Flow_horizontal_return_1/2/3动作.001`、`Hall_Fan_排风机轮毂动作.001`、`Hall_Fan_排风机轮毂.001动作.001`、`Service_Piston_Part__Feature044/082动作`、`Valve_4动作.001` | 1–6337 |
-
-夹爪开合指 `Part5-1/Part5-2`（爪指原点在指块根部）；机械臂关节绕真实枢轴旋转，静止位存在
-自定义属性 `rig_rest_loc/quat/scale` 里（**不要读场景当前位姿当基准**）。
-
----
-
-## 6. 关键脚本
+## 4. 关键脚本
 
 | 脚本 | 用途 |
 |---|---|
-| `scripts/export_v43_glb.py` | GLB 导出（含关键帧自动对齐、`--check-only` 体检） |
-| `scripts/export_v43_oneclick.ps1` | 一条命令体检+导出，纯 ASCII |
-| `scripts/fix_gltf_import_anim.py` | 导入 GLB 后解开静音 NLA、恢复动画 |
-| `scripts/chx3_rig.py` | CHX-3 六轴 rig（真实枢轴/轴、爪指开合、TCP 解算） |
-| `scripts/animate_arm_v2_pick_place.py` | 机械臂取放 v2 烘焙（帧 1–240） |
-| `scripts/fill_feeder_tray_workpieces.py` | 上料机孔板件阵填充（幂等，射线实测孔位） |
-| `scripts/build_roller_line.py`、`build_conveyor_001/002.py` | 滚筒线 / 输送线建模 |
-| `scripts/bridge_pwsh.ps1` | Blender 活场景桥客户端（127.0.0.1:9876） |
+| `scripts/s38_bake_export.py` | **现行交付 GLB 构建入口**：方案 C 全量烘焙 + 导出（约 17 min，只读 blend） |
+| `scripts/s37_bake_export.py` | S37 墙/地烘焙原型（历史；逻辑已并入 s38） |
+| `scripts/export_v46_clean_v2.py` | S36 版导出包装（常量折叠 + `patch_glb_basecolor`），现被 s38 尾部调用 |
+| `scripts/export_v43_glb.py` | 底层 glTF 导出器（`--check-only` 体检 3.6 s，环境变量 `V43_STRIP_HALL` / `V43_INCLUDE_HIDDEN`） |
+| `scripts/split_glb_animations.mjs` | 从 GLB 抽动画到 `…_animations.json`（node，只读） |
+| `scripts/verify_v46_delivery.ps1` | 一键校验交付物（77 项：文件 hash + GLB 结构 + blend 结构，只读） |
+| `scripts/verify_glb_v46.mjs` / `verify_v46_blend.py` | 上面校验用到的 GLB / blend 统计器 |
+| `scripts/s38_render_all.py` / `s38_imgdiff.py` | 同机位渲染对比 + 差值统计（验收用） |
+| `scripts/export_v43_oneclick.ps1`、`fix_gltf_import_anim.py`、`chx3_rig.py` 等 | v43 时期的建模 / 导出 / 导入脚本（历史） |
+| `scripts/bridge_pwsh.ps1` | Blender 活场景桥客户端（`127.0.0.1:9876`） |
 
 ---
 
-## 7. 文档
-
-所有交接记录在 `docs/`，命名 `整理记录_<日期>-<主题>.md`（写实测数字，不写「应该是什么样」）。
-最相关的几份：
+## 5. 文档（`models/docs/`）
 
 | 文档 | 内容 |
 |---|---|
-| `docs/整理记录_2026-11-23-导出v43_GLB.md` | **v43 导出**：场景实测、导出器烘焙坑、新旧 GLB 逐项对比、导入无动画排查 |
-| `docs/整理记录_2026-11-22-复制传送带.md` | 滚筒线方案与踩坑 |
-| `docs/整理记录_2026-11-22-现场核对与设备缺口_交接04.md` | 设备缺口清单 |
-| `docs/整理记录_2026-11-21-机械臂取放动画_v2_交接01/02/03.md` | 取放动画 v2 的几何限制与解算 |
-| `docs/整理记录_2026-11-21-机械臂夹头挂装.md` | 夹头装配与开口实测 |
-| `docs/设备搜寻清单.md` | 设备 CAD 来源与许可证核对 |
+| `整理记录_2026-12-16-S38-方案C全量烘焙.md` | **最新交接**：方案 C 全量烘焙流程、实测耗时/体积、渲染验收、步 5 交付记录 |
+| `整理记录_2026-12-15-S34-交付还原SOP.md` | **百分百还原 SOP**：资产指纹、R1/R2/R3 还原步骤、一键校验、踩坑（指纹已更新为 S38） |
+| `整理记录_2026-12-16-S37-墙地贴皮排查.md` | 墙/地贴皮根因与原型 |
+| `整理记录_2026-12-16-S35/S36-…md` | 材质烘焙根因、v2 材质重导（历史） |
+| `整理记录_2026-12-15-S33-GLB与v46blend现状一致.md` 及更早 | v46 现状与历史记录 |
 
 ---
 
-## 8. 已知问题 / 待办
+## 6. 已知问题 / 待办
 
-1. **git 配额**：Gitee 上限 1024 MB，2026-11-24 瘦身 + 仓库 GC 后约 725 MiB，余量约 300 MB。
-   本地 `continuous-factory-handoff/` 仍是 6.77 GB（历史 blend + CAD 源图，`.gitignore` 已排除大头）、
-   `preview/` 730 MB，这些只留本地。
-2. **v43 GLB 111.3 MB 超过 Gitee 单文件 100 MB 限制** → 已用 7z 压缩包入库
-   （`models/gltf/factory-v43.7z`，15.6 MB，解压后 116,655,044 B），不要再试图直接提交原始 GLB。
-3. 网页资源由 v43 源文件生成，生成方法见 §0-C。
-4. `handoff/01_主模型/` 有 40+ 个历史 blend（v5…v42、未命名）约 3.4 GB，只留本地，可归档清理。
-5. 消火栓箱：11-20 存档里程序化箱体被 DWG 块 `6-4消火栓.002/.003` 替换，是否恢复待定。
+1. **网页 release 仍是 S31**：`models/continuous-factory-web/releases/v43/factory.glb`（148,992,752 B / `03062bea…`，本地生成、不入库），未同步到 v46 S38 烘焙版；`npm run models:prepare`（`apps/web/scripts/prepare-v43.mjs`）走的是 `*_v43.blend` + `export_v43_glb.py` 的旧管线，不是 v46。
+2. **v46.blend 未入库**（429 MB > GitHub 100 MB），R2 还原需等 `models/handoff-v46/` 分卷入库方案落地。
+3. **v46 缺 2 条 CNC 动作**：`21-300 Spindle Assembly动作`、`21-410-001 Table动作`（v43.blend 有）。
+4. 体积（190.1 MB）可压缩项未做：88 个共享 mesh 对象共用同一图集格（可省约 25 MB）、地坪法线 4096×2048 PNG（13.18 MB）降采样、墙 BC 4096² 降分辨。
+5. 程序化 Bump（strength 0.04–0.08）烘焙后法线图近中性、细纹偏软（glTF 表达不了程序化节点，S38 已尽量烘成图集）。
+6. 窗玻璃在 GLB 渲染中与 blend 观感不一致（v46 之前就有，未处理）。
 
 ---
 
-## 9. 环境事实（都踩过）
+## 7. 环境事实（都踩过）
 
 - `D:\Blender\blender.exe` = Blender 5.2.2 LTS；活场景桥 `127.0.0.1:9876`
-- 无头跑脚本：`Start-Process blender.exe -ArgumentList '-b <blend> --python <script>'`，
-  先设 `PYTHONIOENCODING=utf-8`、`PYTHONUTF8=1`
-- 本机 shell 的 `pwsh` 实为 PowerShell 5.1：`Get-Content -Raw` 按 GBK 解码，
-  **带中文内容的 .ps1 必须 UTF-8 带 BOM**，否则语法直接崩（所以 `export_v43_oneclick.ps1` 全 ASCII）
-- `git.exe` 在 `D:\git\Git\cmd\git.exe`，不在 PATH、不能进管道
-- 探针结果一律 `json.dump` 落盘再用 read 工具读，控制台中文会被 GBK 弄花
-- 工具单次命令约 600 s 上限，长任务用 `Start-Process`（不带 `-Wait`）+ 轮询
+- 无头跑脚本：`Start-Process blender.exe -ArgumentList '-b <blend> --python <script>'`，先设 `PYTHONIOENCODING=utf-8`、`PYTHONUTF8=1`
+- 本机 shell 的 `pwsh` 实为 PowerShell 5.1：写含中文的 .ps1 要 UTF-8 BOM 或纯 ASCII
+- `git.exe` 在 `D:\git\Git\cmd\git.exe`、`node` 在 `D:\nodejs\node.exe`、`7z.exe` 在 `D:\EnUES\7-Zip\7z.exe`，都不在 PATH，且 7z / git / taskkill 不能进 PowerShell 管道（用 `Start-Process` + 重定向）
+- 探针结果一律落盘 JSON 再读，控制台中文会被 GBK 弄花
+- 长任务用 `Start-Process`（不带 `-Wait`）+ 轮询日志（工具单次命令约 600 s 上限）；S38 全量烘焙实测 1026 s
+- **推送到 GitHub 只用 SSH 地址**：`git@github.com:hurryjackgg-blip/factory-digital-twin.git`（https 会被本机 `insteadOf` 镜像改写，镜像不能 push）；本地分支 `master` 跟踪 `origin/main`，推送写 `git push origin master:main`
+
+---
+
+## 8. 历史版本说明（v43 及更早，仅供查阅）
+
+- v43 整线 GLB：`models/gltf/factory-v43.7z`（15.6 MB，解压 115,749,540 B，44 条动画），源工程 `models/…_v43.blend`（84.5 MB，tracked）；旧版说明（v43 导出器烘焙坑、44 条动画表、`export_v43_oneclick.ps1` 等）以 `docs/整理记录_2026-11-23-导出v43_GLB.md`、`docs/整理记录_2026-12-15-S33-GLB与v46blend现状一致.md` 为准。
+- 网页运行包说明见 `models/continuous-factory-web/README.md`。
