@@ -1,4 +1,4 @@
-# verify_v46_delivery.ps1 - one-shot integrity check for the v46 delivery (state 2026-12-16 12:41, S36 / export_v46_clean_v2.py).
+# verify_v46_delivery.ps1 - one-shot integrity check for the v46 delivery (state 2026-12-16 S38 / s38_bake_export.py, plan C full bake).
 # ASCII-only on purpose: PowerShell 5.1 reads a BOM-less .ps1 with the ANSI codepage,
 # so every non-ASCII name is resolved through wildcards or read from tool output.
 #
@@ -32,15 +32,19 @@ function Resolve-One([string]$pattern) {
 # ------------------------------------------------------------------ 1. file hashes
 $specs = @(
   @{ label = 'blend_v46';    pat = (Join-Path $models '*_v46.blend');                  bytes = 429360981; sha = 'c4645066cc9dee3ef94513d0abb316703d9f2c0bf3c1e9ce23dc085240ac95f2' },
-  @{ label = 'glb_v46';      pat = (Join-Path $models 'gltf\*_v46.glb');              bytes = 138153616; sha = '0ba9a4208a086700959a5e7639bc538447613722acb812db6a9ed84eb76f0ad0' },
-  @{ label = 'glb_v46_7z';   pat = (Join-Path $models 'gltf\factory-v46.7z');         bytes = 21802592;  sha = '29bad0d80997982b470948c6596756151727d42d0ba0235ad155c9d89b41dc74' },
+  @{ label = 'glb_v46';      pat = (Join-Path $models 'gltf\*_v46.glb');              bytes = 190137936; sha = 'fe09492d645e923e7618aeb63c74649f30b62541164a7db7cc99460af6071a20' },
+  @{ label = 'glb_v46_7z';   pat = (Join-Path $models 'gltf\factory-v46.7z');         bytes = 49698487;  sha = '4b8b44780ca46c2f4e31a8fb09a8431d44a621db330009182b796560094ae610' },
   @{ label = 'anim_v46_json'; pat = (Join-Path $models 'gltf\*_v46_animations.json'); bytes = 3004283;  sha = 'f066657f19119c17e5d63de2a54ed902d8e442aa06eb6b2a50ea434df7465524' },
   @{ label = 'tex_wall_png'; pat = (Join-Path $models 'textures\*.png');              bytes = 475746;    sha = '0af653bf815a115d2c09d5aa54d6efe0897c0ed75fea0f3e0ff8c848272ebd66' },
   @{ label = 'tex_floor_jpg'; pat = (Join-Path $models 'textures\*.jpg');             bytes = 899841;    sha = '69e8d48d75a259d6a5ebcf0e886d02df5109208b21a11851c601f1db985205da' },
   @{ label = 'script_v46clean'; pat = (Join-Path $models 'scripts\export_v46_clean.py');     bytes = 2129;  sha = '800671574c65e6d21f4752998b917f8fee51b24c14a433f3b4f67b5a49098fab' },
   @{ label = 'script_v46clean_v2'; pat = (Join-Path $models 'scripts\export_v46_clean_v2.py'); bytes = 11562; sha = 'f742f7ba9e1a412ba259564ee82cd064910303fca990a21a72c024b0df8c56d7' },
   @{ label = 'script_export';   pat = (Join-Path $models 'scripts\export_v43_glb.py');       bytes = 11412; sha = '99f6d12341c7c7aa03f7a0ad456661e537fc03f77edc467c23a849ee4711f7c2' },
-  @{ label = 'script_split';    pat = (Join-Path $models 'scripts\split_glb_animations.mjs'); bytes = 2383; sha = '11b76d67b131441afe70629947c0fc58dccdb3671cb83d736e967a6850f2bebd' }
+  @{ label = 'script_split';    pat = (Join-Path $models 'scripts\split_glb_animations.mjs'); bytes = 2383; sha = '11b76d67b131441afe70629947c0fc58dccdb3671cb83d736e967a6850f2bebd' },
+  @{ label = 'script_s38bake';  pat = (Join-Path $models 'scripts\s38_bake_export.py');        bytes = 42835; sha = '26dc457a6a7dc202eb7ae7987b6210e4cbf081b4a3717d5639aaae280f9a106f' },
+  @{ label = 'script_s37bake';  pat = (Join-Path $models 'scripts\s37_bake_export.py');        bytes = 12955; sha = 'e477ae0560a8647b891ea0a35ae872db5f26f64a054c4f8b55edf8fc950ef07f' },
+  @{ label = 'script_s38render'; pat = (Join-Path $models 'scripts\s38_render_all.py');        bytes = 2891;  sha = '790c20cd10cba644144b4a21f73d5c400191206ceb2c3989f0092a9efec576fd' },
+  @{ label = 'script_s38imgdiff'; pat = (Join-Path $models 'scripts\s38_imgdiff.py');          bytes = 1378;  sha = 'fa534492b71f5b8174c36e971668cfd583cd3702e9c74b080333621ea4e83d28' }
 )
 $resolved = @{}
 foreach ($s in $specs) {
@@ -64,7 +68,7 @@ if ($glb -and (Test-Path -LiteralPath $mjs) -and (Test-Path -LiteralPath $Node))
   $j = $null
   try { if ($txt) { $j = $txt | ConvertFrom-Json } } catch { $j = $null }
   if ($j) {
-    $exp = [ordered]@{ scenes = 1; nodes = 14356; meshes = 4029; prims = 4214; tris = 5090495; materials = 267; texturedMats = 8; noBaseColorNoTex = 3; images = 10; textures = 12; animations = 67 }
+    $exp = [ordered]@{ scenes = 1; nodes = 14356; meshes = 4117; prims = 4302; tris = 5209881; materials = 266; texturedMats = 103; noBaseColorNoTex = 3; images = 304; textures = 304; animations = 67 }
     foreach ($k in $exp.Keys) { Chk ('glb.' + $k) ([int64]$j.$k -eq [int64]$exp[$k]) ('got ' + $j.$k) }
     Chk 'glb.generator' ([string]$j.generator -eq 'Khronos glTF Blender I/O v5.2.40') ('got ' + $j.generator)
     $flags = [ordered]@{
