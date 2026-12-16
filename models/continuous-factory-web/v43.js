@@ -144,7 +144,7 @@ const deviceMeshes = new Map();
 const modelByMesh = new Map();
 const stationMeshes = new Map();
 const equipmentButtons = new Map();
-const visibility = { shell: true, cutaway: true, showRoof: false, isolated: false, selectedKey: 'all' };
+const visibility = { shell: true, cutaway: true, showRoof: false, isolated: false };
 
 function showError(error) {
   console.error('v43 模型加载失败', error);
@@ -245,6 +245,12 @@ function registerMeshes(asset) {
   const deviceRoots = new Map();
   for (const root of production.children) {
     const name = rawName(asset, root);
+    const isWallAirStation = /^AIR_STATION_00[1-3]$/.test(name);
+    if (isWallAirStation || name === 'TRASH_BIN_001') {
+      root.userData.Hall_Layer = 'services';
+      if (isWallAirStation) root.userData.Equipment_ID = 'air';
+      prepareHallVisibility(root);
+    }
     const device = Object.entries(modelDevices).find(([, entry]) => entry.match?.test(name))?.[0];
     if (device) deviceRoots.set(root, device);
   }
@@ -424,7 +430,7 @@ function applyVisibility() {
     mesh.visible = !visibility.isolated || selectable.get(mesh) === selectedStation
       || modelByMesh.get(mesh) === selectedStation || mesh === selection;
   }
-  updateHallVisibility(renderables, visibility);
+  updateHallVisibility(renderables, { ...visibility, selectedKey: selectedStation });
   if (warehouse) {
     warehouse.layout.walls.visible = !visibility.isolated && (visibility.shell || monitorPreview);
     warehouse.layout.panels.visible = !visibility.isolated && visibility.shell && !visibility.cutaway;
@@ -494,10 +500,12 @@ function updateDeviceLive() {
   box.append(dot, text, time);
 }
 
-const previewDevices = ['FEEDER_001', 'CONVEYOR_001', 'CNC_001', 'ROBOT_001', 'ROBOT_002', 'ROBOT_003', 'VISION_001', 'AMR_001', 'WAREHOUSE_001'];
+const previewDevices = ['FEEDER_001', 'CONVEYOR_001', 'CNC_001', 'ROBOT_001', 'ROBOT_002', 'ROBOT_003', 'VISION_001'];
 
 function previewEquipment() {
-  return previewDevices.flatMap(code => deviceMeshes.get(code) ?? []);
+  const equipment = previewDevices.flatMap(code => deviceMeshes.get(code) ?? []);
+  if (warehouse) equipment.push(warehouse.robot, warehouse.magazine, ...warehouse.racks);
+  return equipment;
 }
 
 // Collapse the static CAD parts into one mesh per material. The STEP assembly
@@ -579,6 +587,8 @@ function renderWarehouseReadout() {
 }
 
 function mountMonitorDeck() {
+  // The preview is framed before the renderer updates the installed CAD transforms.
+  scene.updateMatrixWorld(true);
   const floor = hall.getObjectByName('floor_slab');
   const equipmentBox = new T.Box3();
   for (const mesh of previewEquipment()) equipmentBox.expandByObject(mesh);
