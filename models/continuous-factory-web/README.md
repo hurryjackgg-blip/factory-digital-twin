@@ -14,9 +14,9 @@
 
 原始交付的安装预览和检查记录见 `models/preview/方案B灯具风扇_2026-11-23/`。在 `apps/web` 安装依赖后运行 `node scripts/test-factory-environment.mjs`，检查当前模型的窗框与风扇净距、墙洞贯穿、扇叶动画、屋面接缝和办公区安装连接。
 
-## 启动当前 v43 大屏
+## 启动当前 v46 大屏
 
-在 `apps/web` 执行 `npm run models:prepare` 后运行 `npm run dev`。从系统总览进入三维工作台，或访问 `v43.html`。产线模型按最新 Blender 导出脚本生成，厂房使用方案 B。
+在 `apps/web` 执行 `npm run models:prepare` 从已跟踪的 `factory-v46.7z` 解压网页模型，再运行 `npm run dev`。从系统总览进入三维工作台。解压使用系统 bsdtar，也可设置 `SEVEN_ZIP_EXECUTABLE` 指向 7-Zip。网页使用方案 B 厂房与 v46 产线、出料和物流设备。
 
 ## 回看旧版连续工艺演示
 

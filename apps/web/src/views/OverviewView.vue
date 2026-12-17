@@ -17,10 +17,12 @@ const warehouseCapacity = ref(0)
 const focusedModel = ref<string>()
 type WarehouseReadout = { phase: string; stored: number; received: number; filling: number }
 const previewCycle = ref<{ stage: string; station: string; time: number; duration: number; warehouse?: WarehouseReadout }>()
-const stationModelCodes: Record<string, string> = {
-  feeder: 'FEEDER_001', conveyor: 'CONVEYOR_001', machining: 'CNC_001', inspection: 'VISION_001', warehouse: 'WAREHOUSE_001',
-}
-const activeModel = computed(() => store.connected && previewCycle.value && stationModelCodes[previewCycle.value.station])
+const activeStage = computed(() => {
+  if (!store.connected || !previewCycle.value) return undefined
+  const { station, stage } = previewCycle.value
+  return station === 'conveyor' && stage === '回送输送' ? 'return'
+    : ({ feeder: 'feed', conveyor: 'conveyor', machining: 'machining', inspection: 'inspection', warehouse: 'warehouse' } as Record<string, string>)[station]
+})
 const cycleProgress = computed(() => previewCycle.value
   ? Math.max(0, Math.min(100, previewCycle.value.time / previewCycle.value.duration * 100))
   : 0)
@@ -77,8 +79,8 @@ const measurements = computed(() => [
   { label: '一次检验合格率', value: store.passRate?.toFixed(2) ?? '—', meter: store.passRate, icon: ShieldCheck, color: 'quality' },
   { label: '设备在线率', value: hasTelemetry.value ? store.onlineRate.toFixed(1) : '—', meter: hasTelemetry.value ? store.onlineRate : null, icon: Activity, color: 'online' },
 ])
-const stageIcons = [Boxes, ArrowRight, Factory, Workflow, ScanLine]
-const stages = computed(() => CONTINUOUS_PAGE_STAGES.map((stage, index) => ({
+const stageIcons = [Boxes, ArrowRight, Factory, ArrowRight, ScanLine]
+const stages = computed(() => CONTINUOUS_PAGE_STAGES.filter(stage => stage.code).map((stage, index) => ({
   ...stage,
   icon: stageIcons[index],
   status: store.devices.find(device => device.deviceCode === stage.code)?.status ?? 'OFFLINE',
@@ -181,8 +183,8 @@ const outputOption = computed(() => ({
       <section class="process-ribbon overview-module" aria-labelledby="production-stages-title">
         <header class="module-heading"><h2 id="production-stages-title"><Workflow aria-hidden="true" />工序状态</h2></header>
         <ol class="process-stages">
-          <li v-for="(stage, index) in stages" :key="stage.code" :data-active="stage.modelCode === activeModel || undefined">
-            <button type="button" class="stage-focus" :disabled="!sceneReady" :aria-pressed="stage.modelCode === focusedModel" :aria-current="stage.modelCode === activeModel ? 'step' : undefined" @click="focusDevice(stage.modelCode)">
+          <li v-for="(stage, index) in stages" :key="stage.id" :data-active="stage.id === activeStage || undefined">
+            <button type="button" class="stage-focus" :disabled="!sceneReady" :aria-pressed="stage.modelCode === focusedModel" :aria-current="stage.id === activeStage ? 'step' : undefined" @click="focusDevice(stage.modelCode)">
               <span class="stage-icon"><component :is="stage.icon" aria-hidden="true" /></span>
               <span class="stage-detail"><b>{{ stage.name }}</b><small><i :class="stage.status"></i>{{ store.connected && hasTelemetry ? statusLabel(stage.status) : '等待遥测' }}</small></span>
               <span class="stage-order">{{ String(index + 1).padStart(2, '0') }}</span>
@@ -190,7 +192,7 @@ const outputOption = computed(() => ({
             <RouterLink class="stage-link" :to="{ path: '/twin', query: { device: stage.modelCode } }" :aria-label="'在三维工作台查看' + stage.name" :title="'在三维工作台查看' + stage.name"><ArrowUpRight aria-hidden="true" /></RouterLink>
           </li>
         </ol>
-        <div v-if="warehouseCapacity" class="warehouse-readout" :data-active="activeModel === 'WAREHOUSE_001' || undefined">
+        <div v-if="warehouseCapacity" class="warehouse-readout" :data-active="activeStage === 'warehouse' || undefined">
           <button type="button" class="stage-focus" :aria-pressed="focusedModel === 'WAREHOUSE_001'" @click="focusDevice('WAREHOUSE_001')">
             <span class="stage-icon"><Boxes aria-hidden="true" /></span><span class="stage-detail"><b>成品仓库</b><small>{{ previewCycle?.warehouse ? previewCycle.warehouse.phase + ' · ' + previewCycle.warehouse.filling + ' / 9 件' : '等待产线数据' }}</small></span>
             <b v-if="previewCycle?.warehouse">{{ previewCycle.warehouse.stored }} / {{ warehouseCapacity }} 盘</b>

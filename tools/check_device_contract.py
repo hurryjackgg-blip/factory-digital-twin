@@ -38,7 +38,7 @@ FRONTEND_LINE_TYPES = re.compile(r"(LINE_\d+)\s*:\s*\[([^\]]*)\]")
 FRONTEND_SAFETY_TYPES = re.compile(r"safetyEquipmentTypes\s*=\s*\[([^\]]*)\]")
 FRONTEND_DISPLAY_LINES = re.compile(
     r"\{ code: '(?P<code>LINE_\d+)', sourceLines: \[(?P<sources>[^\]]*)\][^}]*?name: '(?P<name>[^']*)'")
-FRONTEND_METRIC_NAMES = re.compile(r"export const metricName = \(key: string\) => \(\{([^}]*)\}\[key\]")
+FRONTEND_METRIC_NAMES = re.compile(r"const metricLabels: Record<string, string> = \{([^}]*)\}")
 
 
 class Report:

@@ -5,7 +5,7 @@ import { Activity, RefreshCw, Search, SlidersHorizontal, TrendingDown, TrendingU
 import EChart from '../components/EChart.vue'
 import { api } from '../services/api'
 import { isDynamicMetric, lines, metricName, metricUnit, statusLabel, useFactoryStore, type DeviceView } from '../stores/factory'
-import { hasModelTelemetry, V43_MODEL_DEVICES } from '../data/continuousFactory'
+import { FACTORY_MODEL_DEVICES, FACTORY_MODEL_VERSION, LOGISTICS_MODEL_CODES, hasModelTelemetry, logisticsReadings, logisticsRuntime } from '../data/continuousFactory'
 
 type HistoryRow = { id: number; deviceCode: string; status: string; payload: string; collectedAt: string }
 type HistoryPoint = { timestamp: string; status: string; metrics: Record<string, any> }
@@ -31,7 +31,7 @@ type DeviceRow = {
 }
 const devicesByCode = computed(() => new Map(store.devices.map(device => [device.deviceCode, device])))
 const rows = computed<DeviceRow[]>(() => scope.value === 'model'
-  ? V43_MODEL_DEVICES.map(device => ({
+  ? FACTORY_MODEL_DEVICES.map(device => ({
     code: device.code, name: device.name, model: true, source: device.telemetry,
     live: device.telemetry ? devicesByCode.value.get(device.telemetry) : undefined,
   }))
@@ -45,6 +45,9 @@ const filtered = computed(() => rows.value.filter(row =>
 ))
 const selectedRow = computed(() => rows.value.find(row => row.code === selectedCode.value))
 const selectedDevice = computed(() => selectedRow.value?.live)
+const logistics = computed(() => logisticsReadings(store.connected
+  ? logisticsRuntime(devicesByCode.value.get('CONVEYOR_001'), store.lineStatus(store.selectedLine)) : undefined))
+const selectedLogistics = computed(() => logistics.value[selectedCode.value])
 const selectedSource = computed(() => selectedRow.value?.source || '')
 const pageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageSize.value)))
 const pageDevices = computed(() => filtered.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value))
@@ -205,6 +208,19 @@ watch([keyword, line, status, pageSize, scope], () => {
   selectedCode.value = pageDevices.value[0]?.code || ''
 }, { flush: 'sync' })
 watch(page, () => { if (tableWrap.value) tableWrap.value.scrollTop = 0 })
+watch([selectedCode, page], () => {
+  const table = tableWrap.value
+  const row = table?.querySelector('tbody tr[aria-selected="true"]')
+  const header = table?.querySelector('thead')
+  if (!table || !row || !header) return
+
+  const viewport = table.getBoundingClientRect()
+  const visibleTop = viewport.top + header.getBoundingClientRect().height
+  const rowBounds = row.getBoundingClientRect()
+  const visibleBottom = viewport.top + table.clientHeight
+  if (rowBounds.top < visibleTop) table.scrollTop += rowBounds.top - visibleTop
+  else if (rowBounds.bottom > visibleBottom) table.scrollTop += rowBounds.bottom - visibleBottom
+}, { flush: 'post' })
 watch(() => filtered.value.map(row => row.code), codes => {
   if (!codes.length) { selectedCode.value = ''; return }
   page.value = Math.min(page.value, pageCount.value)
@@ -216,7 +232,7 @@ watch(() => filtered.value.map(row => row.code), codes => {
 }, { immediate: true })
 watch(() => route.query.device, code => {
   if (typeof code !== 'string' || !code) return
-  scope.value = V43_MODEL_DEVICES.some(device => device.code === code || device.telemetry === code) ? 'model' : 'telemetry'
+  scope.value = FACTORY_MODEL_DEVICES.some(device => device.code === code || device.telemetry === code) ? 'model' : 'telemetry'
   keyword.value = ''
   line.value = 'ALL'
   status.value = 'ALL'
@@ -240,7 +256,7 @@ watch(chartableKeys, keys => {
 </script>
 <template>
   <div class="page devices-page">
-    <div class="page-head"><div><h1>设备实时数据</h1><p>选择设备查看实时值、上一时刻对比和历史趋势</p></div><span class="tag">{{ scope === 'model' ? '三维设备' : '遥测点位' }} {{ rows.length }}</span></div>
+    <div class="page-head"><div><h1>设备实时数据</h1><p>选择设备查看实时值、上一时刻对比和历史趋势</p></div><span class="tag">{{ scope === 'model' ? FACTORY_MODEL_VERSION + ' 三维设备' : '遥测点位' }} {{ rows.length }}</span></div>
 
     <section class="panel data-panel">
       <div class="filters">
@@ -253,7 +269,7 @@ watch(chartableKeys, keys => {
         <select v-model="status" class="select" aria-label="筛选设备状态"><option value="ALL">全部状态</option><option value="RUNNING">运行中</option><option value="STOPPED">已停止</option><option value="FAULT">故障</option><option value="OFFLINE">离线</option></select>
         <span class="filter-count"><SlidersHorizontal/>共 {{ filtered.length }} 条结果</span>
       </div>
-      <div class="table-hint"><Activity/>{{ scope === 'model' ? '选择设备查看遥测趋势，点「三维定位」查看模型' : '选择遥测点位查看实时数据和历史趋势' }}</div>
+      <div class="table-hint"><Activity/>{{ scope === 'model' ? '选择设备查看遥测趋势或物流仿真数据，点「三维定位」查看模型' : '选择遥测点位查看实时数据和历史趋势' }}</div>
       <div ref="tableWrap" class="table-wrap">
         <table class="data-table">
           <thead><tr><th>设备</th><th>设备类型</th><th>所属生产线</th><th>实时状态</th><th>动态指标</th><th>最后更新</th></tr></thead>
@@ -265,8 +281,8 @@ watch(chartableKeys, keys => {
               </td>
               <td>{{ row.model ? '三维设备' : row.live?.deviceType }}</td>
               <td>{{ lines.find(item => item.sourceLines.includes(row.live?.lineCode || ''))?.name || row.live?.lineCode || '—' }}</td>
-              <td><span v-if="row.source" :class="['status', row.live?.status || 'OFFLINE']">{{ row.live ? statusLabel(row.live.status) : '等待遥测' }}</span><span v-else>暂无独立遥测</span></td>
-              <td>{{ row.source ? mainMetric(row.live) : '—' }}</td>
+              <td><span v-if="row.source" :class="['status', row.live?.status || 'OFFLINE']">{{ row.live ? statusLabel(row.live.status) : '等待遥测' }}</span><span v-else-if="LOGISTICS_MODEL_CODES.has(row.code)">{{ logistics[row.code]?.phase || '等待仿真数据' }}</span><span v-else>暂无独立遥测</span></td>
+              <td>{{ row.source ? mainMetric(row.live) : logistics[row.code]?.metrics.map(metric => metric.label + ' ' + metric.value).join(' · ') || '—' }}</td>
               <td>{{ row.live?.timestamp ? formatTime(row.live.timestamp) : '—' }}</td>
             </tr>
           </tbody>
@@ -296,7 +312,13 @@ watch(chartableKeys, keys => {
           </template>
         </div>
       </header>
-      <div v-if="!selectedSource" class="empty chart-empty">该设备有三维模型，暂无独立遥测数据。</div>
+      <div v-if="LOGISTICS_MODEL_CODES.has(selectedCode)" class="logistics-readings">
+        <p>产线仿真 · {{ selectedLogistics?.phase || '等待产线数据' }}</p>
+        <dl v-if="selectedLogistics">
+          <div v-for="metric in selectedLogistics.metrics" :key="metric.label"><dt>{{ metric.label }}</dt><dd>{{ metric.value }}</dd></div>
+        </dl>
+      </div>
+      <div v-else-if="!selectedSource" class="empty chart-empty">该设备有三维模型，暂无独立遥测数据。</div>
       <template v-else>
         <div class="metric-tabs">
           <button v-for="key in chartableKeys" :key="key" type="button" :class="{active:selectedMetric===key}" :aria-pressed="selectedMetric===key" @click="selectedMetric=key"><span>{{ metricName(key, metricType) }}</span><small>{{ metricUnit(key,metricType) || '数值' }}</small></button>
@@ -327,11 +349,9 @@ watch(chartableKeys, keys => {
 @media(max-width:750px){.devices-page .filters{display:grid;grid-template-columns:1fr 1fr}.devices-page .search{grid-column:1/-1}.devices-page .filters .select{width:100%;min-width:0;font-size:11px}.devices-page .filter-count{grid-column:1/-1}.devices-page .table-wrap{max-height:240px}.devices-page .data-table{min-width:720px}.devices-page .compare-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.devices-page .history-body{padding-inline:10px}.devices-page .history-head{padding:14px}.devices-page .history-panel{scroll-margin:10px}.devices-page .page-summary{width:100%}.device-pagination{gap:9px}.device-pagination .page-buttons{margin-left:auto}}
 @media(min-width:1200px){
   .devices-page{align-items:stretch}
-  .devices-page .data-panel{display:flex;flex-direction:column;min-width:0}
+  .devices-page .data-panel{align-self:start;display:flex;flex-direction:column;min-width:0}
   .devices-page .filters,.devices-page .table-hint,.devices-page .device-pagination{flex-shrink:0}
-  .devices-page .table-wrap{flex:1;min-height:140px;max-height:none}
-  .devices-page:has(.history-panel) .table-wrap{contain:size}
-  .devices-page .data-table{height:100%}
+  .devices-page .table-wrap{flex:1 1 auto;min-height:140px;max-height:clamp(300px,calc(100dvh - 400px),540px)}
   .devices-page .data-table thead tr{height:36px}
   .devices-page .data-table td{height:60px}
   .devices-page .history-panel{display:flex;flex-direction:column;min-width:0}
@@ -340,4 +360,8 @@ watch(chartableKeys, keys => {
   .devices-page .trend-chart :deep(.chart){height:clamp(260px,30vh,320px)!important}
   .devices-page .chart-empty{min-height:clamp(260px,30vh,320px)}
 }
+.logistics-readings{padding:12px 16px 16px;color:var(--muted)}
+.logistics-readings dl{display:flex;flex-wrap:wrap;gap:16px;margin:12px 0 0}
+.logistics-readings dt{font-size:11px}
+.logistics-readings dd{margin:4px 0 0;color:var(--text,#e3ecff);font-weight:600}
 </style>

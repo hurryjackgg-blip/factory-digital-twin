@@ -1,5 +1,6 @@
 // World coordinates are in metres. CAD joint offsets are in millimetres.
 export const BATCH_SIZE = 9;
+export const WORKPIECE_CYCLE_SECONDS = 79.125;
 export const TRANSFER_DURATION = 46;
 export const RESERVE_CAPACITY = 5;
 
@@ -49,7 +50,7 @@ export function warehouseCycle(runtime, sourceDuration) {
   };
 }
 
-export function warehouseState(runtime, sourceDuration) {
+export function warehouseState(runtime, sourceDuration = WORKPIECE_CYCLE_SECONDS) {
   const cycle = warehouseCycle(runtime, sourceDuration);
   const t = Math.max(0, cycle.elapsed - sourceDuration);
   const transferring = cycle.elapsed >= sourceDuration;
@@ -160,91 +161,23 @@ function warehouseLabel(T, message, width, height) {
   return new T.Mesh(new T.PlaneGeometry(width,height), new T.MeshBasicMaterial({map:texture, side:T.DoubleSide}));
 }
 
-function createTrayMagazine(T, { original, bottom, datum, floorY, frame, gold }) {
-  const magazine = new T.Group();
-  magazine.name = 'TRAY_LIFT_001';
-  magazine.position.set(datum.x + 1.27, floorY, datum.z);
-  const deck = bottom - floorY;
-  const pitch = .151;
-  const loadingX = 1.06;
+function prepareTrayMagazine(T, magazine, datum) {
+  const deck = magazine.userData.deckHeight;
+  const pitch = magazine.userData.pitch;
+  const loadingX = magazine.userData.loadingX;
   const loadingHeight = deck - (RESERVE_CAPACITY - 1) * pitch;
-  const steel = new T.MeshStandardMaterial({ color: '#a7bcc6', metalness: .62, roughness: .36 });
-  const dark = new T.MeshStandardMaterial({ color: '#203a46', metalness: .43, roughness: .45 });
-  const housing = new T.MeshStandardMaterial({ color: '#397b89', metalness: .45, roughness: .4 });
-  const black = new T.MeshStandardMaterial({ color: '#26333b', roughness: .72 });
-  function roller(group, name, radius, width, position, material) {
-    const mesh = new T.Mesh(new T.CylinderGeometry(radius, radius, width, 16), material);
-    mesh.name = name;
-    mesh.rotation.x = Math.PI / 2;
-    mesh.position.set(...position);
-    group.add(mesh);
-    return mesh;
-  }
-
-  for (const side of [-1, 1]) {
-    for (const x of [-.39, .39]) {
-      addBlock(T, magazine, '升降架立柱', [.055, deck+.06, .062], [x,(deck+.06)/2,side*.605], housing);
-      addBlock(T, magazine, '地脚板', [.102,.012,.105], [x,.008,side*.605], dark);
-      for (const offset of [-.033,.033]) {
-        addBlock(T, magazine, '地脚螺栓', [.012,.008,.012], [x+offset,.018,side*.625], steel);
-      }
-    }
-    addBlock(T, magazine, '链条护罩', [.096,deck-.12,.106], [0,(deck-.12)/2+.09,side*.628], housing);
-    addBlock(T, magazine, '链条导轨', [.027,deck-.12,.012], [0,(deck-.12)/2+.09,side*.568], dark);
-    addBlock(T, magazine, '升降架侧梁', [.84,.067,.05], [0,.079,side*.605], frame);
-    addBlock(T, magazine, '升降架护栏', [.84,.048,.046], [0,deck+.039,side*.605], gold);
-    roller(magazine, '链轮罩', .053, .041, [0,deck-.047,side*.655], dark);
-    roller(magazine, '链轮轴端', .017, .049, [0,deck-.047,side*.655], steel);
-    addBlock(T, magazine, '托盘到位传感器', [.055,.031,.035], [-.36,deck+.015,side*.644], dark);
-    addBlock(T, magazine, '传感器反光面', [.035,.014,.003], [-.36,deck+.018,side*.624], gold);
-  }
-  addBlock(T, magazine, '升降驱动座', [.36,.10,.38], [0,.056,0], frame);
-  roller(magazine, '升降电机', .065, .25, [0,.124,0], housing);
-  roller(magazine, '升降减速箱', .054, .106, [0,.124,.17], dark);
-
-  // The side-loading housing covers the incoming tray until it enters the lift.
-  const cabinetWidth = 1.06;
-  const cabinetTop = loadingHeight + .115;
-  addBlock(T, magazine, '补盘舱底座', [cabinetWidth,.10,1.14], [loadingX,.05,.045], dark);
-  addBlock(T, magazine, '底层补盘舱顶盖', [cabinetWidth,.029,1.17], [loadingX,cabinetTop,.045], housing);
-  addBlock(T, magazine, '底层补盘舱底座', [cabinetWidth,.08,1.17], [loadingX,loadingHeight-.05,.045], frame);
-  addBlock(T, magazine, '底层补盘舱端盖', [.033,cabinetTop,1.17], [loadingX+cabinetWidth/2,cabinetTop/2,.045], dark);
-  for (const z of [-.53,.62]) {
-    addBlock(T, magazine, '底层补盘舱侧护板', [cabinetWidth,cabinetTop-.06,.027], [loadingX,(cabinetTop+.06)/2,z], housing);
-    addBlock(T, magazine, '补货位标识条', [.64,.042,.007], [loadingX,cabinetTop-.074,z+Math.sign(z)*.016], gold);
-  }
-  for (const side of [-1,1]) {
-    addBlock(T, magazine, '底层进盘轨道', [1.49,.022,.05], [.92,loadingHeight-.011,side*.29], steel);
-  }
-
-  const transferTrack = new T.Group();
-  const transferRollers = [];
-  transferTrack.position.set(datum.x, floorY, datum.z);
-  for (const side of [-1,1]) {
-    const railZ = side*.24;
-    addBlock(T, transferTrack, '横移导轨', [1.56,.024,.095], [.025,deck-.012,railZ], frame);
-    for (const x of [-.37,-.11,.15,.41,.67]) {
-      transferRollers.push(roller(transferTrack, '横移滚轮', .027, .075, [x,deck-.027,railZ], steel));
-    }
-    for (const x of [-.31,.61]) {
-      addBlock(T, transferTrack, '横移支架', [.052,deck-.024,.052], [x,(deck-.024)/2,railZ], frame);
-      addBlock(T, transferTrack, '横移支架地脚', [.095,.012,.095], [x,.006,railZ], dark);
-    }
-  }
-
-  const staged = Array.from({ length: RESERVE_CAPACITY + 1 }, (_, index) => {
-    const pallet = original.clone(true);
-    pallet.name = index === RESERVE_CAPACITY ? '底层补货托盘' : '备盘 ' + (index + 1);
-    magazine.add(pallet);
-    return pallet;
-  });
+  const transferTrack = magazine.getObjectByName('TRAY_LIFT_001_横移台');
+  const rollerAxis = new T.Vector3(0, 0, 1);
+  const wheelRotation = new T.Quaternion();
+  const transferRollers = transferTrack.children
+    .filter(node => node.name.startsWith('横移滚轮_'))
+    .map(wheel => [wheel, wheel.quaternion.clone()]);
+  const staged = Array.from({ length: RESERVE_CAPACITY }, (_, index) =>
+    magazine.getObjectByName('TRAY_LIFT_001_备盘' + (index + 1)));
+  staged.push(magazine.getObjectByName('TRAY_LIFT_001_底层补货托盘'));
   const carriers = staged.map((_, index) => {
-    const carrier = new T.Group();
-    carrier.name = '升降托架 ' + (index + 1);
-    const arms = [-1, 1].map(side =>
-      addBlock(T, carrier, '链条托盘承托臂', [.70,.022,.123], [0,-.011,side*.397], steel));
-    magazine.add(carrier);
-    return { carrier, arms };
+    const carrier = magazine.getObjectByName('TRAY_LIFT_001_升降托架' + (index + 1));
+    return { carrier, arms: carrier.children };
   });
 
   function update(t) {
@@ -254,7 +187,9 @@ function createTrayMagazine(T, { original, bottom, datum, floorY, frame, gold })
     const reload = progress(RELOAD_START, RELOAD_END);
     const travel = (magazine.position.x - datum.x) * feed;
     staged[0].position.set(-travel, deck, 0);
-    for (const wheel of transferRollers) wheel.rotation.y = travel / .027;
+    for (const [wheel, rest] of transferRollers) {
+      wheel.quaternion.copy(rest).multiply(wheelRotation.setFromAxisAngle(rollerAxis, travel / .027));
+    }
     for (let index=1; index<RESERVE_CAPACITY; index++) {
       staged[index].position.y = deck - pitch*(index-lift);
     }
@@ -273,7 +208,7 @@ function createTrayMagazine(T, { original, bottom, datum, floorY, frame, gold })
   return { magazine, transferTrack, update };
 }
 
-export function createWarehouse(T, { robotAsset, rackAsset, part, trayPieces, layout }) {
+export function createWarehouse(T, { robotAsset, racks: rackModel, magazine, part, trayPieces, layout }) {
   const { floorY, doorZ } = layout;
   const group = new T.Group();
   const robot = new T.Group();
@@ -286,24 +221,9 @@ export function createWarehouse(T, { robotAsset, rackAsset, part, trayPieces, la
   sign.rotation.y = -Math.PI/2;
   sign.position.set(layout.wallX-.151,floorY+2.55,doorZ);
   layout.walls.add(sign);
-  robotAsset.scale.setScalar(.001);
   robot.add(robotAsset);
-  rackAsset.scale.setScalar(.001);
-  const racks = [];
-  const shelfLabels = new T.Group();
-  storage.add(shelfLabels);
-  for (const [i,bay] of bays.entries()) {
-    const rack = rackAsset.clone(true);
-    rack.position.set(bay.x, floorY, bay.z);
-    rack.rotation.y = bay.yaw;
-    const code = (i < RACK_X.length ? 'A' : 'B') + String(i % RACK_X.length + 1).padStart(2,'0');
-    const label = warehouseLabel(T, code, .54, .09);
-    label.position.set(bay.x,floorY+1.94,bay.z+Math.cos(bay.yaw)*.534);
-    label.rotation.y = bay.yaw;
-    shelfLabels.add(label);
-    storage.add(rack);
-    racks.push(rack);
-  }
+  storage.add(rackModel);
+  const racks = [rackModel];
   const lift = robotAsset.getObjectByName('Lift_carriage');
   const extension = robotAsset.getObjectByName('Extension');
   const left = robotAsset.getObjectByName('Jaw_Left');
@@ -313,22 +233,22 @@ export function createWarehouse(T, { robotAsset, rackAsset, part, trayPieces, la
   const rotation = new T.Quaternion();
   const worldScale = new T.Vector3();
   const tray = new T.Group();
-  tray.name = 'Indexed_outfeed_tray';
+  tray.name = 'TRAY_OUT_001';
   dock.add(tray);
   const inventory = [];
   const original = new T.Group();
-  const frame = new T.MeshStandardMaterial({color:'#4e6570',metalness:.65,roughness:.36});
   const gold = new T.MeshStandardMaterial({color:'#d9a04b',metalness:.69,roughness:.35});
 
   function initializeHandoff() {
     part.getWorldPosition(datum);
     part.getWorldQuaternion(rotation);
     part.getWorldScale(worldScale);
+    trayPieces[0].updateWorldMatrix(true, true);
     const bottom = new T.Box3().setFromObject(trayPieces[0]).min.y;
     for (const source of trayPieces) {
       const component = source.clone(true);
       source.updateWorldMatrix(true, false);
-      component.applyMatrix4(source.matrixWorld.clone().multiply(source.matrix.clone().invert()));
+      component.applyMatrix4(source.parent.matrixWorld);
       component.position.sub(new T.Vector3(datum.x,bottom,datum.z));
       original.add(component);
       source.removeFromParent();
@@ -365,8 +285,9 @@ export function createWarehouse(T, { robotAsset, rackAsset, part, trayPieces, la
   }
 
   const { bottom, parts } = initializeHandoff();
-  const supply = createTrayMagazine(T, { original, bottom, datum, floorY, frame, gold });
-  dock.add(supply.magazine, supply.transferTrack);
+  const supply = prepareTrayMagazine(T, magazine, datum);
+  magazine.position.y = floorY;
+  dock.add(magazine);
   const parkedLift = .82;
   const pickHeight = bottom - floorY + GRIP;
   const pickExtension = PICK_Z-datum.z-COUPLER-REACH;
@@ -491,5 +412,5 @@ export function createWarehouse(T, { robotAsset, rackAsset, part, trayPieces, la
     return state;
   }
 
-  return { group, robot, storage, racks, dock, magazine: supply.magazine, transferTrack: supply.transferTrack, layout, setPartVisibility, update };
+  return { group, robot, storage, racks, dock, tray, magazine: supply.magazine, transferTrack: supply.transferTrack, layout, setPartVisibility, update };
 }

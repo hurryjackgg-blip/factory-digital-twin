@@ -2,6 +2,7 @@ import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { restoreCncMotion } from './cnc-motion.mjs';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { prepareExhaustFans, prepareSchemeBHall } from './hall-layout.js';
 import { fitReviewedProductionHall } from './hall-production-fit.js';
@@ -13,7 +14,7 @@ import { TELEMETRY_GROUPS, groupStates, deviceStates, productionClock, isSnapsho
 
 const FIRST_FRAME = 1 / 24;
 const WORKPIECE_CLIP = 'PART_009-R10C05_全流程';
-const MODEL_RELEASE = './releases/v43/';
+const MODEL_RELEASE = './releases/v46/';
 const HALL_MODEL = './factory-hall-active.glb?v=5d58f61c';
 const REAR_WALL_MODEL = './hall-back-fan-opening.glb';
 const FAN_FRAME_INTERVAL_MS = 1000 / 24;
@@ -23,7 +24,7 @@ const stations = {
   feeder: { label: '机械臂上料', match: /^(?:六轴机械手装配体$|TRAY_|GG-ASM_AF0_ASM)/ },
   conveyor: { label: '主线输送', match: /^滚筒输送线_16段/ },
   machining: { label: '夹持与机床加工', match: /^(?:六轴机械手装配体003|GS-260MS_|FIX_|DOOR_Pivot|21-)/ },
-  warehouse: { label: '成品搬运入库', match: /^(?:AMR_001|TRAY_LIFT_001|WAREHOUSE_001)$/ },
+  warehouse: { label: '成品搬运入库' },
   inspection: { label: '视觉检测与出料', match: /^(?:六轴机械手装配体001|AQA-021|GATE_STOPPER_VIS|VIS_SCAN_LINE)/ },
   air: { label: '气源与阀组', match: /^(?:AIR_STATION_|Valve_4|Service_Piston_)/ },
   fire: { label: '消防设施', match: /^(?:6-4消火栓|FIRE_EXTINGUISHER_|FIRE_HYDRANT_)/ },
@@ -40,13 +41,14 @@ const modelDevices = {
   STOPPER_002: { label: '气动拦截挡停（视觉工位）', match: /^GATE_STOPPER_VIS$/ },
   AMR_001: { label: '成品搬运机器人' },
   TRAY_LIFT_001: { label: '空盘升降架' },
+  TRAY_OUT_001: { label: '成品出料托盘' },
   WAREHOUSE_001: { label: '成品仓库' },
   SAFETY_001: { label: '急停柱、隔离围栏与防撞柱', match: /^(?:ESTOP_POST_00[12]$|安全 · 急停隔离围栏$|安全 · 防撞柱螺栓(?:\.\d{3})?$)/ },
 };
 const equipmentGroups = [
   { label: '生产设备', keys: ['FEEDER_001', 'CONVEYOR_001', 'CNC_001', 'VISION_001'] },
   { label: '机械臂', keys: ['ROBOT_001', 'ROBOT_002', 'ROBOT_003'] },
-  { label: '成品物流', keys: ['AMR_001', 'TRAY_LIFT_001', 'WAREHOUSE_001'] },
+  { label: '成品物流', keys: ['TRAY_OUT_001', 'TRAY_LIFT_001', 'AMR_001', 'WAREHOUSE_001'] },
   { label: '辅助与安全设施', keys: ['STOPPER_001', 'STOPPER_002', 'air', 'SAFETY_001', 'fire'] },
 ];
 const productionStages = [
@@ -147,11 +149,11 @@ const equipmentButtons = new Map();
 const visibility = { shell: true, cutaway: true, showRoof: false, isolated: false };
 
 function showError(error) {
-  console.error('v43 模型加载失败', error);
+  console.error('v46 模型加载失败', error);
   $('loading').querySelector('h2').textContent = '三维车间加载失败';
   $('loadText').textContent = '首次启动请在 apps/web 执行 npm run models:prepare，生成模型后重新加载。';
   $('retryModel').hidden = false;
-  parent.postMessage({ type: 'continuous-twin-error', message: 'v43 模型加载失败' }, location.origin);
+  parent.postMessage({ type: 'continuous-twin-error', message: 'v46 模型加载失败' }, location.origin);
 }
 
 function rawName(gltf, object) {
@@ -170,6 +172,7 @@ function prepareProduction(asset, hallAsset) {
     const name = rawName(asset, root);
     // v43 exports the old lettering as a separate mesh named Text.
     if ((hasOfficeSign && name === 'Text') || hallNames.has(stem(name)) ||
+      /^(?:S(?:12|13|14|15|17|24|25|26)_|DOOR_PIVOT_S6$|仓门|卷帘门)/.test(name) ||
       /^(?:6-4消火栓|FIRE_HYDRANT|FIRE_EXTINGUISHER|Hall_Fan_|RF3_|SB_|EM5_|完整环氧地坪|厂房基础地坪|roof_seam|office_(?:frame|mullion|window))/.test(name)) {
       root.removeFromParent();
     }
@@ -266,7 +269,7 @@ function registerMeshes(asset) {
       deviceMeshes.get(device).push(mesh);
       modelByMesh.set(mesh, device);
     }
-    const station = Object.entries(stations).find(([, entry]) => entry.match.test(parent.name))?.[0];
+    const station = Object.entries(stations).find(([, entry]) => entry.match?.test(parent.name))?.[0];
     if (!station) return;
     const objects = stationMeshes.get(station) || [];
     objects.push(mesh);
@@ -434,10 +437,10 @@ function applyVisibility() {
   if (warehouse) {
     warehouse.layout.walls.visible = !visibility.isolated && (visibility.shell || monitorPreview);
     warehouse.layout.panels.visible = !visibility.isolated && visibility.shell && !visibility.cutaway;
-    warehouse.dock.visible = !visibility.isolated || selectedStation === 'AMR_001' || selectedStation === 'TRAY_LIFT_001';
+    warehouse.dock.visible = !visibility.isolated || ['AMR_001', 'TRAY_LIFT_001', 'TRAY_OUT_001'].includes(selectedStation);
     warehouse.robot.visible = !visibility.isolated || selectedStation === 'AMR_001';
     warehouse.storage.visible = !visibility.isolated || selectedStation === 'WAREHOUSE_001';
-    warehouse.setPartVisibility(!visibility.isolated || selectedStation === 'AMR_001');
+    warehouse.setPartVisibility(!visibility.isolated || ['AMR_001', 'TRAY_OUT_001'].includes(selectedStation));
   }
   toggleState('shell', visibility.shell);
   toggleState('roof', visibility.showRoof);
@@ -537,25 +540,35 @@ function batchRackGeometry(rack) {
   return result;
 }
 
-function installWarehouse([robotAsset, rackAsset]) {
+function installWarehouse() {
   const part = production.getObjectByName('Workpiece_·_料盘件_009-R10C05');
-  const floor = hall.getObjectByName('floor_slab');
-  const trayPieces = ['TRAY_Plate', 'TRAY_Lip0', 'TRAY_Lip1', 'TRAY_Lip2', 'TRAY_Lip3', 'TRAY_Tag']
-    .map(name => production.getObjectByName(name));
-  if (!part || !floor || trayPieces.some(piece => !piece)) return;
+  const outfeed = production.getObjectByName('TRAY_OUT_001');
+  const magazine = production.getObjectByName('TRAY_LIFT_001');
+  const rackAsset = production.getObjectByName('WAREHOUSE_001');
+  const robot = production.getObjectByName('AMR_001');
+  const robotAsset = robot?.getObjectByName('Warehouse_AMR_asm');
+  if (!part || !outfeed || !magazine || !rackAsset || !robotAsset) throw new Error('v46 模型缺少物流设备');
+  const trayPieces = outfeed.children.filter(node => !node.name.startsWith('TRAY_OUT_piece_'))
+    .sort((left, right) => Number(right.name === 'TRAY_OUT_TRAY_Plate') - Number(left.name === 'TRAY_OUT_TRAY_Plate'));
+  if (trayPieces[0]?.name !== 'TRAY_OUT_TRAY_Plate') throw new Error('v46 模型缺少出料盘底板');
   const layout = openWarehouseRoom(T, hall);
-  if (!layout) return;
-  const removed = new Set([...trayPieces, layout.originalWall, layout.originalRoom]);
+  if (!layout) throw new Error('找不到成品库门洞');
+  const removed = new Set([layout.originalWall, layout.originalRoom]);
+  const logistics = [outfeed, magazine, rackAsset, robot];
+  for (const root of logistics) root.traverse(node => removed.add(node));
   for (const list of [pickable, renderables]) {
     for (let i = list.length - 1; i >= 0; i--) {
       if (removed.has(list[i])) list.splice(i, 1);
     }
   }
   mainClock.seek(processDuration);
-  warehouse = createWarehouse(T, { robotAsset: robotAsset.scene, rackAsset: batchRackGeometry(rackAsset.scene), part, trayPieces, layout });
+  const racks = batchRackGeometry(rackAsset);
+  racks.position.y = layout.floorY - (rackAsset.userData.floorZ ?? 0);
+  for (const root of logistics) root.removeFromParent();
+  warehouse = createWarehouse(T, { robotAsset, racks, magazine, part, trayPieces, layout });
   scene.add(warehouse.group);
   mainClock.seek(0);
-  for (const node of [warehouse.robot, warehouse.storage, warehouse.magazine]) {
+  for (const node of [warehouse.robot, warehouse.storage, warehouse.magazine, warehouse.tray]) {
     const meshes = [];
     node.traverse(mesh => { if (mesh.isMesh) meshes.push(mesh); });
     deviceMeshes.set(node.name, meshes);
@@ -647,6 +660,7 @@ function deviceFocusFrame(code) {
   const meshes = deviceMeshes.get(code);
   if (!meshes || !meshes.length) return null;
   if (code === 'AMR_001') return frameOf([warehouse.robot], new T.Vector3(-.65, .6, 1), 1.12);
+  if (code === 'TRAY_OUT_001') return frameOf([warehouse.transferTrack], new T.Vector3(-.32, .60, 1), 1.22);
   if (code === 'TRAY_LIFT_001') {
     const box = new T.Box3().setFromObject(warehouse.magazine).union(new T.Box3().setFromObject(warehouse.transferTrack));
     const direction = new T.Vector3(-.20,.38,1);
@@ -935,7 +949,8 @@ function bindControls() {
     const hit = ray.intersectObjects(pickable.filter(mesh => mesh.visible &&
       (warehouse?.robot.visible || modelByMesh.get(mesh) !== 'AMR_001') &&
       (warehouse?.storage.visible || modelByMesh.get(mesh) !== 'WAREHOUSE_001') &&
-      (warehouse?.dock.visible || modelByMesh.get(mesh) !== 'TRAY_LIFT_001')), false)[0];
+      (warehouse?.dock.visible || !['TRAY_LIFT_001', 'TRAY_OUT_001'].includes(modelByMesh.get(mesh))) &&
+      (warehouse?.tray.visible || modelByMesh.get(mesh) !== 'TRAY_OUT_001')), false)[0];
     if (!hit) return;
     selection = hit.object;
     const code = modelByMesh.get(selection);
@@ -1023,21 +1038,19 @@ async function init() {
 
   const loader = new GLTFLoader();
   const response = await fetch(MODEL_RELEASE + 'manifest.json', { cache: 'no-cache' });
-  if (!response.ok) throw new Error('找不到 v43 资源清单');
+  if (!response.ok) throw new Error('找不到 v46 资源清单');
   const { modelHash } = await response.json();
-  if (!/^[a-f0-9]{64}$/.test(modelHash)) throw new Error('v43 资源清单无效');
-  const [asset, hallAsset, rearWallAsset, logistics] = await Promise.all([
+  if (!/^[a-f0-9]{64}$/.test(modelHash)) throw new Error('v46 资源清单无效');
+  const [asset, hallAsset, rearWallAsset] = await Promise.all([
     loader.loadAsync(MODEL_RELEASE + 'factory.glb?v=' + modelHash, event => {
       if (event.total) {
         const percent = Math.min(100, Math.round(event.loaded / event.total * 100));
-        $('loadText').textContent = percent < 100 ? '正在下载 v43 模型 ' + percent + '%' : '正在解析 v43 模型和动画';
+        $('loadText').textContent = percent < 100 ? '正在下载 v46 模型 ' + percent + '%' : '正在解析 v46 模型和动画';
         $('loadbar').style.width = percent + '%';
       }
     }),
     loader.loadAsync(HALL_MODEL),
     loader.loadAsync(REAR_WALL_MODEL),
-    Promise.all([loader.loadAsync('./warehouse/warehouse-amr.glb?v=2'), loader.loadAsync('./warehouse/warehouse-rack.glb?v=3')])
-      .catch(error => { console.warn('仓储模型暂不可用', error); return null; }),
   ]);
   const workpiece = asset.animations.find(clip => clip.name === WORKPIECE_CLIP);
   if (!workpiece) throw new Error('模型缺少工件全流程动画');
@@ -1045,6 +1058,7 @@ async function init() {
 
   prepareProduction(asset, hallAsset);
   production = asset.scene;
+  prepareHallVisibility(production);
   fitMachiningArm(asset);
   fitInspectionStation(T, production);
   hall = hallAsset.scene;
@@ -1063,10 +1077,15 @@ async function init() {
 
   const knownTargets = new Set();
   production.traverse(object => knownTargets.add(object.name));
+  const bakedLogisticsTargets = new Set();
+  for (const name of ['AMR_001', 'TRAY_OUT_001', 'TRAY_LIFT_001', 'WAREHOUSE_001']) {
+    production.getObjectByName(name)?.traverse(node => bakedLogisticsTargets.add(node.name));
+  }
   const productionClips = asset.animations.filter(clip => clip.tracks.every(track => {
     const nodeName = T.PropertyBinding.parseTrackName(track.name).nodeName;
-    return knownTargets.has(nodeName);
+    return knownTargets.has(nodeName) && !bakedLogisticsTargets.has(nodeName);
   }));
+  restoreCncMotion(T, production, productionClips);
   retimePickupStopper(productionClips);
   auxiliaryDuration = Math.round((Math.max(...productionClips.map(clip => clip.duration)) - FIRST_FRAME) * 24) / 24;
   const [mainClips, auxiliaryClips] = [[], []];
@@ -1075,7 +1094,7 @@ async function init() {
   }
   mainClock = createClock(production, mainClips);
   auxiliaryClock = createClock(production, auxiliaryClips);
-  if (logistics) installWarehouse(logistics);
+  installWarehouse();
   if (monitorPreview) mountMonitorDeck();
   renderEquipmentList();
   $('animationRange').disabled = auxiliaryDuration <= processDuration;
@@ -1104,7 +1123,7 @@ async function init() {
     focusSelection();
   }
   $('loading').remove();
-  const assetInfo = { type: 'continuous-twin-ready', version: 'v43', clips: productionClips.length, duration, auxiliaryDuration, warehouseCapacity: warehouse ? WAREHOUSE_CAPACITY : 0 };
+  const assetInfo = { type: 'continuous-twin-ready', version: 'v46', clips: productionClips.length, duration, auxiliaryDuration, warehouseCapacity: warehouse ? WAREHOUSE_CAPACITY : 0 };
   console.info('CELL_READY', JSON.stringify(assetInfo));
   parent.postMessage(assetInfo, location.origin);
   requestTwinState();

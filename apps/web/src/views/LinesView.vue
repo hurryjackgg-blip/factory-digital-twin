@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { CircleStop, Flame, Play, RotateCcw, TriangleAlert, Wrench } from '@lucide/vue'
+import { Boxes, CircleStop, Flame, Play, RotateCcw, TriangleAlert, Wrench } from '@lucide/vue'
 import LineSelector from '../components/LineSelector.vue'
 import { commandErrorMessage } from '../services/api'
 import { statusLabel, useFactoryStore } from '../stores/factory'
-import { CONTINUOUS_PAGE_STAGES, CONTINUOUS_PROCESS_ORDER, equipmentMappingByDeviceCode, V43_MODEL_DEVICES } from '../data/continuousFactory'
+import { CONTINUOUS_PAGE_STAGES, CONTINUOUS_PROCESS_ORDER, FACTORY_MODEL_DEVICES, FACTORY_MODEL_VERSION, LOGISTICS_MODEL_CODES, equipmentMappingByDeviceCode, logisticsReadings, logisticsRuntime } from '../data/continuousFactory'
 import './LinesView.layout.css'
 
 const store = useFactoryStore()
@@ -14,12 +14,15 @@ const processOrder = (code: string) => {
   return index < 0 ? CONTINUOUS_PROCESS_ORDER.length : index
 }
 const flowDevices = computed(() => [...store.lineDevices].sort((left, right) => processOrder(left.deviceCode) - processOrder(right.deviceCode)))
+const logistics = computed(() => logisticsReadings(store.connected
+  ? logisticsRuntime(flowDevices.value.find(device => device.deviceCode === 'CONVEYOR_001'), store.lineStatus(store.selectedLine)) : undefined))
+const logisticsDevices = FACTORY_MODEL_DEVICES.filter(device => LOGISTICS_MODEL_CODES.has(device.code))
 const stages = computed(() => CONTINUOUS_PAGE_STAGES.map(stage => ({
   ...stage,
-  modelName: V43_MODEL_DEVICES.find(device => device.code === stage.modelCode)?.name,
+  modelName: FACTORY_MODEL_DEVICES.find(device => device.code === stage.modelCode)?.name,
   device: flowDevices.value.find(device => device.deviceCode === stage.code),
 })))
-const feedback = ref(''), pending = ref(''), selectedCode = ref('')
+const feedback = ref(''), pending = ref(''), selectedCode = ref(''), focusedStage = ref('feed')
 const controller = computed(() => store.safetyController)
 const mode = computed(() => String(controller.value?.metrics?.mode || 'AUTO'))
 const selectedDevice = computed(() => store.lineDevices.find(device => device.deviceCode === selectedCode.value) || (selectedCode.value ? undefined : stages.value.find(stage => stage.device)?.device))
@@ -34,12 +37,12 @@ const ack = computed(() => store.lastCommandAck(store.selectedLine))
 const jogAllowed = computed(() => mode.value === 'MAINTENANCE' || (mode.value === 'MANUAL' && selectedDevice.value?.deviceCode === manualNextDevice.value))
 const faults = computed(() => store.lineDevices.filter(device => device.status === 'FAULT'))
 const modeInfo = computed(() => ({
-  AUTO: { name: '自动模式', detail: '托盘上料、滚筒输送、铣削加工、机械臂取放与视觉复核按节拍联动；任一设备故障时整线停机，保留唯一故障源。' },
+  AUTO: { name: '自动模式', detail: '上料、输送、铣削、视觉复核与成品搬运按产线时钟联动。故障时整线停机并保留故障源。' },
   MANUAL: { name: '手动模式', detail: '操作员只能按连续制造顺序逐段低速点动，最高 8% 速度；不能跳过前置工序，不允许整线启动，所有工艺联锁和人身保护全部有效。' },
   MAINTENANCE: { name: '检修模式', detail: '维护工程师单机检修点动，最高 20% 速度；可解除部分工艺联锁，但急停、光栅、漏电和消防保护不可旁路。' },
 }[mode.value] || { name: mode.value, detail: '' }))
 
-watch(() => store.selectedLine, () => { selectedCode.value = ''; feedback.value = '' })
+watch(() => store.selectedLine, () => { selectedCode.value = ''; focusedStage.value = 'feed'; feedback.value = '' })
 
 async function lineControl(command: string) {
   pending.value = command; feedback.value = '正在下发整线指令'
@@ -73,20 +76,22 @@ async function deviceControl(command: string) {
     <section class="process panel">
       <div class="panel-head">
         <div><span class="eyebrow">PROCESS FLOW</span><h2>生产工序联动</h2></div>
-        <span>选择工序查看对应的模拟遥测和单机控制</span>
+        <span>{{ FACTORY_MODEL_VERSION }} 模型工序</span>
       </div>
       <div class="flow">
-        <template v-for="(stage, index) in stages" :key="stage.modelCode">
-          <article :class="{ selected: selectedDevice?.deviceCode === stage.code }">
-            <button type="button" class="machine" :aria-pressed="selectedDevice?.deviceCode === stage.code" @click="selectedCode = stage.code">
-              <i :class="stage.device?.status || 'OFFLINE'"></i>
-              <b>{{ stage.name }}</b><small>{{ stage.modelName }}</small>
-            </button>
-            <span :class="['status', stage.device?.status || 'OFFLINE']">{{ stage.device ? statusLabel(stage.device.status) : '等待遥测' }}</span>
-            <RouterLink class="stage-model-link" :to="{ path: '/twin', query: { device: stage.modelCode } }">三维定位</RouterLink>
-          </article>
-          <div v-if="index < stages.length - 1" class="connector" aria-hidden="true"><i></i><span>›</span></div>
-        </template>
+        <article v-for="stage in stages" :key="stage.id" :class="{ selected: focusedStage === stage.id }">
+          <button v-if="stage.code" type="button" class="machine" :aria-pressed="focusedStage === stage.id" @click="focusedStage = stage.id; selectedCode = stage.code">
+            <i :class="stage.device?.status || 'OFFLINE'"></i>
+            <b>{{ stage.name }}</b><small>{{ stage.modelName }}</small>
+          </button>
+          <RouterLink v-else class="machine model-stage" :to="{ path: '/devices', query: { device: stage.modelCode } }">
+            <b>{{ stage.name }}</b><small>{{ stage.modelName }}</small>
+          </RouterLink>
+          <span :class="['status', stage.device?.status || 'OFFLINE']">{{ stage.code
+            ? (stage.device ? statusLabel(stage.device.status) : '等待遥测')
+            : (logistics[stage.modelCode]?.phase || '等待仿真数据') }}</span>
+          <RouterLink class="stage-model-link" :to="{ path: '/twin', query: { device: stage.modelCode } }">三维定位</RouterLink>
+        </article>
       </div>
     </section>
 
@@ -98,6 +103,20 @@ async function deviceControl(command: string) {
         </select><b>{{ selectedDevice?.deviceName || '请选择设备' }} <small>{{ selectedDevice?.deviceCode }}</small></b><span v-if="selectedEquipmentMappings.length" class="model-mapping">模型工位：{{ selectedEquipmentMappings.map(item => item.modelLabel).join(' / ') }} · 业务推断映射</span><div><button class="btn danger" :disabled="!!pending||!selectedDevice||selectedDevice.status==='FAULT'" @click="deviceControl('INJECT_FAULT')"><TriangleAlert/>注入单机故障</button><button class="btn" :disabled="!!pending||selectedDevice?.status!=='FAULT'" @click="deviceControl('CLEAR_FAULT')"><RotateCcw/>复位该设备</button><button class="btn" :disabled="!!pending||!jogAllowed||selectedDevice?.status==='FAULT'" @click="deviceControl('JOG')"><Play/>{{ mode==='MAINTENANCE' ? '检修点动' : '顺序点动' }}</button><button class="btn danger" :disabled="!!pending||selectedDevice?.deviceType!=='MOTOR'||selectedDevice?.metrics?.overheatActive===true" @click="deviceControl('OVERHEAT')"><Flame/>模拟过热</button><button class="btn" :disabled="!!pending||selectedDevice?.metrics?.overheatActive!==true" @click="deviceControl('COOL_DOWN')"><RotateCcw/>降温</button></div></div><p class="feedback">{{ feedback || '故障注入后仅故障设备标记为故障，其余工序按当前模式联动停机' }}<b v-if="ack">最近指令 {{ ack.command }}：{{ ack.accepted ? '已执行' : '被拒绝' }} · {{ ack.reason }}</b></p></div>
     </section>
 
+    <section class="logistics-panel panel" aria-labelledby="logistics-title">
+      <div class="panel-head"><h2 id="logistics-title"><Boxes/>成品物流</h2><span>产线仿真</span></div>
+      <div class="logistics-grid">
+        <article v-for="device in logisticsDevices" :key="device.code">
+          <b>{{ device.name }}</b>
+          <span>{{ logistics[device.code]?.phase || '等待仿真数据' }}</span>
+          <small v-for="metric in logistics[device.code]?.metrics" :key="metric.label">{{ metric.label }} {{ metric.value }}</small>
+          <div>
+            <RouterLink :to="{ path: '/devices', query: { device: device.code } }">设备数据</RouterLink>
+            <RouterLink :to="{ path: '/twin', query: { device: device.code } }">三维定位</RouterLink>
+          </div>
+        </article>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -109,4 +128,13 @@ button.machine{width:100%;color:inherit;cursor:pointer;text-align:center;font:in
 button.machine:focus-visible,.stage-model-link:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
 .stage-model-link{display:block;margin-top:9px;color:var(--teal);font-size:11px}
 .device-control .select{width:100%;margin-bottom:8px}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;padding:16px;align-items:stretch;overflow:visible}
+.flow article{min-width:0}
+.model-stage{display:block;color:inherit;text-decoration:none}
+.logistics-panel{margin-top:16px}
+.logistics-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;padding:14px 16px}
+.logistics-grid article{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line)}
+.logistics-grid article>span,.logistics-grid small{color:var(--muted)}
+.logistics-grid article>div{display:flex;flex-wrap:wrap;gap:12px;margin-top:4px}
+.logistics-grid a{color:var(--teal);font-size:11px}
 </style>

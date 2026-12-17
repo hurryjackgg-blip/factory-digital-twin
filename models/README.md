@@ -113,11 +113,11 @@ mixer.clipAction(clip).play();
   `D:\nodejs\node.exe models\scripts\split_glb_animations.mjs <in.glb> <out_animations.json>`
   （`tracks[].node` 用的是节点**名字**而不是下标，所以节点重排不影响读取。）
 
-#### B-4. 网页 release 与交付 GLB 是两份，别混
+#### B-4. 网页加载 v46
 
-- `models/continuous-factory-web/releases/v43/factory.glb` 是**网页侧单独一份**（当前仍是 S31 烘色干净版 148,992,752 B，`.gitignore` 排除，由 `npm run models:prepare` 本地生成；它读的是 `models/*_v43.blend` + `export_v43_glb.py`，**产出的不是 v46 交付 GLB**）。
-- v43 页面同时加载 `factory-hall-active.glb`（方案 B 厂房）并按节点名去重；`models/continuous-factory-web/README.md` 有厂房侧说明。
-- **v46 交付 GLB 目前没有接进 `releases/v43/`**，前端若要直接用 v46，请把解压出的 GLB 放到自己的静态资源路径加载，并注意上表差异（材质从常量折叠换成烘焙图集、节点/网格数略增，clip 名与 v43 页面用的一致）。
+在 `apps/web` 执行 `npm run models:prepare`。命令从已跟踪的 `models/gltf/factory-v46.7z` 解压网页模型到 `models/continuous-factory-web/releases/v46/`，并按压缩包指纹更新缓存。生成的 GLB 和资源清单由 Git 忽略。
+
+网页同时加载 `factory-hall-active.glb` 作为方案 B 厂房。产线和物流设备使用 v46，搬运与补盘由网页按产线时钟连续驱动。
 
 ### C. 后端 / 模拟器对接（遥测与命令）
 
