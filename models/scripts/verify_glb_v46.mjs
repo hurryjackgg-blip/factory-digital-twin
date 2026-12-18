@@ -27,6 +27,19 @@ for (const m of mats) {
 }
 const names = new Set((json.nodes || []).map(n => n.name || ''));
 const anims = (json.animations || []).map(a => a.name || '');
+const nodeNames = (json.nodes || []).map(n => n.name || '');
+const hasChannel = (clipName, nodeName, path) => (json.animations || []).some(a => a.name === clipName &&
+  a.channels.some(ch => nodeNames[ch.target.node] === nodeName && ch.target.path === path));
+const hasCncMotionClips = hasChannel('21-300 Spindle Assembly动作', '21-300 Spindle Assembly', 'translation') &&
+  hasChannel('21-410-001 Table动作', '21-410-001 Table', 'translation');
+const hasGateSwingClips = hasChannel('GATE_Blade动作', 'GATE_Blade', 'rotation') &&
+  hasChannel('GATE_Blade.001动作', 'GATE_Blade.001', 'rotation') &&
+  !hasChannel('GATE_Blade动作', 'GATE_Blade', 'translation');
+const hasSloganBoards = names.has('Slogan_Board_Left') && names.has('Slogan_Board_Rear') &&
+  names.has('Slogan_Safety_Left') && names.has('Slogan_Safety_Rear');
+const hasGatePivotParts = names.has('GATE_PivotBase') && names.has('GATE_RotaryAct') && names.has('GATE_PivotPin') &&
+  !names.has('GATE_CylBody');
+const hasWarehouseLogistics = ['AMR_001', 'TRAY_OUT_001', 'TRAY_LIFT_001', 'WAREHOUSE_001'].every(n => names.has(n));
 
 console.log(JSON.stringify({
   bytes: buf.length,
@@ -52,5 +65,10 @@ console.log(JSON.stringify({
   has_old_wall: names.has('外围护实墙'),
   has_old_roof: names.has('完整屋面防水层'),
   has_old_column: names.has('框架柱'),
-  has_workpiece_clip: anims.some(n => n.includes('PART_009-R10C05'))
+  has_workpiece_clip: anims.some(n => n.includes('PART_009-R10C05')),
+  has_cnc_motion_clips: hasCncMotionClips,
+  has_gate_swing_clips: hasGateSwingClips,
+  has_slogan_boards: hasSloganBoards,
+  has_gate_pivot_parts: hasGatePivotParts,
+  has_warehouse_logistics: hasWarehouseLogistics
 }));

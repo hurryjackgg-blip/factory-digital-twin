@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { restoreCncMotion } from './cnc-motion.mjs';
+import { createRenderFX, configureShadowLight, markShadows, readRenderOptions } from './v43-render-fx.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { prepareExhaustFans, prepareSchemeBHall } from './hall-layout.js';
 import { fitReviewedProductionHall } from './hall-production-fit.js';
@@ -17,6 +18,7 @@ const WORKPIECE_CLIP = 'PART_009-R10C05_全流程';
 const MODEL_RELEASE = './releases/v46/';
 const HALL_MODEL = './factory-hall-active.glb?v=5d58f61c';
 const REAR_WALL_MODEL = './hall-back-fan-opening.glb';
+const HALL_SLOGANS = './hall-slogans.glb?v=2';
 const FAN_FRAME_INTERVAL_MS = 1000 / 24;
 const FAN_TURN_MS = 1000;
 
@@ -108,6 +110,8 @@ addEventListener('message', event => {
 const camera = new T.PerspectiveCamera(42, innerWidth / innerHeight, 0.025, 260);
 camera.position.set(20, 16, 23);
 let renderer;
+let renderFX = null;
+let fxOptions = { composer: false, shadows: false, ao: false, bloom: false };
 let controls;
 let production;
 let hall;
@@ -171,8 +175,13 @@ function prepareProduction(asset, hallAsset) {
   for (const root of [...asset.scene.children]) {
     const name = rawName(asset, root);
     // v43 exports the old lettering as a separate mesh named Text.
+    // v46-blend office/warehouse refinements (S12-S26 prefix groups: canopy, windows,
+    // doors, ceiling, parapet, lamps, signage ...), the roller doors and the S40/S42
+    // wall slogans only exist in the production GLB; the page hall is
+    // factory-hall-active.glb (scaled 0.68/0.70), so keeping them makes old (hall asset)
+    // and new (production) architecture overlap. Slogans ship separately as hall-slogans.glb.
     if ((hasOfficeSign && name === 'Text') || hallNames.has(stem(name)) ||
-      /^(?:S(?:12|13|14|15|17|24|25|26)_|DOOR_PIVOT_S6$|仓门|卷帘门)/.test(name) ||
+      /^(?:S1[2-9]_|S2[0-6]_|DOOR_PIVOT_S6$|仓门|卷帘门|Slogan_)/.test(name) ||
       /^(?:6-4消火栓|FIRE_HYDRANT|FIRE_EXTINGUISHER|Hall_Fan_|RF3_|SB_|EM5_|完整环氧地坪|厂房基础地坪|roof_seam|office_(?:frame|mullion|window))/.test(name)) {
       root.removeFromParent();
     }
@@ -1005,7 +1014,8 @@ function frame(now) {
   controls.update();
   updateExhaustFans(now);
   if (dirty) {
-    renderer.render(scene, camera);
+    if (renderFX) renderFX.render(delta);
+    else renderer.render(scene, camera);
     layoutTwinBadges();
     dirty = false;
   }
@@ -1016,6 +1026,8 @@ async function init() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = T.ACESFilmicToneMapping;
+  // embed overview keeps the plain canvas path; the standalone page can use ?fx=0 / ?ao=0 / ?bloom=0 / ?shadows=0
+  fxOptions = overviewPreview ? { composer: false, shadows: false, ao: false, bloom: false } : readRenderOptions();
   $('viewport').append(renderer.domElement);
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -1034,6 +1046,7 @@ async function init() {
   keyLight = new T.DirectionalLight('#eef7ff', 1.8);
   keyLight.position.set(5, 10, 8);
   scene.add(keyLight);
+  if (fxOptions.shadows) configureShadowLight(renderer, keyLight);
   applyTheme(currentTheme);
 
   const loader = new GLTFLoader();
@@ -1041,7 +1054,7 @@ async function init() {
   if (!response.ok) throw new Error('找不到 v46 资源清单');
   const { modelHash } = await response.json();
   if (!/^[a-f0-9]{64}$/.test(modelHash)) throw new Error('v46 资源清单无效');
-  const [asset, hallAsset, rearWallAsset] = await Promise.all([
+  const [asset, hallAsset, rearWallAsset, slogansAsset] = await Promise.all([
     loader.loadAsync(MODEL_RELEASE + 'factory.glb?v=' + modelHash, event => {
       if (event.total) {
         const percent = Math.min(100, Math.round(event.loaded / event.total * 100));
@@ -1051,6 +1064,7 @@ async function init() {
     }),
     loader.loadAsync(HALL_MODEL),
     loader.loadAsync(REAR_WALL_MODEL),
+    loader.loadAsync(HALL_SLOGANS).catch(error => { console.warn('安全标语模型未加载', error); return null; }),
   ]);
   const workpiece = asset.animations.find(clip => clip.name === WORKPIECE_CLIP);
   if (!workpiece) throw new Error('模型缺少工件全流程动画');
@@ -1062,6 +1076,7 @@ async function init() {
   fitMachiningArm(asset);
   fitInspectionStation(T, production);
   hall = hallAsset.scene;
+  if (slogansAsset) hall.add(slogansAsset.scene);   // wall slogans ride along with the hall root (scale + fit map)
   prepareSchemeBHall(T, hall);
   exhaustFans = prepareExhaustFans(T, hall, rearWallAsset.scene.getObjectByName('hall_back').geometry);
   fitReviewedProductionHall(T, hall);
@@ -1069,6 +1084,10 @@ async function init() {
   // Fan bounds are cached by prepareExhaustFans before the reviewed wall moves.
   for (const fan of exhaustFans) fan.bounds.center.copy(fan.rotors[0].part.getWorldPosition(new T.Vector3()));
   scene.add(hall, production);
+  if (fxOptions.shadows) {
+    markShadows(production, true, true);
+    markShadows(hall, false, true);
+  }
   registerMeshes(asset);
 
   initTwinBadges();
@@ -1095,6 +1114,7 @@ async function init() {
   mainClock = createClock(production, mainClips);
   auxiliaryClock = createClock(production, auxiliaryClips);
   installWarehouse();
+  if (fxOptions.shadows && warehouse?.group) markShadows(warehouse.group, true, true);
   if (monitorPreview) mountMonitorDeck();
   renderEquipmentList();
   $('animationRange').disabled = auxiliaryDuration <= processDuration;
@@ -1127,12 +1147,21 @@ async function init() {
   console.info('CELL_READY', JSON.stringify(assetInfo));
   parent.postMessage(assetInfo, location.origin);
   requestTwinState();
+  if (fxOptions.composer) {
+    renderFX = createRenderFX(renderer, scene, camera, {
+      width: innerWidth,
+      height: innerHeight,
+      useAO: fxOptions.ao,
+      useBloom: fxOptions.bloom,
+    });
+  }
   frameId = requestAnimationFrame(frame);
 
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
+    if (renderFX) renderFX.setSize(innerWidth, innerHeight);
     if (monitorPreview && selectedStation === 'all') home();
     dirty = true;
   });
