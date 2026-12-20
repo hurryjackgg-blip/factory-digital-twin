@@ -14,7 +14,31 @@ const points=computed(()=>{
 })
 const bins=computed(()=>minuteProduction(points.value))
 const covered=computed(()=>points.value.length>1?`${new Date(points.value[0].time).toLocaleString('zh-CN',{hour12:false})} — ${new Date(points.value[points.value.length-1].time).toLocaleTimeString('zh-CN',{hour12:false})}`:'暂无连续采样')
-const outputOption=computed(()=>({__height:300,grid:{left:48,right:24,top:25,bottom:40},tooltip:{trigger:'axis',valueFormatter:(value:any)=>`${value} 件`},xAxis:{type:'time',axisLabel:{color:'#8ca4b8'},axisLine:{lineStyle:{color:'#294052'}},splitLine:{show:false}},yAxis:{type:'value',minInterval:1,axisLabel:{color:'#8ca4b8'},splitLine:{lineStyle:{color:'#223448',type:'dashed'}}},series:[{type:'bar',name:'分钟内已观测增量',barMaxWidth:24,itemStyle:{color:'#50cce9',borderRadius:[3,3,0,0]},data:bins.value.map(point=>[point.time,point.count])}]}))
+const outputOption = computed(() => ({
+  __height: 300,
+  grid: { left: 48, right: 24, top: 25, bottom: 40 },
+  tooltip: {
+    trigger: 'axis',
+    valueFormatter: (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? `${value} 件` : '无采样',
+  },
+  xAxis: { type: 'time', axisLabel: { color: '#8ca4b8' }, axisLine: { lineStyle: { color: '#294052' } }, splitLine: { show: false } },
+  yAxis: { type: 'value', minInterval: 1, axisLabel: { color: '#8ca4b8' }, splitLine: { lineStyle: { color: '#223448', type: 'dashed' } } },
+  series: [{
+    type: 'line',
+    name: '分钟内已观测增量',
+    smooth: false,
+    connectNulls: false,
+    symbol: 'circle',
+    symbolSize: 6,
+    lineStyle: { width: 2.5, color: '#50cce9' },
+    itemStyle: { color: '#50cce9' },
+    data: bins.value.flatMap<[number, number | null]>(({ time, count }, index, minutes) => {
+      const previous = minutes[index - 1]
+      if (previous && time - previous.time > 60_000) return [[previous.time + 60_000, null], [time, count]]
+      return [[time, count]]
+    }),
+  }],
+}))
 const efficiency=computed(()=>[
   {name:'时间开动率',value:store.availabilityRate,color:'#7aa6f8'},
   {name:'性能开动率',value:store.performanceRate,color:'#50cce9'},
