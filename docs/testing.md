@@ -31,11 +31,20 @@ python tools/check_device_contract.py
 校验 `catalog/device-catalog.json`、`database/seed.sql`、`apps/web/src/stores/factory.ts`
 三处副本，以及模拟器产出的每个指标键是否都有前端中文名。CI 中强制执行。
 
-## 3. 链路冒烟检查
+前端检查在 `apps/web` 执行：
 
 ```powershell
-docker compose up -d mysql mosquitto
-# 另开终端启动后端与模拟器
+npm run test:data
+npm run test:charts
+npm run test:models
+npm run build
+```
+
+## 3. 链路冒烟检查
+
+先按 [本地部署说明](deployment.md) 启动 MySQL、Mosquitto、后端和模拟器。
+
+```powershell
 python tools/smoke_test.py --api http://localhost:8080
 ```
 
@@ -45,7 +54,7 @@ python tools/smoke_test.py --api http://localhost:8080
 
 ## 4. 手工联调
 
-1. `docker compose up -d mysql mosquitto`
+1. 启动本机 MySQL 和 Mosquitto。
 2. 启动 Spring Boot 后端（`cd services/backend; mvn spring-boot:run`）。
 3. 启动设备模拟器（`cd services/device-simulator; python -m simulator.main`）。
 4. 访问前端，确认设备卡片每秒更新，产线页面底部"最近指令"区域为空。
@@ -58,7 +67,7 @@ python tools/smoke_test.py --api http://localhost:8080
    "联锁动作"，此时"启动整线"被拒绝。
 10. 点击"人工复位"后重新启动，确认产线恢复运行。
 11. 关掉模拟器进程，确认前端设备在约 8 秒后变为"离线"。
-12. 打开设备管理页，检查电机历史遥测表格有数据。
+12. 打开设备实时数据页，检查电机历史遥测和趋势图。
 
 ## 5. 后端编译检查
 

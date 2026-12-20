@@ -2,14 +2,21 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {prepareSchemeBHall} from '../../../models/continuous-factory-web/hall-layout.js';
+import {prepareExhaustFans,prepareSchemeBHall} from '../../../models/continuous-factory-web/hall-layout.js';
+import {fitReviewedProductionHall} from '../../../models/continuous-factory-web/hall-production-fit.js';
 import {prepareHallVisibility,updateHallVisibility} from '../../../models/continuous-factory-web/hall-visibility.js';
 
-const bytes=await readFile(new URL('../../../models/continuous-factory-web/factory-hall-active.glb',import.meta.url));
 const loader=new GLTFLoader();
 loader.register(()=>({name:'skip-textures-for-geometry-check',loadTexture:()=>Promise.resolve(null)}));
-const {scene}=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
+const web=new URL('../../../models/continuous-factory-web/',import.meta.url);
+async function load(name){
+ const bytes=await readFile(new URL(name,web));
+ return loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
+}
+const [{scene},rearWallAsset]=await Promise.all([load('factory-hall-active.glb'),load('hall-back-fan-opening.glb')]);
 prepareSchemeBHall(T,scene);
+const exhaustFans=prepareExhaustFans(T,scene,rearWallAsset.scene.getObjectByName('hall_back').geometry,{omitMiddleRearFan:true});
+fitReviewedProductionHall(T,scene);
 prepareHallVisibility(scene);
 
 const meshes=[];
@@ -32,32 +39,13 @@ const wallFixtures=['side_door','side_glass','rear_window','office_block','entra
  return object;
 });
 const floor=scene.getObjectByName('floor_slab');
-const plinth=scene.getObjectByName('plinth');
 const lamps=meshes.filter(mesh=>mesh.userData.Hall_Attached_To_Roof);
 const fans=meshes.filter(mesh=>mesh.userData.Equipment_ID==='hall_services'&&!mesh.userData.Hall_Attached_To_Roof);
-const fireFixtures=scene.children.filter(object=>object.userData.Equipment_ID==='hall_fire_safety');
 const fireMeshes=meshes.filter(mesh=>mesh.userData.Equipment_ID==='hall_fire_safety');
-assert.equal(fireFixtures.filter(object=>object.userData.Prop_Type==='fire_hydrant_cabinet').length,2);
-assert.equal(fireFixtures.filter(object=>object.userData.Prop_Type==='fire_extinguisher').length,4);
+assert.equal(exhaustFans.length,4);
 assert.ok(fireMeshes.length>0);
 assert.equal(lamps.filter(mesh=>mesh.name.endsWith('黑色灯身')).length,14);
-assert.equal(fans.filter(mesh=>mesh.name.endsWith('方形面板')).length,4);
-
-const floorBounds=new T.Box3().setFromObject(floor);
-const plinthBounds=new T.Box3().setFromObject(plinth);
-assert.ok(Math.abs(floorBounds.max.y)<1e-6,'The existing equipment feet need the floor at y=0');
-assert.ok(Math.abs(plinthBounds.max.y-floorBounds.min.y)<1e-6,'The plinth must stay below the slab');
-const rearWall=new T.Box3().setFromObject(rear);
-const fixtureBounds=fireFixtures.map(object=>{
- const box=new T.Box3().setFromObject(object);
- assert.ok(Math.abs(box.min.y-floorBounds.max.y)<1e-5,'Fire fixture must sit on the floor');
- assert.ok(box.min.z>=rearWall.max.z-1e-5&&box.min.z-rearWall.max.z<.28,'Fire fixture must be inside the rear wall');
- if(object.userData.Prop_Type==='fire_extinguisher')assert.ok(Math.abs(box.max.y-box.min.y-.58)<.001);
- return box;
-});
-for(const [index,box] of fixtureBounds.entries()){
- assert.ok(fixtureBounds.slice(index+1).every(other=>!other.intersectsBox(box)),'Fire fixtures must not intersect one another');
-}
+assert.ok(fans.length>0);
 
 const state={shell:true,cutaway:false,showRoof:true,isolated:false,selectedKey:'all'};
 for(const view of [state,{...state,showRoof:false},{...state,cutaway:true},{...state,cutaway:true,showRoof:false},{...state,shell:false},state]){

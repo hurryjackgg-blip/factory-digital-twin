@@ -14,15 +14,22 @@ docker compose up -d --build
 - 后端 Swagger：`http://localhost:8080/swagger-ui.html`
 - MQTT：`localhost:1883`
 
-## 本地开发
+## Windows 本地开发
 
-开发时可以只启动 MySQL 和 Mosquitto：
+1. 启动本机 MySQL 服务。首次运行时创建数据库 `digital_twin`，为后台使用的账号授予该库权限。用 MySQL 客户端按顺序导入表结构和种子数据。已有数据库时可直接使用。
+2. 用本机 Mosquitto 服务启动 MQTT，确保监听端口 `1883`。也可以用 `mosquitto -c deploy/mosquitto/mosquitto.conf` 从项目根目录加载仓库的配置，供本地演示使用。
+3. 按 [项目 README](../README.md) 启动 Spring Boot、Vue 和设备模拟器。若数据库账号与后台默认值不同，在启动后台的终端设置 `MYSQL_USER` 和 `MYSQL_PASSWORD`。主机、端口和库名可通过 `MYSQL_HOST`、`MYSQL_PORT` 和 `MYSQL_DATABASE` 设置。
 
-```powershell
-docker compose up -d mysql mosquitto
+在 MySQL 客户端中，替换为实际项目路径后导入：
+
+```sql
+CREATE DATABASE IF NOT EXISTS digital_twin DEFAULT CHARACTER SET utf8mb4;
+USE digital_twin;
+SOURCE E:/项目目录/factory-digital-twin/database/schema.sql
+SOURCE E:/项目目录/factory-digital-twin/database/seed.sql
 ```
 
-然后分别运行 Spring Boot、Vue3 和 Python 设备模拟器。项目不会修改本机 Maven、npm 或 Python 的全局缓存位置。
+模型解压所需的 `SEVEN_ZIP_EXECUTABLE` 可指向本机安装的 7-Zip。前端构建产物位于 `apps/web/dist`，包含当前三维页面、v46 网页模型和安全 PLC 页面。
 
 ## 设备模拟器容器
 

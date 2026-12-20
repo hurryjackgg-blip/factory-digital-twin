@@ -1,8 +1,13 @@
 .git
 .idea
+.playwright-cli
+artifacts
 **/node_modules
+**/dist
 **/target
 **/__pycache__
 **/.venv
 *.pyc
+*.log
 models/**/*.blend
+models/continuous-factory-web/releases

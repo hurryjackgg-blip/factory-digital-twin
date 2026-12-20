@@ -7,8 +7,8 @@
 # exit   : 0 = all checks PASS, 1 = at least one FAIL
 param(
   [string]$Repo = '',
-  [string]$Node = 'D:\nodejs\node.exe',
-  [string]$Blender = 'D:\Blender\blender.exe',
+  [string]$Node = 'node',
+  [string]$Blender = 'blender',
   [switch]$SkipBlend
 )
 
@@ -48,22 +48,21 @@ function Resolve-One([string]$pattern) {
 # ------------------------------------------------------------------ 1. file hashes
 $specs = @(
   @{ label = 'blend_v46';    pat = (Join-Path $models '*_v46.blend');                  bytes = 430101000; sha = '980ff07f41be085d2154de260d051591466c774577f75cefe5a9143aa4abfa87' },
-  @{ label = 'glb_v46';      pat = (Join-Path $models 'gltf\*_v46.glb');              bytes = 190625100; sha = '9467e3c61424e104c61531a1dd1d7c54b34563f8e9a88b5ffb0ee6fb09f27dc1' },
+  @{ label = 'glb_v46';      pat = (Join-Path $models 'continuous-factory-web\releases\v46\factory.glb');              bytes = 190625100; sha = '9467e3c61424e104c61531a1dd1d7c54b34563f8e9a88b5ffb0ee6fb09f27dc1' },
   @{ label = 'glb_v46_7z';   pat = (Join-Path $models 'gltf\factory-v46.7z');         bytes = 49753721;  sha = 'f7cd459f1d2edb19d89a3bbfedb2e9c9e67124e57473e912a7a0fd6dc8211ca6' },
   @{ label = 'anim_v46_json'; pat = (Join-Path $models 'gltf\*_v46_animations.json'); bytes = 3005728;  sha = '3d3a45e040d639289afa349752e0e4af3042f32eded5a794b1f7a727aae71dd9' },
   @{ label = 'tex_wall_png'; pat = (Join-Path $models 'textures\*.png');              bytes = 475746;    sha = '0af653bf815a115d2c09d5aa54d6efe0897c0ed75fea0f3e0ff8c848272ebd66' },
   @{ label = 'tex_floor_jpg'; pat = (Join-Path $models 'textures\*.jpg');             bytes = 899841;    sha = '69e8d48d75a259d6a5ebcf0e886d02df5109208b21a11851c601f1db985205da' },
-  @{ label = 'script_v46clean'; pat = (Join-Path $models 'scripts\export_v46_clean.py');     bytes = 2129;  sha = '800671574c65e6d21f4752998b917f8fee51b24c14a433f3b4f67b5a49098fab'; norm = $true },
   @{ label = 'script_v46clean_v2'; pat = (Join-Path $models 'scripts\export_v46_clean_v2.py'); bytes = 11562; sha = 'f742f7ba9e1a412ba259564ee82cd064910303fca990a21a72c024b0df8c56d7'; norm = $true },
   @{ label = 'script_export';   pat = (Join-Path $models 'scripts\export_v43_glb.py');       bytes = 11412; sha = '99f6d12341c7c7aa03f7a0ad456661e537fc03f77edc467c23a849ee4711f7c2' },
   @{ label = 'script_split';    pat = (Join-Path $models 'scripts\split_glb_animations.mjs'); bytes = 2383; sha = '11b76d67b131441afe70629947c0fc58dccdb3671cb83d736e967a6850f2bebd'; norm = $true },
   @{ label = 'script_s38bake';  pat = (Join-Path $models 'scripts\s38_bake_export.py');        bytes = 42835; sha = '26dc457a6a7dc202eb7ae7987b6210e4cbf081b4a3717d5639aaae280f9a106f'; norm = $true },
-  @{ label = 'script_s37bake';  pat = (Join-Path $models 'scripts\s37_bake_export.py');        bytes = 12955; sha = 'e477ae0560a8647b891ea0a35ae872db5f26f64a054c4f8b55edf8fc950ef07f'; norm = $true },
   @{ label = 'script_s38render'; pat = (Join-Path $models 'scripts\s38_render_all.py');        bytes = 2891;  sha = '790c20cd10cba644144b4a21f73d5c400191206ceb2c3989f0092a9efec576fd'; norm = $true },
   @{ label = 'script_s38imgdiff'; pat = (Join-Path $models 'scripts\s38_imgdiff.py');          bytes = 1378;  sha = 'fa534492b71f5b8174c36e971668cfd583cd3702e9c74b080333621ea4e83d28'; norm = $true }
 )
 $resolved = @{}
 foreach ($s in $specs) {
+  if ($SkipBlend -and $s.label -eq 'blend_v46') { continue }
   $f = Resolve-One $s.pat
   if (-not $f) { Chk ($s.label + ' present') $false ('no single match for ' + $s.pat); continue }
   $resolved[$s.label] = $f
@@ -82,7 +81,7 @@ foreach ($s in $specs) {
 # ------------------------------------------------------------------ 2. GLB structure (node)
 $glb = $resolved['glb_v46']
 $mjs = Join-Path $models 'scripts\verify_glb_v46.mjs'
-if ($glb -and (Test-Path -LiteralPath $mjs) -and (Test-Path -LiteralPath $Node)) {
+if ($glb -and (Test-Path -LiteralPath $mjs) -and (Get-Command $Node -ErrorAction SilentlyContinue)) {
   $tmp = Join-Path $env:TEMP ('v46_glb_stats_' + [guid]::NewGuid().ToString('N') + '.json')
   $p1 = Start-Process -FilePath $Node -ArgumentList ('"' + $mjs + '" "' + $glb + '"') -NoNewWindow -Wait -PassThru -RedirectStandardOutput $tmp -RedirectStandardError ($tmp + '.err')
   $txt = ''
@@ -105,13 +104,13 @@ if ($glb -and (Test-Path -LiteralPath $mjs) -and (Test-Path -LiteralPath $Node))
   } else { Chk 'glb.stats' $false ('node produced no json, err=' + $txt) }
   Remove-Item -LiteralPath $tmp, ($tmp + '.err') -Force -ErrorAction SilentlyContinue
 } else {
-  Write-Host 'SKIP  glb structure check (node.exe, verify_glb_v46.mjs or the glb is missing)'
+  Chk 'glb structure check' $false 'Node, verify_glb_v46.mjs or prepared GLB is missing'
 }
 
 # ------------------------------------------------------------------ 3. blend structure (headless blender)
 $blend = $resolved['blend_v46']
 if (-not $SkipBlend) {
-  if ($blend -and (Test-Path -LiteralPath $Blender)) {
+  if ($blend -and (Get-Command $Blender -ErrorAction SilentlyContinue)) {
     $py = Join-Path $models 'scripts\verify_v46_blend.py'
     $out2 = Join-Path $env:TEMP ('v46_blend_stats_' + [guid]::NewGuid().ToString('N') + '.json')
     $env:PYTHONIOENCODING = 'utf-8'
@@ -136,7 +135,7 @@ if (-not $SkipBlend) {
     } else { Chk 'blend.stats' $false 'blender produced no json' }
     Remove-Item -LiteralPath $out2, ($out2 + '.log'), ($out2 + '.err') -Force -ErrorAction SilentlyContinue
   } else {
-    Write-Host 'SKIP  blend structure check (blender.exe or the blend is missing)'
+    Chk 'blend structure check' $false 'Blender or the source blend is missing'
   }
 }
 

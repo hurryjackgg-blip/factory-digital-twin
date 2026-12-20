@@ -1,10 +1,22 @@
-# 工厂传送带流水线数字孪生系统
+# 恒智数字工厂 · 数字孪生系统
 
 面向课程设计的单仓库数字孪生项目，已打通完整数据与控制闭环：
 
 ```text
 Python 设备模拟器 → MQTT Broker → Spring Boot 后端 → REST/WebSocket → Vue3 前端
 ```
+
+## 最终交付
+
+项目运行和答辩统一使用网页中的 **v46 三维模型**。仓库随附 `models/gltf/factory-v46.7z`，内含最终 GLB、内嵌贴图和 69 条动画。首次启动时运行 `npm run models:prepare`，进入「生产总览」或「三维数字孪生」即可查看。运行和验收只需这一版模型，可编辑的 `v46.blend` 属于后续建模所需的源工程。 [模型文件、解压路径与校验说明](models/README.md)
+
+| 交接内容 | 入口 |
+| --- | --- |
+| 厂房 DWG、设备 STEP/STP、可编辑的建模基线、工艺说明和校验清单 | [三维建模交接包](models/continuous-factory-handoff/00_交接说明.md) |
+| AMR 机器人、货架 STEP 与三视 DXF | [仓储 CAD 图纸](models/continuous-factory-web/warehouse/) |
+| 安装照片、模型验收图与替换前后对照 | [三维验收图片](models/preview/README.md) |
+| 课程设计验收、系统测试与功能检查 | [验收清单](docs/acceptance-checklist.md) · [测试说明](docs/testing.md) |
+| 小组分工、前端交付与协议核对 | [第四阶段任务](docs/stage-4-tasks.md) · [前端交付](docs/frontend-stage4.md) · [协议核对](docs/protocol-field-mapping-review.md) |
 
 ## 技术栈
 
@@ -13,38 +25,32 @@ Python 设备模拟器 → MQTT Broker → Spring Boot 后端 → REST/WebSocket
 - 设备模拟：Python 3.11、asyncio、Paho MQTT
 - 基础设施：Mosquitto、MySQL、Docker Compose
 
-## 快速启动
+## Windows 本地启动
 
-要求：Docker Desktop、Node.js 20+、Java 17+、Maven 3.9+、Python 3.11+。
+准备本机 MySQL、Mosquitto、Node.js 20+、Java 17、Maven 3.9+ 和 Python 3.11+。先按 [部署说明](docs/deployment.md) 启动 MySQL 与 Mosquitto，首次运行时导入数据库表结构与种子数据。Maven 本地仓库沿用本机配置。
+
+以下命令分别在三个终端执行。每个终端从项目根目录开始。
 
 ```powershell
-docker compose up -d mysql mosquitto
-
-# 后端
 cd services/backend
 mvn spring-boot:run
-
-# 前端
-cd apps/web
-npm install
-npm run models:prepare   # 首次拉取或更新模型后解压仓库中的 v46 网页模型
-npm run dev
-
-# 模拟器（新终端）
-cd services/device-simulator
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python -m simulator.main
 ```
-
-完整容器化启动：
 
 ```powershell
-docker compose up -d --build
+cd apps/web
+npm ci
+npm run models:prepare
+npm run dev
 ```
 
-容器化启动后访问 `http://localhost`；本地开发前端默认访问 `http://localhost:5173`。若端口已占用，Vite 会自动选择下一个端口，本机当前运行地址为 `http://localhost:5174`。
+```powershell
+cd services/device-simulator
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m simulator.main
+```
+
+前端默认在 [localhost:5173](http://localhost:5173) 启动。端口已占用时，以 Vite 终端输出的地址为准。模型准备命令需要支持 7z 的 bsdtar 或 7-Zip。生产构建 `npm run build` 会自动准备模型。
 
 默认地址：
 
@@ -62,13 +68,14 @@ docker compose up -d --build
 ## 系统页面
 
 - 生产总览：实时产量、OEE、合格率、产线状态和生产事件。
-- 生产线监控：查看设备工序联动，下发启动、停止、故障和复位命令。
-- 设备管理：设备台账、实时状态、参数、搜索和筛选。
-- 三维数字孪生：工业设备场景、动态物料、设备拾取和实时状态映射。
+- 生产线控制台：查看设备工序联动，下发启动、停止、故障和复位命令。
+- 设备实时数据：设备台账、实时参数、趋势、搜索和筛选。
+- 三维数字孪生：v46 产线、工件动画、视觉检测、托盘补料、AMR 入库与实时联动。
 - 告警中心：设备故障自动告警、统计和确认处理。
-- 统计分析：产量、质量、OEE、产线绩效图表和 CSV 导出。
+- 安全联锁：查看 PLC 状态、联锁策略和演练流程。
+- 统计分析：实测分钟产出折线、质量、设备综合效率和 CSV 导出。
 
-系统包含两条源产线（LINE_001 压印段 + LINE_002 分拣包装段，前端合并展示为一条"压印分拣包装一线"）、12 台当前联网模拟设备（另有每线 10 台安全设备）。前端控制页支持启动、停止、模拟故障和复位操作；后端通过 MQTT 发布命令，模拟器执行后再用遥测反馈最新状态并触发告警规则。
+页面统一展示「精密机电连续制造线」。后台保留 `LINE_001` 和 `LINE_002` 协议编号，供 MQTT、设备台账和模拟器使用。三维工序与遥测设备的映射见 [三维联动说明](docs/twin-live-state.md)。
 
 当前登录接口是课程设计演示认证，不是生产级 Spring Security/JWT 权限方案；真实部署应补充密码哈希、用户表、JWT/会话过期、RBAC 和审计日志。
 
@@ -132,7 +139,7 @@ services/device-simulator Python 设备模拟器
 services/protocol-gateway MQTT/OPC UA/Modbus TCP 协议适配层
 catalog                  产线与设备清单（模拟器、后端、前端共享的唯一权威定义）
 database                 MySQL 表结构和种子数据
-models                   三维模型资源约定
+models                   v46 网页模型、Blender/CAD 交接资料和导出脚本
 deploy                   Dockerfile、Nginx、Mosquitto 配置
 tools                    设备清单一致性校验与链路冒烟脚本
 docs                     架构、接口、部署和验收文档
@@ -145,7 +152,7 @@ docs                     架构、接口、部署和验收文档
 python tools/check_device_contract.py
 
 # 设备模拟器单元测试（不需要 MQTT 与数据库）
-python -m pytest services/device-simulator/tests
+python -m pytest services/device-simulator/tests services/protocol-gateway/tests
 
 # 链路冒烟：需要 mosquitto 与模拟器已启动
 python tools/smoke_test.py --api http://localhost:8080
@@ -159,8 +166,8 @@ fix: 修复实时数据推送异常
 docs: 完善部署文档
 ```
 
-详细设计见 `docs/`。
+交付资料入口详见 [架构说明](docs/architecture.md)、[测试与验收](docs/testing.md) 和 [三维资产](models/README.md)。
 
 ## 阶段任务说明
 
-- [第四阶段任务说明书](docs/stage-4-tasks.md)：上阶段工作反馈、第四阶段分工与协作安排。第一至第三阶段任务说明后续补充。
+- 上阶段工作反馈、第四阶段分工与协作安排见 [第四阶段任务说明书](docs/stage-4-tasks.md)。

@@ -3,7 +3,7 @@
  *
  * 方案 B 厂房（42m×12m，右侧带 10m 办公区）替换原厂房后的布局标定。
  *
- * 原 cell.js 在加载 factory-hall-active.glb 后会调用本函数，让厂房在
+ * 网页在加载 factory-hall-active.glb 后会调用本函数，让厂房在
  * 设备选择与相机包围盒注册之前完成缩放/平移。
  *
  * 生产主线（含 16 工位料仓、七工位装配、输送线）大致位于 x=-8.6~8m、
@@ -118,7 +118,7 @@ export function prepareExhaustFans(T, hallRoot, rearWallGeometry, { omitMiddleRe
 }
 
 /**
- * @param {object} T three.js 命名空间（由 cell.js 传入）
+ * @param {object} T three.js 命名空间
  * @param {object} hallRoot 厂房资产根节点（Object3D）
  */
 export function fitProductionHall(T, hallRoot) {

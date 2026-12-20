@@ -6,11 +6,10 @@
   "scripts": {
     "dev": "vite",
     "models:prepare": "node scripts/prepare-v46.mjs",
-    "models:prepare:legacy": "node scripts/restore-model-assets.mjs",
-    "test:models": "node scripts/test-model-framing.mjs && node scripts/test-model-motion.mjs && node scripts/test-model-framing.mjs ../../../models/LINE_001_demo.glb && node scripts/test-delivered-model.mjs && node scripts/test-factory-environment.mjs",
+    "test:models": "npm run models:prepare && node scripts/test-factory-environment.mjs && node scripts/test-hall-visibility.mjs && node scripts/test-reviewed-hall-layout.mjs && node scripts/test-twin-state.mjs && node scripts/test-twin-bridge.mjs",
     "test:data": "node scripts/test-production-history.mjs",
     "test:charts": "node scripts/test-chart-history.mjs",
-    "build": "vue-tsc -b && vite build",
+    "build": "npm run models:prepare && vue-tsc -b && vite build",
     "preview": "vite preview"
   },
   "dependencies": {

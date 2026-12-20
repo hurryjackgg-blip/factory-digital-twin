@@ -65,8 +65,8 @@ cycleTime / weight / interlockActive / safetyEvent / mainPower`。
 | `apps/web/src/composables/useTwinBridge.ts` | 把 store 数据推给 iframe，处理握手与清理 |
 | `models/continuous-factory-web/twin-state.mjs` | 三维侧状态推导（颜色/文案/工位优先级/倍速/HUD 行） |
 | `models/continuous-factory-web/v43.js` | 接收快照、状态牌、动画控制、HUD、模式切换 |
-| `apps/web/scripts/test-twin-bridge.mjs` | 19 项断言 |
-| `apps/web/scripts/test-twin-state.mjs` | 32 项断言 |
+| `apps/web/scripts/test-twin-bridge.mjs` | 字段、快照、限流及连接状态 |
+| `apps/web/scripts/test-twin-state.mjs` | 生产时钟、遥测状态、动画与设备映射 |
 
 ## 6. 如何验证数据是真实的（演示前必做）
 
