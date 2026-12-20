@@ -4,10 +4,8 @@
 // Shadows: the existing key DirectionalLight casts PCFSoft shadows; equipment casts+receives,
 // hall shell only receives (so the roof does not black out the interior).
 //
-// URL switches:  ?fx=0  (disable composer)   ?ao=0 (disable GTAO)
-//                ?shadows=0 (disable shadows) ?bloom=1 (opt-in bloom; off by default: the
-//                scene's white hall walls sit above 1.0 in linear HDR before tone mapping, so
-//                UnrealBloomPass with a 0.9x threshold glows the whole building white)
+// Expensive effects can be enabled independently with ?ao=1, ?shadows=1 or
+// ?bloom=1. The regular workbench renders directly by default.
 import * as T from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -17,11 +15,13 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 export function readRenderOptions() {
   const qs = new URLSearchParams(location.search);
+  const ao = qs.get('ao') === '1';
+  const bloom = qs.get('bloom') === '1';
   return {
-    composer: qs.get('fx') !== '0',
-    shadows: qs.get('shadows') !== '0',
-    ao: qs.get('ao') !== '0',
-    bloom: qs.get('bloom') === '1',   // opt-in: HDR-linear scene whites exceed 1.0
+    composer: qs.get('fx') === '1' || (qs.get('fx') !== '0' && (ao || bloom)),
+    shadows: qs.get('shadows') === '1',
+    ao,
+    bloom,
   };
 }
 
@@ -98,5 +98,9 @@ export function createRenderFX(renderer, scene, camera, opts = {}) {
     composer,
     render(delta) { composer.render(delta); },
     setSize(w, h) { composer.setSize(w, h); },
+    dispose() {
+      for (const pass of composer.passes) pass.dispose();
+      composer.dispose();
+    },
   };
 }

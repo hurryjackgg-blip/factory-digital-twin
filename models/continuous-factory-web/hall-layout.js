@@ -25,7 +25,46 @@ const ROOF_DETAILS = /^(?:gable_left|gable_right|fascia(?:[._]?001)?|office_roof
 const EXHAUST_PART = /^(?:RF3|EM5)_Fan_02_/;
 const EXHAUST_ROTOR = /^RF3_Fan_(\d{2})_(?:Blade_[1-4]|旋转轮盘|浅金饰环|轮盘螺钉_\d+|锥形轴盖)$/;
 
-export function prepareExhaustFans(T, hallRoot, rearWallGeometry) {
+const MAIN_ROOF_PART = /^(?:hall_roof|fascia|ridge_cap|roof_monitor|monitor_cap|roof_seam|S43_(?:gutter_(?:front|rear)|monitor_curbs|roof_ribs_(?:front|rear)))$/;
+const OFFICE_ROOF_PART = /^(?:office_roof|office_parapet|S12_roof_rib_[1-4])$/;
+const modelName = object => (object.userData.name ?? object.name).replace(/\.\d{3}$/, '');
+
+export function installDeliveredRoof(T, production, hall) {
+  const sourceMain = production.getObjectByName('hall_roof');
+  const sourceOffice = production.getObjectByName('office_roof');
+  const targetMain = hall.getObjectByName('hall_roof');
+  const targetOffice = hall.getObjectByName('office_roof');
+  const sourceWall = production.getObjectByName('hall_front');
+  const targetWall = hall.getObjectByName('hall_front');
+  if (!sourceMain || !sourceOffice || !targetMain || !targetOffice ||
+      !sourceWall || !targetWall || !production.getObjectByName('S43_roof_ribs_front')) return;
+
+  // The delivery shares the hall's native footprint, but its floor was lowered
+  // to the equipment datum. Match the eaves before applying the hall's web fit.
+  const bounds = object => new T.Box3().setFromObject(object, true);
+  const offsetY = bounds(targetWall).max.y - bounds(sourceWall).max.y;
+  const replaceRoof = (parts, source, target) => {
+    const sourceBox = bounds(source);
+    const targetBox = bounds(target);
+    const group = new T.Group();
+    group.userData.Hall_Layer = 'roof';
+    group.scale.x = (targetBox.max.x - targetBox.min.x) / (sourceBox.max.x - sourceBox.min.x);
+    group.position.set(targetBox.min.x - sourceBox.min.x * group.scale.x, offsetY, 0);
+    for (const object of [...hall.children]) {
+      if (parts.test(modelName(object))) object.removeFromParent();
+    }
+    for (const object of [...production.children]) {
+      if (parts.test(modelName(object))) group.add(object);
+    }
+    hall.add(group);
+  };
+  // Use the web hall's roof spans to keep the main roof and warehouse cap
+  // fitted to the same partition instead of overlapping at the joint.
+  replaceRoof(MAIN_ROOF_PART, sourceMain, targetMain);
+  replaceRoof(OFFICE_ROOF_PART, sourceOffice, targetOffice);
+}
+
+export function prepareExhaustFans(T, hallRoot, rearWallGeometry, { omitMiddleRearFan = false } = {}) {
   const wall = hallRoot.getObjectByName('hall_back');
   wall.geometry.dispose();
   wall.geometry = rearWallGeometry;
@@ -36,6 +75,30 @@ export function prepareExhaustFans(T, hallRoot, rearWallGeometry) {
     copy.name = part.name.replace('_Fan_02_', '_Fan_04_');
     copy.position.x += 16;
     hallRoot.add(copy);
+  }
+
+  if (omitMiddleRearFan) {
+    const face = hallRoot.getObjectByName('RF3_Fan_03_方形面板');
+    if (face) {
+      // Take the hole centre from the wall-facing panel while both meshes
+      // still share the authored hall coordinates.
+      hallRoot.updateMatrixWorld(true);
+      const center = wall.worldToLocal(new T.Box3().setFromObject(face, true).getCenter(new T.Vector3()));
+      const material = wall.material;
+      const circularPatch = new T.Shape();
+      circularPatch.absarc(center.x, center.y, .432, 0, Math.PI * 2, false);
+      const plug = new T.Mesh(new T.ExtrudeGeometry(circularPatch, {
+        depth: .298, bevelEnabled: false, curveSegments: 64,
+      }), material);
+      plug.name = 'Sealed middle exhaust opening';
+      plug.position.copy(wall.position);
+      plug.position.z -= .149;
+      plug.userData.Hall_Layer = 'envelope';
+      hallRoot.add(plug);
+      for (const part of [...hallRoot.children]) {
+        if (/^(?:RF3|EM5)_Fan_03_/.test(part.name)) part.removeFromParent();
+      }
+    }
   }
 
   const fans = new Map();

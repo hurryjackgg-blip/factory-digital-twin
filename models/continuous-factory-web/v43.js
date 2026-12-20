@@ -2,11 +2,12 @@ import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { restoreCncMotion } from './cnc-motion.mjs';
+import { fitChuckHandoff, fitCncTableSupport, restoreCncMotion, seatCncWorkpiece } from './cnc-motion.mjs';
 import { createRenderFX, configureShadowLight, markShadows, readRenderOptions } from './v43-render-fx.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { prepareExhaustFans, prepareSchemeBHall } from './hall-layout.js';
+import { installDeliveredRoof, prepareExhaustFans, prepareSchemeBHall } from './hall-layout.js';
 import { fitReviewedProductionHall } from './hall-production-fit.js';
+import { mountHallSafetySigns } from './hall-safety-signs.js';
 import { prepareHallVisibility, updateHallVisibility } from './hall-visibility.js';
 import { fitInspectionStation } from './v43-inspection.js';
 import { createVisionScan } from './v43-vision-scan.js';
@@ -141,6 +142,7 @@ let mainClock;
 let auxiliaryClock;
 let exhaustFans = [];
 let lastFanFrame = -Infinity;
+let lastFanAngle;
 const fanFrustum = new T.Frustum();
 const viewProjection = new T.Matrix4();
 const renderables = [];
@@ -150,6 +152,7 @@ const deviceMeshes = new Map();
 const modelByMesh = new Map();
 const stationMeshes = new Map();
 const equipmentButtons = new Map();
+const conveyorBatches = new Set();
 const visibility = { shell: true, cutaway: true, showRoof: false, isolated: false };
 
 function showError(error) {
@@ -180,7 +183,9 @@ function prepareProduction(asset, hallAsset) {
     // wall slogans only exist in the production GLB; the page hall is
     // factory-hall-active.glb (scaled 0.68/0.70), so keeping them makes old (hall asset)
     // and new (production) architecture overlap. Slogans ship separately as hall-slogans.glb.
+    // The S43 roof additions also use the production export's unfitted hall coordinates.
     if ((hasOfficeSign && name === 'Text') || hallNames.has(stem(name)) ||
+      /^(?:S43_(?:gutter_|monitor_curbs|roof_ribs_))/.test(name) ||
       /^(?:S1[2-9]_|S2[0-6]_|DOOR_PIVOT_S6$|仓门|卷帘门|Slogan_)/.test(name) ||
       /^(?:6-4消火栓|FIRE_HYDRANT|FIRE_EXTINGUISHER|Hall_Fan_|RF3_|SB_|EM5_|完整环氧地坪|厂房基础地坪|roof_seam|office_(?:frame|mullion|window))/.test(name)) {
       root.removeFromParent();
@@ -253,6 +258,45 @@ function createClock(root, clips) {
   };
 }
 
+function batchConveyor(asset) {
+  const root = production.getObjectByName('滚筒输送线_16段');
+  if (!root) return;
+  const animated = new Set(asset.animations.flatMap(clip =>
+    clip.tracks.map(track => T.PropertyBinding.parseTrackName(track.name).nodeName)));
+  root.updateWorldMatrix(true, true);
+  const inverse = root.matrixWorld.clone().invert();
+  const groups = new Map();
+  root.traverse(mesh => {
+    if (!mesh.isMesh || Array.isArray(mesh.material) || mesh.material.transparent ||
+        mesh.isSkinnedMesh || mesh.isInstancedMesh || mesh.morphTargetInfluences) return;
+    for (let object = mesh; object && object !== production; object = object.parent) {
+      if (animated.has(object.name) || !object.visible || object.userData.Hall_Layer) return;
+    }
+    const key = mesh.geometry.id + '/' + mesh.material.id;
+    const parts = groups.get(key) ?? [];
+    parts.push(mesh);
+    groups.set(key, parts);
+  });
+
+  const matrix = new T.Matrix4();
+  for (const parts of groups.values()) {
+    if (parts.length < 2) continue;
+    const source = parts[0];
+    const batch = new T.InstancedMesh(source.geometry, source.material, parts.length);
+    batch.name = source.name;
+    batch.castShadow = source.castShadow;
+    batch.receiveShadow = source.receiveShadow;
+    for (const [index, mesh] of parts.entries()) {
+      batch.setMatrixAt(index, matrix.multiplyMatrices(inverse, mesh.matrixWorld));
+      mesh.layers.set(1); // Retain original mesh picking and per-part focus.
+    }
+    batch.computeBoundingBox();
+    batch.computeBoundingSphere();
+    root.add(batch);
+    conveyorBatches.add(batch);
+  }
+}
+
 function registerMeshes(asset) {
   const deviceRoots = new Map();
   for (const root of production.children) {
@@ -269,6 +313,7 @@ function registerMeshes(asset) {
   production.traverse(mesh => {
     if (!mesh.isMesh) return;
     renderables.push(mesh);
+    if (mesh.isInstancedMesh) return;
     pickable.push(mesh);
     let parent = mesh;
     while (parent.parent !== production) parent = parent.parent;
@@ -442,6 +487,9 @@ function applyVisibility() {
     mesh.visible = !visibility.isolated || selectable.get(mesh) === selectedStation
       || modelByMesh.get(mesh) === selectedStation || mesh === selection;
   }
+  for (const batch of conveyorBatches) {
+    batch.visible = !visibility.isolated || selectedStation === 'CONVEYOR_001' || selectedStation === 'conveyor';
+  }
   updateHallVisibility(renderables, { ...visibility, selectedKey: selectedStation });
   if (warehouse) {
     warehouse.layout.walls.visible = !visibility.isolated && (visibility.shell || monitorPreview);
@@ -562,7 +610,8 @@ function installWarehouse() {
   if (trayPieces[0]?.name !== 'TRAY_OUT_TRAY_Plate') throw new Error('v46 模型缺少出料盘底板');
   const layout = openWarehouseRoom(T, hall);
   if (!layout) throw new Error('找不到成品库门洞');
-  const removed = new Set([layout.originalWall, layout.originalRoom]);
+  const outfeedRim = production.children.filter(node => /^STAND_Rim[0-3]$|^S9_台_围框螺栓_/.test(node.name));
+  const removed = new Set([layout.originalWall, layout.originalRoom, ...outfeedRim]);
   const logistics = [outfeed, magazine, rackAsset, robot];
   for (const root of logistics) root.traverse(node => removed.add(node));
   for (const list of [pickable, renderables]) {
@@ -574,7 +623,7 @@ function installWarehouse() {
   const racks = batchRackGeometry(rackAsset);
   racks.position.y = layout.floorY - (rackAsset.userData.floorZ ?? 0);
   for (const root of logistics) root.removeFromParent();
-  warehouse = createWarehouse(T, { robotAsset, racks, magazine, part, trayPieces, layout });
+  warehouse = createWarehouse(T, { robotAsset, racks, magazine, part, trayPieces, outfeedRim, layout });
   scene.add(warehouse.group);
   mainClock.seek(0);
   for (const node of [warehouse.robot, warehouse.storage, warehouse.magazine, warehouse.tray]) {
@@ -711,6 +760,11 @@ function deviceFocusFrame(code) {
 }
 
 function focusSelection() {
+  if (selectedStation === 'WAREHOUSE_001' && visibility.shell && (!visibility.cutaway || visibility.showRoof)) {
+    visibility.cutaway = true;
+    visibility.showRoof = false;
+    applyVisibility();
+  }
   applyCameraFrame(deviceFocusFrame(selectedStation) ?? frameOf(currentObjects()));
 }
 
@@ -949,6 +1003,7 @@ function bindControls() {
 
   const pointer = new T.Vector2();
   const ray = new T.Raycaster();
+  ray.layers.enable(1);
   let down;
   renderer.domElement.onpointerdown = event => { down = [event.clientX, event.clientY]; };
   renderer.domElement.onpointerup = event => {
@@ -973,11 +1028,13 @@ function bindControls() {
 
 function updateExhaustFans(now) {
   if (!visibility.shell || visibility.isolated || now - lastFanFrame < FAN_FRAME_INTERVAL_MS) return;
-  camera.updateMatrixWorld();
-  fanFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   const fanTime = (demoMode ? time : liveSeconds) * 1000;
   const angle = (fanTime % FAN_TURN_MS) / FAN_TURN_MS * Math.PI * 2;
+  if (angle === lastFanAngle && !dirty) return;
+  lastFanAngle = angle;
   lastFanFrame = now;
+  camera.updateMatrixWorld();
+  fanFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const { bounds, rotors } of exhaustFans) {
     if (!fanFrustum.intersectsSphere(bounds)) continue;
     for (const { part, initialRotation } of rotors) {
@@ -1023,10 +1080,10 @@ function frame(now) {
 
 async function init() {
   renderer = new T.WebGLRenderer({ antialias: true, alpha: overviewPreview });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  // embed overview keeps the plain canvas path; the standalone page can use ?fx=0 / ?ao=0 / ?bloom=0 / ?shadows=0
+  // The overview preview always uses the direct renderer.
   fxOptions = overviewPreview ? { composer: false, shadows: false, ao: false, bloom: false } : readRenderOptions();
   $('viewport').append(renderer.domElement);
   controls = new OrbitControls(camera, renderer.domElement);
@@ -1070,16 +1127,19 @@ async function init() {
   if (!workpiece) throw new Error('模型缺少工件全流程动画');
   processDuration = Math.round((workpiece.duration - FIRST_FRAME) * 24) / 24;
 
+  installDeliveredRoof(T, asset.scene, hallAsset.scene);
   prepareProduction(asset, hallAsset);
   production = asset.scene;
   prepareHallVisibility(production);
   fitMachiningArm(asset);
+  fitCncTableSupport(T, production);
   fitInspectionStation(T, production);
   hall = hallAsset.scene;
   if (slogansAsset) hall.add(slogansAsset.scene);   // wall slogans ride along with the hall root (scale + fit map)
   prepareSchemeBHall(T, hall);
-  exhaustFans = prepareExhaustFans(T, hall, rearWallAsset.scene.getObjectByName('hall_back').geometry);
+  exhaustFans = prepareExhaustFans(T, hall, rearWallAsset.scene.getObjectByName('hall_back').geometry, { omitMiddleRearFan: true });
   fitReviewedProductionHall(T, hall);
+  mountHallSafetySigns(T, hall, slogansAsset?.scene);
   prepareHallVisibility(hall);
   // Fan bounds are cached by prepareExhaustFans before the reviewed wall moves.
   for (const fan of exhaustFans) fan.bounds.center.copy(fan.rotors[0].part.getWorldPosition(new T.Vector3()));
@@ -1088,6 +1148,7 @@ async function init() {
     markShadows(production, true, true);
     markShadows(hall, false, true);
   }
+  batchConveyor(asset);
   registerMeshes(asset);
 
   initTwinBadges();
@@ -1105,6 +1166,8 @@ async function init() {
     return knownTargets.has(nodeName) && !bakedLogisticsTargets.has(nodeName);
   }));
   restoreCncMotion(T, production, productionClips);
+  fitChuckHandoff(T, productionClips);
+  seatCncWorkpiece(T, production, productionClips);
   retimePickupStopper(productionClips);
   auxiliaryDuration = Math.round((Math.max(...productionClips.map(clip => clip.duration)) - FIRST_FRAME) * 24) / 24;
   const [mainClips, auxiliaryClips] = [[], []];
@@ -1185,7 +1248,9 @@ async function init() {
     geometries.forEach(geometry => geometry.dispose());
     materials.forEach(material => material.dispose());
     textures.forEach(texture => texture.dispose());
+    for (const batch of conveyorBatches) batch.dispose();
     environmentTarget.dispose();
+    renderFX?.dispose();
     renderer.dispose();
   }, { once: true });
 }

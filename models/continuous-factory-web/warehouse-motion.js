@@ -208,7 +208,7 @@ function prepareTrayMagazine(T, magazine, datum) {
   return { magazine, transferTrack, update };
 }
 
-export function createWarehouse(T, { robotAsset, racks: rackModel, magazine, part, trayPieces, layout }) {
+export function createWarehouse(T, { robotAsset, racks: rackModel, magazine, part, trayPieces, outfeedRim, layout }) {
   const { floorY, doorZ } = layout;
   const group = new T.Group();
   const robot = new T.Group();
@@ -286,6 +286,39 @@ export function createWarehouse(T, { robotAsset, racks: rackModel, magazine, par
 
   const { bottom, parts } = initializeHandoff();
   const supply = prepareTrayMagazine(T, magazine, datum);
+  const crossSlide = new T.Group();
+  crossSlide.name = '出料托盘横向滑台';
+  dock.add(crossSlide);
+  const carriage = new T.Group();
+  carriage.name = '出料托盘定位台';
+  dock.add(carriage);
+  const support = new T.Box3();
+  for (const rim of outfeedRim.filter(part => /^STAND_Rim/.test(part.name))) support.expandByObject(rim, true);
+  if (!support.isEmpty()) {
+    const material = outfeedRim.find(part => /^STAND_Rim/.test(part.name)).material;
+    const steel = Array.isArray(material) ? material[0] : material;
+    const center = support.getCenter(new T.Vector3());
+    center.y = support.max.y;
+    carriage.position.copy(center);
+    carriage.updateWorldMatrix(true, false);
+    for (const rim of outfeedRim) carriage.attach(rim);
+    const size = support.getSize(new T.Vector3());
+    // The pallet indexes by one pocket in X or Z. The slide carries the
+    // original rim over the stationary guides at every loading position.
+    carriage.position.y = bottom - .001;
+    const slideSteel = new T.MeshStandardMaterial({ color: '#535e62', metalness: .55, roughness: .48 });
+    for (const z of [-.22, .22]) {
+      addBlock(T, dock, '出料托架横向导轨', [size.x + 2 * PITCH, .026, .042],
+        [center.x, bottom - .105, center.z + z], slideSteel);
+      addBlock(T, crossSlide, '横向滑块', [.44, .026, .07],
+        [0, bottom - .079, center.z + z], steel);
+    }
+    for (const x of [-.18, .18]) {
+      addBlock(T, crossSlide, '出料托架纵向导轨', [.041, .034, .52 + 2 * PITCH],
+        [x, bottom - .052, center.z], slideSteel);
+      addBlock(T, carriage, '纵向滑块', [.067, .022, .51], [x, -.026, 0], steel);
+    }
+  }
   magazine.position.y = floorY;
   dock.add(magazine);
   const parkedLift = .82;
@@ -393,7 +426,12 @@ export function createWarehouse(T, { robotAsset, racks: rackModel, magazine, par
     const [cx,cz]=CELLS[piece];
     const [px,pz]=CELLS[(piece+BATCH_SIZE-1)%BATCH_SIZE];
     const slide = ease(T.MathUtils.clamp(elapsed / 2.1, 0, 1));
-    tray.position.set(datum.x-T.MathUtils.lerp(px,cx,slide)*PITCH,bottom,datum.z-T.MathUtils.lerp(pz,cz,slide)*PITCH);
+    const xOffset = T.MathUtils.lerp(px, cx, slide) * PITCH;
+    const zOffset = T.MathUtils.lerp(pz, cz, slide) * PITCH;
+    tray.position.set(datum.x - xOffset, bottom, datum.z - zOffset);
+    crossSlide.position.x = tray.position.x;
+    carriage.position.x = tray.position.x;
+    carriage.position.z = tray.position.z;
     tray.rotation.y=0;
     if(inFlight){
       const reach=REACH+travel+COUPLER;
