@@ -18,6 +18,7 @@ GLB 内嵌贴图，使用米制、Y 轴向上。模型包含 69 条动画、90 �
 | --- | --- |
 | [continuous-factory-web](continuous-factory-web/README.md) | 网页场景、运行资源、厂房可编辑工程及仓储机器人的 STEP/DXF |
 | [continuous-factory-handoff](continuous-factory-handoff/00_交接说明.md) | 建模基线分卷、设备 CAD 与厂房 DWG、工艺和来源校验 |
+| [cad](cad/README.md) | 机器图纸与 CAD 源文件（滚筒输送线、数控机床、六轴机械手、立式铣削中心 BT40、机器人抓手；来源与许可见 README） |
 | [scripts](scripts/) | 当前模型烘焙、GLB 导出、动画提取、CAD 生成和校验 |
 | [docs](docs/) | 建模交接原件、设备维护记录和各阶段验收依据 |
 | [textures](textures/) | Blender 工程使用的墙面及地面贴图 |
