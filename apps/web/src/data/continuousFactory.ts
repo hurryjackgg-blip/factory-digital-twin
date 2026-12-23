@@ -103,9 +103,19 @@ export function logisticsRuntime(conveyor: { timestamp?: string; metrics?: Recor
 
 export type LogisticsReading = { phase: string; metrics: { label: string; value: string }[] }
 
+export type LogisticsState = ReturnType<typeof warehouseState>
+
+export function logisticsState(runtime?: number): LogisticsState | undefined {
+  return runtime !== undefined && Number.isFinite(runtime) && runtime >= 0 ? warehouseState(runtime) : undefined
+}
+
 export function logisticsReadings(runtime?: number): Record<string, LogisticsReading> {
-  if (runtime === undefined || !Number.isFinite(runtime) || runtime < 0) return {}
-  const state = warehouseState(runtime)
+  const state = logisticsState(runtime)
+  return state ? logisticsReadingsFromState(state) : {}
+}
+
+export function logisticsReadingsFromState(state?: LogisticsState): Record<string, LogisticsReading> {
+  if (!state) return {}
   return {
     TRAY_OUT_001: { phase: state.transfer < 5 ? '托盘集料' : '满盘已取走', metrics: [
       { label: '出料盘', value: state.filling + ' / ' + BATCH_SIZE + ' 件' },

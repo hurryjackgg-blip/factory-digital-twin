@@ -26,6 +26,9 @@ const CELLS = [[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[0,0]];
 const SLOT_HEIGHTS = [.53, .85, 1.17, 1.49];
 
 const bays = RACK_ROWS.flatMap(row => RACK_X.map(x => ({ ...row, x })));
+export const OUTFEED_CELL_ORDER = CELLS;
+export const WAREHOUSE_BAYS_PER_ROW = RACK_X.length;
+export const WAREHOUSE_LEVEL_COUNT = SLOT_HEIGHTS.length;
 export const WAREHOUSE_CAPACITY = bays.length * SLOT_HEIGHTS.length;
 const ease = x => x * x * (3 - 2 * x);
 

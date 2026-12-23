@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>安全 PLC · 实时处置中心</title>
+  <script>
+    if (new URLSearchParams(location.search).get('embed') === '1') {
+      document.documentElement.classList.add('embedded-drill');
+    }
+  </script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>

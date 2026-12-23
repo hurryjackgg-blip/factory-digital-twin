@@ -1,3 +1,50 @@
+function closeRoofJunction(T, root) {
+  const workshop = root.getObjectByName('hall_roof');
+  const warehouse = root.getObjectByName('office_roof');
+  const warehouseWall = root.getObjectByName('office_block');
+  if (!workshop || !warehouse || !warehouseWall || !root.getObjectByName('S43_roof_ribs_front')) return;
+
+  const bounds = object => new T.Box3().setFromObject(object, true);
+  const pitched = bounds(workshop);
+  const flat = bounds(warehouse);
+  const wall = bounds(warehouseWall);
+  const jointX = flat.min.x;
+  const ridgeZ = (pitched.min.z + pitched.max.z) / 2;
+  const top = flat.min.y + .02;
+  const ray = new T.Raycaster(new T.Vector3(pitched.max.x - .07, Math.max(pitched.max.y, flat.max.y) + 1, 0),
+    new T.Vector3(0, -1, 0));
+  const roofY = z => {
+    ray.ray.origin.z = z;
+    return ray.intersectObject(workshop, true)[0]?.point.y;
+  };
+  const ridgeY = roofY(ridgeZ);
+  if (ridgeY === undefined || ridgeY <= top) return;
+
+  const x = jointX + .02;
+  const material = Array.isArray(warehouse.material) ? warehouse.material[0] : warehouse.material;
+  for (const [side, edgeZ] of [['rear', wall.min.z], ['front', wall.max.z]]) {
+    const edgeY = roofY(edgeZ);
+    if (edgeY === undefined || edgeY >= flat.min.y) continue;
+    // Fit a metal closure under the flat roof and just inside the pitched
+    // sheet. Both overlaps keep the joint closed at grazing camera angles.
+    const inset = .04;
+    const tipZ = edgeZ + (ridgeZ - edgeZ) * (top + inset - edgeY) / (ridgeY - edgeY);
+    const profile = new T.Shape();
+    profile.moveTo(edgeZ, edgeY - inset);
+    profile.lineTo(tipZ, top);
+    profile.lineTo(edgeZ, top);
+    profile.closePath();
+    const closure = new T.Mesh(new T.ExtrudeGeometry(profile, { depth: .055, bevelEnabled: false }), material);
+    closure.name = 'roof_junction_closure_' + side;
+    closure.userData.Hall_Layer = 'roof';
+    closure.rotation.y = -Math.PI / 2;
+    closure.position.x = x;
+    closure.updateMatrix();
+    closure.applyMatrix4(root.matrixWorld.clone().invert());
+    root.add(closure);
+  }
+}
+
 // Fit the building envelope to the full production line without scaling machines
 // or distorting the fans, their circular wall openings, and fire fixtures.
 function fitFullProductionHall(T, root) {
@@ -70,6 +117,8 @@ function fitFullProductionHall(T, root) {
       object.updateMatrixWorld(true);
     }
   }
+  root.updateMatrixWorld(true);
+  closeRoofJunction(T, root);
   root.updateMatrixWorld(true);
   const result={outer:{left:-halfLength,right:halfLength,rear,front},
     inner:{left:-halfLength+.204,right:halfLength-.204,rear:rear+.21,front:front-.21},

@@ -808,3 +808,56 @@ html, body { overflow: auto; }
   .evidence-track { min-height: 190px; }
   .evidence-footer { height: 130px; }
 }
+
+/* Inline drills use the workspace header and fit the content column. */
+.embedded-drill body { background: #0a1522; }
+.embedded-drill .app-shell { min-width: 0; min-height: 0; padding: 14px; background: none; }
+.embedded-drill .topbar { display: none; }
+.embedded-drill .dashboard-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: none;
+  grid-template-areas: "policy policy" "incident incident" "controller reset" "evidence evidence";
+  align-items: stretch;
+  gap: 14px;
+  margin: 0;
+}
+.embedded-drill .dashboard-grid > .card { height: auto; min-height: 0; padding: 16px; }
+.embedded-drill .controller-card { grid-area: controller; }
+.embedded-drill .incident-card { grid-area: incident; }
+.embedded-drill .reset-card { grid-area: reset; }
+.embedded-drill .policy-card { grid-area: policy; }
+.embedded-drill .evidence-card { grid-area: evidence; }
+.embedded-drill .policy-list { height: auto; }
+.embedded-drill .incident-summary, .embedded-drill .action-grid,
+.embedded-drill .evidence-footer, .embedded-drill .incident-outcome { height: auto; }
+.embedded-drill .action-grid { grid-template-rows: none; }
+.embedded-drill .incident-outcome { min-height: 56px; flex-wrap: wrap; padding-block: 9px; }
+.embedded-drill .incident-outcome__note { white-space: normal; }
+.embedded-drill .incident-outcome__signals { flex-wrap: wrap; }
+.embedded-drill .condition-copy span, .embedded-drill .summary-cell strong,
+.embedded-drill .summary-cell small { white-space: normal; overflow-wrap: anywhere; }
+.embedded-drill .audit-drawer { width: min(500px, 100%); }
+.embedded-drill .card-footnote { height: auto; min-height: 42px; margin-inline: -16px; flex-wrap: wrap; }
+@media (max-width: 780px) {
+  .embedded-drill .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "policy" "incident" "reset" "controller" "evidence";
+  }
+  .embedded-drill .action-grid, .embedded-drill .incident-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .embedded-drill .evidence-track { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 12px; }
+  .embedded-drill .evidence-track::before { display: none; }
+}
+@media (max-width: 520px) {
+  .embedded-drill .app-shell, .embedded-drill .dashboard-grid > .card { padding: 10px; }
+  .embedded-drill .incident-head, .embedded-drill .incident-meta,
+  .embedded-drill .action-head, .embedded-drill .action-legend { flex-wrap: wrap; }
+  .embedded-drill .action-head { height: auto; padding-block: 10px; gap: 6px; }
+  .embedded-drill .action-grid, .embedded-drill .evidence-footer { grid-template-columns: minmax(0, 1fr); }
+  .embedded-drill .policy-table-head { display: none; }
+  .embedded-drill .policy-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .embedded-drill .policy-actions { grid-row: 2; grid-column: 1 / -1; padding: 0; }
+  .embedded-drill .policy-timing { grid-row: 1; grid-column: 2; }
+  .embedded-drill .device-identity, .embedded-drill .controller-card .card-head { flex-wrap: wrap; height: auto; }
+  .embedded-drill .phase-wrap { padding-inline: 4px; }
+  .embedded-drill .card-footnote { margin-inline: -10px; }
+}

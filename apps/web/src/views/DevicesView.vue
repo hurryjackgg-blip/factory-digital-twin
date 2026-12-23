@@ -3,9 +3,10 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { Activity, RefreshCw, Search, SlidersHorizontal, TrendingDown, TrendingUp } from '@lucide/vue'
 import EChart from '../components/EChart.vue'
+import LogisticsVisual from '../components/LogisticsVisual.vue'
 import { api } from '../services/api'
 import { isDynamicMetric, lines, metricName, metricUnit, statusLabel, useFactoryStore, type DeviceView } from '../stores/factory'
-import { FACTORY_MODEL_DEVICES, FACTORY_MODEL_VERSION, LOGISTICS_MODEL_CODES, hasModelTelemetry, logisticsReadings, logisticsRuntime } from '../data/continuousFactory'
+import { FACTORY_MODEL_DEVICES, FACTORY_MODEL_VERSION, LOGISTICS_MODEL_CODES, hasModelTelemetry, logisticsReadingsFromState, logisticsRuntime, logisticsState } from '../data/continuousFactory'
 
 type HistoryRow = { id: number; deviceCode: string; status: string; payload: string; collectedAt: string }
 type HistoryPoint = { timestamp: string; status: string; metrics: Record<string, any> }
@@ -45,8 +46,9 @@ const filtered = computed(() => rows.value.filter(row =>
 ))
 const selectedRow = computed(() => rows.value.find(row => row.code === selectedCode.value))
 const selectedDevice = computed(() => selectedRow.value?.live)
-const logistics = computed(() => logisticsReadings(store.connected
+const currentLogistics = computed(() => logisticsState(store.connected
   ? logisticsRuntime(devicesByCode.value.get('CONVEYOR_001'), store.lineStatus(store.selectedLine)) : undefined))
+const logistics = computed(() => logisticsReadingsFromState(currentLogistics.value))
 const selectedLogistics = computed(() => logistics.value[selectedCode.value])
 const selectedSource = computed(() => selectedRow.value?.source || '')
 const pageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageSize.value)))
@@ -296,7 +298,7 @@ watch(chartableKeys, keys => {
       </nav>
     </section>
 
-    <section v-if="selectedRow" ref="historyPanel" class="panel history-panel" aria-label="选中设备历史趋势">
+    <section v-if="selectedRow" ref="historyPanel" class="panel history-panel" :class="{ 'logistics-panel': LOGISTICS_MODEL_CODES.has(selectedCode) }" :aria-label="selectedSource ? '选中设备历史趋势' : '选中设备详情'">
       <header class="history-head">
         <div>
           <h2>{{ selectedRow.name }} · {{ selectedSource ? '趋势对比' : '设备详情' }}</h2>
@@ -312,12 +314,7 @@ watch(chartableKeys, keys => {
           </template>
         </div>
       </header>
-      <div v-if="LOGISTICS_MODEL_CODES.has(selectedCode)" class="logistics-readings">
-        <p>产线仿真 · {{ selectedLogistics?.phase || '等待产线数据' }}</p>
-        <dl v-if="selectedLogistics">
-          <div v-for="metric in selectedLogistics.metrics" :key="metric.label"><dt>{{ metric.label }}</dt><dd>{{ metric.value }}</dd></div>
-        </dl>
-      </div>
+      <LogisticsVisual v-if="LOGISTICS_MODEL_CODES.has(selectedCode)" :code="selectedCode" :reading="selectedLogistics" :state="currentLogistics" />
       <div v-else-if="!selectedSource" class="empty chart-empty">该设备有三维模型，暂无独立遥测数据。</div>
       <template v-else>
         <div class="metric-tabs">
@@ -356,12 +353,9 @@ watch(chartableKeys, keys => {
   .devices-page .data-table td{height:60px}
   .devices-page .history-panel{display:flex;flex-direction:column;min-width:0}
   .devices-page .history-body{flex:1}
+  .devices-page .logistics-panel{align-self:start}
   /* Override EChart's default inline height only for this desktop trend panel. */
   .devices-page .trend-chart :deep(.chart){height:clamp(260px,30vh,320px)!important}
   .devices-page .chart-empty{min-height:clamp(260px,30vh,320px)}
 }
-.logistics-readings{padding:12px 16px 16px;color:var(--muted)}
-.logistics-readings dl{display:flex;flex-wrap:wrap;gap:16px;margin:12px 0 0}
-.logistics-readings dt{font-size:11px}
-.logistics-readings dd{margin:4px 0 0;color:var(--text,#e3ecff);font-weight:600}
 </style>

@@ -67,13 +67,13 @@ python -m venv .venv
 
 ## 系统页面
 
-- 生产总览：实时产量、OEE、合格率、产线状态和生产事件。
-- 生产线控制台：查看设备工序联动，下发启动、停止、故障和复位命令。
-- 设备实时数据：设备台账、实时参数、趋势、搜索和筛选。
-- 三维数字孪生：v46 产线、工件动画、视觉检测、托盘补料、AMR 入库与实时联动。
-- 告警中心：设备故障自动告警、统计和确认处理。
-- 安全联锁：查看 PLC 状态、联锁策略和演练流程。
-- 统计分析：实测分钟产出折线、质量、设备综合效率和 CSV 导出。
+- **生产总览**：查看实时产量、设备综合效率（OEE）、合格率、产线状态和生产事件，可进入三维工作台。
+- **生产线控制台**：查看工序和设备的联动状态，下发启动、停止、故障和复位命令，查看指令回执。
+- **设备实时数据**：查看设备台账、实时参数和历史趋势，支持搜索和筛选。成品出料托盘、空盘升降架、成品搬运机器人和成品仓库旁显示格位、堆叠、搬运进度和库位占用。物流图示根据与三维场景共用的产线仿真时钟计算，设备遥测趋势来自后端。
+- **三维数字孪生**：v46 产线跟随系统运行状态，展示工件流转、视觉检测、托盘补料与 AMR 入库。点击「整厂」查看新版门窗、卷帘门和金属屋顶，使用「屋面」切换屋顶及两座建筑交接处的封板。
+- **告警中心**：查看设备故障告警和统计，确认待处理告警。
+- **安全联锁**：通过系统侧边栏进入，默认打开「实时联锁」。可查看安全 PLC、传感器、供电状态和联锁策略，并触发或复位模拟联锁。「处置演练」页签可独立查看场景触发、保护动作与恢复流程。
+- **统计分析**：查看分钟产出折线、质量、设备综合效率和 CSV 导出。
 
 页面统一展示「精密机电连续制造线」。后台保留 `LINE_001` 和 `LINE_002` 协议编号，供 MQTT、设备台账和模拟器使用。三维工序与遥测设备的映射见 [三维联动说明](docs/twin-live-state.md)。
 
@@ -130,20 +130,22 @@ python -m venv .venv
 工序；安全联锁动作期间禁止启动、点动和切换模式。指令与环境变量明细见
 `services/device-simulator/README.md`。
 
-## 当前目录
+## 工作目录索引
 
-```text
-apps/web                 Vue3 + Three.js 前端
-services/backend         Spring Boot + MyBatis 后端
-services/device-simulator Python 设备模拟器
-services/protocol-gateway MQTT/OPC UA/Modbus TCP 协议适配层
-catalog                  产线与设备清单（模拟器、后端、前端共享的唯一权威定义）
-database                 MySQL 表结构和种子数据
-models                   v46 网页模型、Blender/CAD 交接资料和导出脚本
-deploy                   Dockerfile、Nginx、Mosquitto 配置
-tools                    设备清单一致性校验与链路冒烟脚本
-docs                     架构、接口、部署和验收文档
-```
+| 目录 | 用途和入口 |
+| --- | --- |
+| `apps/web/` | Vue 前端。路由和业务页面在 `src/router/` 与 `src/views/`，共用组件和样式在 `src/components/` 与 `src/styles/`，前端检查脚本在 `scripts/` |
+| `services/backend/` | Spring Boot 后端。提供 REST、WebSocket、MQTT 接入和 MySQL 持久化 |
+| `services/device-simulator/`、`services/protocol-gateway/` | Python 设备模拟、控制回执，以及 MQTT、OPC UA、Modbus TCP 协议适配 |
+| `catalog/`、`database/` | 设备契约见 [设备清单](catalog/device-catalog.json)，建表和初始化分别见 [schema.sql](database/schema.sql) 与 [seed.sql](database/seed.sql) |
+| `models/gltf/`、`models/continuous-factory-web/` | v46 交付压缩包、三维运行场景、厂房装配、仓储动画和安全联锁演练页面。[网页运行资源](models/continuous-factory-web/README.md) |
+| `models/continuous-factory-handoff/`、`models/continuous-factory-web/warehouse/` | 厂房 DWG、设备 STEP/STP、建模基线与仓储 STEP/DXF。[建模交接说明](models/continuous-factory-handoff/00_交接说明.md) · [仓储 CAD](models/continuous-factory-web/warehouse/) |
+| `models/scripts/`、`models/docs/`、`models/preview/` | 模型导出和校验脚本、建模原始文档与验收图。[三维资产索引](models/README.md) |
+| `deploy/`、`docker-compose.yml` | Docker 镜像、Compose、Nginx 与 Mosquitto。[部署说明](docs/deployment.md) |
+| `tools/`、`.github/workflows/` | 设备契约校验、链路冒烟与持续集成 |
+| `docs/` | [架构与数据流](docs/architecture.md)、[接口](docs/api.md)、[协议](docs/protocols.md)、[测试验收](docs/testing.md)、[设备数据表](docs/设备数据.docx)和[第四阶段任务](docs/stage-4-tasks.md)。按日期归档的变更说明也在此处 |
+
+本地生成的 `models/continuous-factory-web/releases/`、`apps/web/dist/`、依赖缓存和 `artifacts/local-run/` 中的运行记录由 Git 忽略。重新克隆后按启动说明生成运行资源。
 
 ## 自检
 

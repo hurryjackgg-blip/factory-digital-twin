@@ -14,6 +14,18 @@ docker compose up -d --build
 - 后端 Swagger：`http://localhost:8080/swagger-ui.html`
 - MQTT：`localhost:1883`
 
+## Ubuntu 课堂部署（端口 9200）
+
+仓库的默认 Compose 配置将 Web 映射到宿主机的 80 端口。课堂虚拟机已使用 9200 时，更新代码后请沿用该实例原有的 Compose 项目名和覆盖配置。在对应项目目录中，用原 Compose 命令及其项目、配置参数执行 `up -d --build --no-deps web`，即可只重建 Web。
+
+打开 `http://虚拟机地址:9200` 并进入「三维数字孪生」。如果页面可登录但场景为空，可在虚拟机上检查模块响应：
+
+```bash
+curl -I http://localhost:9200/continuous-factory-web/twin-state.mjs
+```
+
+应返回 HTTP 200，且 `Content-Type` 为 `application/javascript`。该规则已写入 `deploy/nginx/nginx.conf`，重建 Web 镜像后生效。
+
 ## Windows 本地开发
 
 1. 启动本机 MySQL 服务。首次运行时创建数据库 `digital_twin`，为后台使用的账号授予该库权限。用 MySQL 客户端按顺序导入表结构和种子数据。已有数据库时可直接使用。

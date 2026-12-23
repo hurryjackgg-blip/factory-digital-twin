@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Flame, LockKeyhole, Power, RotateCcw, ShieldAlert, Siren, UserRound, Zap } from '@lucide/vue'
+import { ChevronDown, Cpu, Flame, ListChecks, LockKeyhole, Power, Radio, RotateCcw, ShieldAlert, ShieldCheck, Siren, UserRound, Zap } from '@lucide/vue'
 import LineSelector from '../components/LineSelector.vue'
 import { commandErrorMessage } from '../services/api'
 import { metricName, metricUnit, statusLabel, useFactoryStore } from '../stores/factory'
@@ -24,7 +24,33 @@ const plcGroups = computed(() => {
 const event = computed(() => String(controller.value?.metrics?.safetyEvent || 'NONE'))
 const mode = computed(() => String(controller.value?.metrics?.mode || 'AUTO'))
 const ack = computed(() => store.lastCommandAck(store.selectedLine))
-const role = computed(() => ({ ADMIN:'系统管理员', MAINTAINER:'维护工程师', OPERATOR:'生产操作员' } as Record<string,string>)[localStorage.getItem('dt_role') || 'ADMIN'] || '访客')
+const accountRole = localStorage.getItem('dt_role')
+const role = ({ ADMIN: '系统管理员', MAINTAINER: '维护工程师', OPERATOR: '生产操作员' } as Record<string, string>)[accountRole || ''] || '访客'
+const canManageSafety = accountRole === 'ADMIN' || accountRole === 'MAINTAINER'
+const hasTelemetry = computed(() => store.connected && !!controller.value && controller.value.status !== 'OFFLINE')
+const interlocked = computed(() => controller.value?.metrics?.interlockActive === true)
+const selectedSensorType = ref('')
+const selectedSensor = computed(() => sensors.value.find(device => device.deviceType === selectedSensorType.value)
+  || sensors.value.find(device => device.status === 'ALARM') || sensors.value[0])
+const sensorStatus = (status: string) => !store.connected ? '离线' : status === 'RUNNING' ? '正常' : statusLabel(status)
+const mainPowerLabel = computed(() => {
+  const value = controller.value?.metrics?.mainPower
+  return !hasTelemetry.value || typeof value !== 'boolean' ? '未确认' : value ? '已接通' : '已切断'
+})
+const resetLabel = computed(() => {
+  const value = controller.value?.metrics?.manualResetRequired
+  return !hasTelemetry.value || typeof value !== 'boolean' ? '未确认' : value ? '待人工复位' : '无需复位'
+})
+const view = ref<'live' | 'drill'>('live')
+const modes = [{ code: 'AUTO', label: '自动' }, { code: 'MANUAL', label: '手动' }, { code: 'MAINTENANCE', label: '检修' }]
+const safetyActions = [
+  { code: 'FOREIGN_OBJECT', label: '模拟异物', icon: ShieldAlert, danger: true },
+  { code: 'HUMAN_INTRUSION', label: '模拟光栅', icon: UserRound, danger: true },
+  { code: 'FIRE', label: '模拟火灾', icon: Siren, danger: true },
+  { code: 'POWER_LOSS', label: '模拟失电', icon: Power },
+  { code: 'VOLTAGE_SAG', label: '模拟电压骤降', icon: Zap },
+  { code: 'LEAKAGE', label: '模拟漏电', icon: Zap },
+]
 const modeDetail = computed(() => ({
   AUTO: { title:'自动模式', speed:'100% 工艺速度', operation:'全线联动生产', interlock:'工艺联锁 + 人身安全保护', note:'启动后各工序按节拍自动运行，单点故障将停止整线。' },
   MANUAL: { title:'手动模式', speed:'最高 8% 低速点动', operation:'只能点动当前工艺允许的下一工序', interlock:'工艺顺序联锁 + 人身安全保护全部有效', note:'整线不能自动启动；必须按托盘上料→滚筒输送→铣削加工→机械臂取放→视觉复核顺序逐段确认，不能跳过或反向点动。' },
@@ -32,7 +58,18 @@ const modeDetail = computed(() => ({
 }[mode.value] || { title:mode.value, speed:'--', operation:'--', interlock:'--', note:'' }))
 const eventLabel: Record<string,string> = { NONE:'安全系统正常', FOREIGN_OBJECT:'异物侵入', HUMAN_INTRUSION:'人员进入危险区', FIRE:'火灾联锁', POWER_LOSS:'市电失电', VOLTAGE_SAG:'电压骤降', LEAKAGE:'漏电保护' }
 const sensorLabel: Record<string,string> = { PHOTOELECTRIC:'异物光电', PRESSURE:'皮带压力', METAL_DETECTOR:'金属探测', LIGHT_CURTAIN:'安全光栅', SMOKE:'烟感', HEAT:'温感', GAS:'可燃气体', POWER_MONITOR:'供电质量', LEAKAGE:'漏电保护', SAFETY_PLC:'安全PLC' }
-async function command(name:string){ pending.value=name; feedback.value='正在下发安全控制指令'; try { await store.command(store.selectedLine, name); feedback.value = name==='SAFETY_RESET'?'安全联锁已复位，等待人工启动':'控制指令已发送' } catch (error) { feedback.value=commandErrorMessage(error, '安全指令发送失败，请检查安全联锁状态') } finally { pending.value='' } }
+async function command(name: string) {
+  pending.value = name
+  feedback.value = '正在下发安全控制指令'
+  try {
+    await store.command(store.selectedLine, name)
+    feedback.value = '指令已发送，请查看设备回执和最新状态。'
+  } catch (error) {
+    feedback.value = commandErrorMessage(error, '安全指令发送失败，请检查安全联锁状态')
+  } finally {
+    pending.value = ''
+  }
+}
 const enumLabels: Record<string,string> = { AUTO:'自动模式', MANUAL:'手动模式', MAINTENANCE:'检修模式', NONE:'无异常', P1:'P1·最高', P2:'P2·高', P3:'P3·中', P4:'P4·低', 'Type 4':'4级安全光栅' }
 const readable = (value:any, key:string, type:string) => {
   if (value == null || value === '') return '—'
@@ -41,14 +78,323 @@ const readable = (value:any, key:string, type:string) => {
   return enumLabels[String(value)] || `${value}${metricUnit(key,type) ? ` ${metricUnit(key,type)}` : ''}`
 }
 </script>
-<template><div class="safety-console-overlay"><iframe class="safety-console-frame" src="/gltf/safety-console/index.html" title="安全 PLC 实时处置中心"></iframe><RouterLink class="safety-console-back" to="/overview">返回系统总览</RouterLink></div><div class="page"><div class="page-head"><div><h1>安全联锁中心</h1><p>异物、人身、火灾、供电和漏电保护的统一监控与处置</p></div><div class="page-head-actions"><a class="btn safety-console-link" href="/gltf/safety-console/index.html" target="_blank" rel="noopener"><ShieldAlert/> 打开安全处置大屏</a><LineSelector/></div></div><section class="safety-banner panel" :class="{danger:event!=='NONE'}"><div><span class="eyebrow">安全 PLC（SAFETY PLC）· {{ store.currentLine.displayCode }}</span><h2><ShieldAlert/> {{ eventLabel[event] || event }}</h2><p>{{ controller?.metrics?.cause || '等待安全 PLC 遥测' }}</p></div><div class="banner-state"><span :class="['status',controller?.status]">{{ statusLabel(controller?.status) }}</span><b>{{ controller?.metrics?.interlockActive?'联锁已动作':'联锁待命' }}</b></div></section><section class="safety-sensors" aria-labelledby="sensors-title"><div class="sensors-heading"><div><span class="eyebrow">FIELD SAFETY SENSORS</span><h2 id="sensors-title">现场安全监测</h2></div><span>{{ sensors.length }} 类传感设备</span></div><div class="safety-grid"><article v-for="device in sensors" :key="device.deviceCode" class="panel sensor-card"><header><span class="sensor-icon"><Flame v-if="['SMOKE','HEAT','GAS'].includes(device.deviceType)"/><Zap v-else-if="device.deviceType==='POWER_MONITOR'"/><LockKeyhole v-else-if="device.deviceType==='LIGHT_CURTAIN'||device.deviceType==='LEAKAGE'"/><ShieldAlert v-else/></span><div><b>{{ sensorLabel[device.deviceType] || device.deviceName }}</b><small>{{ device.deviceCode }}</small></div><span :class="['status',device.status]">{{ statusLabel(device.status) }}</span></header><div class="sensor-metrics"><div v-for="(value,key) in device.metrics" :key="key"><span>{{ metricName(String(key)) }}</span><b>{{ readable(value,key,device.deviceType) }}</b></div></div></article><div v-if="!sensors.length" class="panel empty sensor-empty"><span><b>等待传感设备接入</b>收到遥测后展示实时参数</span></div></div></section><section class="panel plc-panel" aria-labelledby="plc-title">
-  <div class="panel-head"><div><span class="eyebrow">SAFETY CONTROLLER</span><h2 id="plc-title">安全 PLC · 运行详情</h2></div><div class="plc-identity"><span class="mono">{{ controller?.deviceCode || '等待控制器接入' }}</span><span :class="['status',controller?.status]">{{ statusLabel(controller?.status) }}</span></div></div>
-  <div v-if="controller" class="plc-groups"><article v-for="group in plcGroups" :key="group.title" class="plc-group"><header><h3>{{ group.title }}</h3><p>{{ group.description }}</p></header><dl><div v-for="([key,value]) in group.entries" :key="key" :class="{'long-value':['cause','processGate','lastCommandReason'].includes(key)}"><dt>{{ metricName(key) }}</dt><dd>{{ readable(value,key,'SAFETY_PLC') }}</dd></div></dl><p v-if="!group.entries.length" class="plc-waiting">等待该组参数上报</p></article></div>
-  <div v-else class="empty"><span><b>等待安全 PLC 遥测</b>接入后按运行、保护和工艺分组展示</span></div>
-</section><section class="split safety-bottom"><div class="panel"><div class="panel-head"><h2>安全动作与运行模式</h2><span>角色：{{ role }}</span></div><div class="safety-actions"><div class="mode-row"><b>运行模式</b><button :class="['btn',{selected:mode==='AUTO'}]" :disabled="!!pending" @click="command('MODE_AUTO')">自动</button><button :class="['btn',{selected:mode==='MANUAL'}]" :disabled="!!pending" @click="command('MODE_MANUAL')">手动</button><button :class="['btn',{selected:mode==='MAINTENANCE'}]" :disabled="!!pending" @click="command('MODE_MAINTENANCE')">检修</button></div><div class="mode-detail"><b>{{ modeDetail.title }} · {{ modeDetail.speed }}</b><dl><div><dt>操作方式</dt><dd>{{ modeDetail.operation }}</dd></div><div><dt>联锁范围</dt><dd>{{ modeDetail.interlock }}</dd></div></dl><p>{{ modeDetail.note }}</p></div><div class="action-row"><button class="btn danger" :disabled="!!pending" @click="command('FOREIGN_OBJECT')"><ShieldAlert/>模拟异物</button><button class="btn danger" :disabled="!!pending" @click="command('HUMAN_INTRUSION')"><UserRound/>模拟光栅</button><button class="btn danger" :disabled="!!pending" @click="command('FIRE')"><Siren/>模拟火灾</button><button class="btn" :disabled="!!pending" @click="command('POWER_LOSS')"><Power/>模拟失电</button><button class="btn" :disabled="!!pending" @click="command('VOLTAGE_SAG')"><Zap/>模拟电压骤降</button><button class="btn" :disabled="!!pending" @click="command('LEAKAGE')"><Zap/>模拟漏电</button><button class="btn primary" :disabled="!!pending||event==='NONE'" @click="command('SAFETY_RESET')"><RotateCcw/>人工复位</button></div><p class="feedback">{{ feedback || '安全联锁优先于普通生产命令，任何异常均需要人工确认后复位' }}<b v-if="ack">最近指令 {{ ack.command }}：{{ ack.accepted ? '已执行' : '被拒绝' }} · {{ ack.reason }}</b></p></div></div><div class="panel response-card"><div class="panel-head"><h2>处置策略</h2><span>安全优先级</span></div><ol><li><b>P1 人身/火灾/漏电</b><span>立即急停 · 切断主电源 · 声光报警 · 人工复位</span></li><li><b>P2 异物/供电异常</b><span>停机 · 保存状态 · UPS/排障 · 禁止自动重启</span></li><li><b>P3/P4 设备告警</b><span>按工艺降级运行，通知操作员或维护工程师</span></li></ol></div></section></div></template>
-<style scoped>.safety-banner{padding:23px 24px;display:flex;justify-content:space-between;align-items:center;border-left:3px solid var(--green);background:linear-gradient(100deg,rgba(56,214,159,.08),#0d1a28 45%)}.safety-banner.danger{border-left-color:var(--red);background:linear-gradient(100deg,rgba(255,102,119,.12),#0d1a28 48%)}.safety-banner h2{display:flex;align-items:center;gap:9px;font-size:21px;margin:7px 0;color:#edf7fb}.safety-banner h2 svg{width:21px;color:var(--green)}.safety-banner.danger h2 svg{color:var(--red)}.safety-banner p{font-size:11px;color:var(--muted);margin:0}.banner-state{text-align:right}.banner-state b,.banner-state span{display:block;margin-bottom:8px}.banner-state b{font-size:12px;color:#bcd2df}.safety-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:13px;margin-top:16px}.sensor-card{padding:15px;background:linear-gradient(145deg,#112135,#0b1724)}.sensor-card header{display:flex;align-items:center;gap:9px}.sensor-card header>.status{margin-left:auto;font-size:8px;padding:3px 5px}.sensor-icon{width:34px;height:34px;display:grid;place-items:center;background:rgba(39,215,199,.07);border:1px solid rgba(39,215,199,.2);color:var(--teal);border-radius:2px}.sensor-icon svg{width:17px}.sensor-card b,.sensor-card small{display:block}.sensor-card b{font-size:11px;color:#d7e7f0}.sensor-card small{font:8px Consolas;color:var(--muted);margin-top:5px}.sensor-metrics{margin-top:14px}.sensor-metrics div{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #1b2e40}.sensor-metrics span{font-size:9px;color:var(--muted)}.sensor-metrics b{font-size:10px;color:#c3d9e5}.safety-bottom{margin-top:16px}.safety-actions{padding:19px}.mode-row,.action-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mode-row{padding-bottom:16px;border-bottom:1px solid var(--line)}.mode-row>b{font-size:11px;margin-right:8px}.action-row{padding-top:16px}.feedback{font-size:10px;color:#7897ab;background:#091522;border:1px solid #1b3145;padding:11px;margin:16px 0 0}.response-card ol{margin:0;padding:16px 29px}.response-card li{padding:13px 0;border-bottom:1px solid #1a2e40}.response-card li::marker{color:var(--teal);font-family:Consolas}.response-card b,.response-card span{display:block}.response-card b{font-size:11px;color:#d1e2ec}.response-card span{font-size:10px;color:var(--muted);margin-top:5px;line-height:1.5}.mode-row .selected{border-color:var(--teal);color:var(--teal);background:rgba(39,215,199,.1)}.mode-detail{padding:14px;background:#0a1724;border-left:2px solid var(--teal)}.mode-detail>b{font-size:12px;color:#d7e8f1}.mode-detail dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.mode-detail dl div{padding-top:8px;border-top:1px solid #20364a}.mode-detail dt{font-size:9px;color:var(--muted)}.mode-detail dd{font-size:10px;margin:5px 0 0;color:#a9c0cf}.mode-detail p{font-size:10px;color:var(--muted);line-height:1.6;margin:0}@media(max-width:1100px){.safety-grid{grid-template-columns:repeat(3,1fr)}}@media(max-width:680px){.safety-grid{grid-template-columns:1fr 1fr}.safety-banner{display:block}.banner-state{text-align:left;margin-top:14px}.mode-detail dl{grid-template-columns:1fr}}
-.safety-sensors{margin-top:24px}.sensors-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}.sensors-heading h2{font-size:15px;margin:0;font-weight:600}.sensors-heading>span{font-size:11px;color:var(--muted)}.safety-sensors .safety-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:14px;margin-top:0}.safety-sensors .sensor-card{min-width:0;height:auto;padding:17px 18px}.safety-sensors .sensor-card header{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center}.safety-sensors .sensor-card header>div{min-width:0}.safety-sensors .sensor-card header b{font-size:12px;line-height:1.5}.safety-sensors .sensor-card small{font-size:9px;overflow-wrap:anywhere}.safety-sensors .sensor-card .status{font-size:10px;margin-left:0;white-space:nowrap}.safety-sensors .sensor-metrics{margin-top:16px}.safety-sensors .sensor-metrics>div{gap:12px;padding:10px 0;align-items:start;flex-wrap:nowrap}.safety-sensors .sensor-metrics span{font-size:11px;line-height:1.6}.safety-sensors .sensor-metrics b{font-size:12px;text-align:right;line-height:1.6;overflow-wrap:anywhere;min-width:0}.sensor-empty{grid-column:1/-1}.plc-panel{margin-top:22px}.plc-identity{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.plc-panel .plc-identity .mono{font-size:10px}.plc-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:20px 0}.plc-group{min-width:0;padding:0 22px;border-right:1px solid var(--line)}.plc-group:last-child{border-right:0}.plc-group>header{margin-bottom:16px}.plc-group h3{font-size:13px;font-weight:600;margin:0 0 6px;color:#d7e7f0}.plc-group header p{font-size:11px;line-height:1.6;margin:0;color:var(--muted)}.plc-group dl{margin:0}.plc-group dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px;align-items:start;padding:10px 0;border-top:1px solid #23364a}.plc-group dt{font-size:11px;color:var(--muted);line-height:1.7}.plc-group dd{margin:0;text-align:right;font-size:12px;line-height:1.7;font-weight:500;color:#d1e4ee;overflow-wrap:anywhere;white-space:normal}.plc-group .long-value{grid-template-columns:1fr;gap:5px}.plc-group .long-value dd{text-align:left;color:#abc6d7}.plc-waiting{font-size:11px;color:var(--muted);padding:12px 0}.safety-bottom{align-items:start}.safety-bottom .feedback b{display:block;margin-top:7px;line-height:1.8}.safety-actions .action-row svg{width:15px;height:15px;flex-shrink:0}.safety-bottom .mode-detail dd{overflow-wrap:anywhere}.plc-group:nth-child(n+4){margin-top:22px}@media(min-width:1600px){.safety-sensors .safety-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:1100px){.safety-sensors .safety-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.plc-groups{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:24px}.plc-group:nth-child(2n){border-right:0}.plc-group:last-child{grid-column:1/-1}.plc-group:last-child dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 26px}.plc-group .long-value{grid-column:1/-1}}@media(max-width:680px){.safety-sensors .safety-grid{grid-template-columns:1fr}.plc-panel .panel-head{align-items:flex-start;flex-direction:column;padding:16px}.plc-groups{grid-template-columns:1fr;padding:0;gap:0}.plc-group{padding:20px 16px;border-right:0;border-bottom:1px solid var(--line)}.plc-group:last-child{border-bottom:0}.plc-group:last-child dl{display:block}.plc-group:nth-child(n+4){margin-top:0}.safety-sensors .sensor-card{padding:16px}.safety-sensors .sensor-card .status{font-size:10px}.sensors-heading{align-items:flex-start}.sensors-heading>span{white-space:nowrap;padding-top:4px}}
-.page-head-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.safety-console-link{text-decoration:none;color:var(--teal);border-color:rgba(39,215,199,.3);background:rgba(39,215,199,.055)}.safety-console-link svg{width:15px;height:15px}@media(max-width:680px){.page-head-actions{width:100%}}
-.safety-console-overlay{position:fixed;inset:0;z-index:100;background:#050b14}.safety-console-frame{display:block;width:100vw;height:100vh;border:0;background:#050b14}.safety-console-back{position:fixed;right:24px;bottom:20px;z-index:101;padding:8px 14px;border:1px solid rgba(39,215,199,.35);background:rgba(6,20,30,.9);color:#5fe7da;text-decoration:none;font-size:12px;border-radius:4px;backdrop-filter:blur(8px)}
-</style>
+<template>
+  <div class="page safety-page">
+    <header class="page-head safety-heading">
+      <div>
+        <h1>安全联锁</h1>
+        <p>监测安全回路、处理模拟产线的联锁事件</p>
+      </div>
+      <div class="safety-heading-tools">
+        <LineSelector />
+        <div class="segmented safety-tabs" role="group" aria-label="安全联锁视图">
+          <button type="button" :class="{ active: view === 'live' }" :aria-pressed="view === 'live'" @click="view = 'live'"><Radio />实时联锁</button>
+          <button type="button" :class="{ active: view === 'drill' }" :aria-pressed="view === 'drill'" @click="view = 'drill'"><ListChecks />处置演练</button>
+        </div>
+      </div>
+    </header>
 
+    <template v-if="view === 'live'">
+      <section class="panel safety-overview" :data-state="!hasTelemetry ? 'offline' : interlocked ? 'interlocked' : 'ready'" aria-label="安全状态总览">
+        <div class="overview-state" aria-live="polite">
+          <span class="overview-icon"><ShieldAlert v-if="!hasTelemetry || interlocked" /><ShieldCheck v-else /></span>
+          <div>
+            <p class="overview-label">安全 PLC <span v-if="controller?.deviceCode">{{ controller.deviceCode }}</span></p>
+            <h2>{{ hasTelemetry ? (eventLabel[event] || event) : '安全 PLC 遥测不可用' }}</h2>
+            <p class="overview-cause">{{ hasTelemetry ? (controller?.metrics?.cause || '安全控制器在线') : '等待安全 PLC 上报当前状态' }}</p>
+          </div>
+        </div>
+        <dl class="overview-indicators">
+          <div>
+            <dt><LockKeyhole />联锁回路</dt>
+            <dd class="interlock-reading">{{ hasTelemetry ? (interlocked ? '已锁定' : '待命') : '未确认' }}</dd>
+          </div>
+          <div>
+            <dt><Power />主电源</dt>
+            <dd>{{ mainPowerLabel }}</dd>
+          </div>
+          <div>
+            <dt><RotateCcw />人工复位</dt>
+            <dd>{{ resetLabel }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <div class="safety-workspace">
+        <section class="panel operation-panel" aria-labelledby="operation-title">
+          <div class="section-head"><h2 id="operation-title">联锁操作</h2><span class="count-label">{{ role }}</span></div>
+          <div class="operation-body">
+            <div class="operation-section">
+              <h3>运行模式</h3>
+              <div class="segmented mode-switch" role="group" aria-label="运行模式">
+                <button
+                  v-for="option in modes"
+                  :key="option.code"
+                  type="button"
+                  :class="{ active: hasTelemetry && mode === option.code }"
+                  :aria-pressed="hasTelemetry && mode === option.code"
+                  :disabled="!hasTelemetry || !!pending || interlocked || (option.code === 'MAINTENANCE' && !canManageSafety)"
+                  @click="command('MODE_' + option.code)"
+                >{{ option.label }}</button>
+              </div>
+              <p v-if="hasTelemetry" class="mode-summary">{{ modeDetail.operation }} <span>{{ modeDetail.speed }}</span></p>
+              <details v-if="hasTelemetry" class="mode-notes">
+                <summary>查看模式限制</summary>
+                <p>{{ modeDetail.interlock }}。{{ modeDetail.note }}</p>
+              </details>
+            </div>
+
+            <div class="operation-section">
+              <h3>模拟安全事件</h3>
+              <div class="event-actions">
+                <button
+                  v-for="action in safetyActions"
+                  :key="action.code"
+                  type="button"
+                  :class="['btn', { danger: action.danger }]"
+                  :disabled="!hasTelemetry || !!pending || !canManageSafety"
+                  @click="command(action.code)"
+                ><component :is="action.icon" />{{ action.label }}</button>
+              </div>
+              <p class="quiet-text">{{ canManageSafety ? '触发后会停止模拟产线并进入联锁。' : '维护工程师或管理员可以触发事件。' }}</p>
+            </div>
+
+            <div class="operation-section recovery-section">
+              <div><h3>联锁恢复</h3><p class="quiet-text">解除后，从生产线控制台重新启动。</p></div>
+              <button
+                type="button"
+                class="btn primary"
+                :disabled="!hasTelemetry || !!pending || !canManageSafety || !interlocked"
+                @click="command('SAFETY_RESET')"
+              ><RotateCcw />人工复位</button>
+            </div>
+            <div v-if="feedback || ack" class="command-feedback" aria-live="polite">
+              <p v-if="feedback">{{ feedback }}</p>
+              <b v-if="ack">{{ ack.command }} {{ ack.accepted ? '已执行' : '被拒绝' }}</b>
+              <p v-if="ack">{{ ack.reason }}</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel signal-panel" aria-labelledby="sensors-title">
+          <div class="section-head">
+            <h2 id="sensors-title">安全监测点</h2>
+            <span class="count-label">{{ sensors.length }} 个点位</span>
+          </div>
+          <div v-if="selectedSensor" class="signal-body">
+            <ul class="signal-list" aria-label="安全点位">
+              <li v-for="device in sensors" :key="device.deviceType">
+                <button
+                  type="button"
+                  class="signal-button"
+                  :aria-pressed="selectedSensor.deviceType === device.deviceType"
+                  @click="selectedSensorType = device.deviceType"
+                >
+                  <span class="signal-icon">
+                    <Flame v-if="['SMOKE', 'HEAT', 'GAS'].includes(device.deviceType)" />
+                    <Zap v-else-if="device.deviceType === 'POWER_MONITOR'" />
+                    <LockKeyhole v-else-if="device.deviceType === 'LIGHT_CURTAIN' || device.deviceType === 'LEAKAGE'" />
+                    <ShieldAlert v-else />
+                  </span>
+                  <span class="signal-name"><b>{{ sensorLabel[device.deviceType] || device.deviceName }}</b><small>{{ device.deviceCode }}</small></span>
+                  <span :class="['signal-status', store.connected ? device.status : 'OFFLINE']">{{ sensorStatus(device.status) }}</span>
+                </button>
+              </li>
+            </ul>
+            <div class="signal-details" aria-live="polite">
+              <header>
+                <h3>{{ sensorLabel[selectedSensor.deviceType] || selectedSensor.deviceName }}</h3>
+                <small>{{ !store.connected || selectedSensor.status === 'OFFLINE' ? '最近一次采样' : '当前采样' }}</small>
+              </header>
+              <dl v-if="Object.keys(selectedSensor.metrics).length" class="reading-grid">
+                <div v-for="(value, key) in selectedSensor.metrics" :key="key">
+                  <dt>{{ metricName(String(key)) }}</dt><dd>{{ readable(value, key, selectedSensor.deviceType) }}</dd>
+                </div>
+              </dl>
+              <p v-else class="quiet-text">等待该点位上报参数</p>
+            </div>
+          </div>
+          <div v-else class="empty"><span><b>等待传感设备接入</b>收到遥测后展示安全点位</span></div>
+        </section>
+
+        <div class="safety-reference">
+          <details class="panel safety-disclosure">
+            <summary><span><Cpu />安全 PLC 运行详情</span><ChevronDown /></summary>
+            <div v-if="controller" class="plc-groups">
+              <article v-for="group in plcGroups" :key="group.title" class="plc-group">
+                <h3>{{ group.title }}</h3>
+                <dl>
+                  <div v-for="([key, value]) in group.entries" :key="key">
+                    <dt>{{ metricName(key) }}</dt><dd>{{ readable(value, key, 'SAFETY_PLC') }}</dd>
+                  </div>
+                </dl>
+                <p v-if="!group.entries.length" class="quiet-text">等待该组参数上报</p>
+              </article>
+            </div>
+            <div v-else class="empty"><span>等待安全 PLC 遥测</span></div>
+          </details>
+
+          <details class="panel safety-disclosure">
+            <summary><span><ListChecks />处置策略</span><ChevronDown /></summary>
+            <dl class="strategy-list">
+              <div><dt>P1 人身、火灾、漏电</dt><dd>紧急联锁停机，并按事件执行对应的保护动作。</dd></div>
+              <div><dt>P2 异物或供电异常</dt><dd>联锁停机，供电异常时模拟保存状态及切换 UPS。</dd></div>
+              <div><dt>复位与恢复</dt><dd>排除异常后人工复位，再由操作人员重新启动。</dd></div>
+            </dl>
+          </details>
+        </div>
+
+
+      </div>
+
+    </template>
+
+    <section v-else class="panel safety-drill" aria-labelledby="drill-title">
+      <div class="section-head drill-heading">
+        <div>
+          <h2 id="drill-title">安全 PLC 处置演练</h2>
+          <p>选择预设事件，检查处置与复位条件。演练操作不会改变模拟产线状态。</p>
+        </div>
+      </div>
+      <iframe class="safety-console-frame" src="/gltf/safety-console/index.html?embed=1" title="安全 PLC 处置演练"></iframe>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.safety-page {
+  --surface-tint: color-mix(in srgb, var(--panel-raised) 58%, var(--panel));
+  --signal-tint: color-mix(in srgb, var(--teal) 8%, var(--panel));
+  --edge: color-mix(in srgb, var(--line) 86%, transparent);
+}
+.safety-page .safety-heading { margin-bottom: 20px; gap: 16px; }
+.safety-heading-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mode-switch { display: inline-flex; align-items: center; }
+.safety-tabs { display: inline-grid; grid-template-columns: repeat(2, minmax(0, 1fr)); inline-size: max-content; }
+.safety-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding-inline: 12px; white-space: nowrap; }
+.safety-tabs button:active { transform: none; }
+.safety-tabs svg { width: 15px; height: 15px; }
+
+.safety-overview {
+  --circuit: var(--green);
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: center;
+  padding: 22px 24px; gap: 22px; border-inline-start: 3px solid var(--circuit);
+  background: linear-gradient(105deg, color-mix(in srgb, var(--circuit) 9%, var(--panel)), var(--panel) 70%);
+}
+.safety-overview[data-state="interlocked"] { --circuit: var(--red); }
+.safety-overview[data-state="offline"] { --circuit: var(--amber); }
+.overview-state { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.overview-icon {
+  display: grid; place-items: center; flex: 0 0 48px; height: 48px; border-radius: 11px;
+  color: var(--circuit); background: color-mix(in srgb, var(--circuit) 11%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--circuit) 31%, var(--panel));
+}
+.overview-icon svg { width: 25px; height: 25px; }
+.overview-label, .overview-cause { margin: 0; font-size: 12px; color: var(--muted); }
+.overview-label span { margin-left: 7px; color: var(--ink); font: 11px Consolas, monospace; }
+.overview-state h2 { margin: 3px 0 5px; font-size: clamp(19px, 2vw, 25px); line-height: 1.35; color: var(--ink); }
+.overview-indicators { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+.overview-indicators > div { min-width: 0; padding: 3px 12px; border-inline-start: 1px solid var(--edge); }
+.overview-indicators dt { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; }
+.overview-indicators svg { width: 13px; height: 13px; }
+.overview-indicators dd { margin: 7px 0 0; color: var(--ink); font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+.overview-indicators .interlock-reading { color: var(--circuit); }
+
+.safety-workspace { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(325px, 1fr); grid-template-areas: "signals operations" "reference operations"; grid-template-rows: auto 1fr; gap: 14px 16px; align-items: start; margin: 16px 0; }
+.signal-panel { grid-area: signals; }
+.operation-panel { grid-area: operations; }
+.safety-reference { grid-area: reference; display: grid; gap: 8px; }
+.section-head { min-height: 58px; padding: 13px 18px; border-bottom: 1px solid var(--edge); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.section-head h2 { margin: 0; color: var(--ink); font-size: 15px; }
+.count-label { color: var(--muted); font-size: 11px; }
+.signal-body { min-width: 0; }
+.signal-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 12px; list-style: none; }
+.signal-button {
+  display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center;
+  gap: 8px; width: 100%; min-height: 48px; padding: 5px 7px; text-align: left;
+  color: var(--ink); background: var(--surface-tint); border: 1px solid var(--edge); border-radius: 5px; cursor: pointer;
+}
+.signal-button:hover, .signal-button[aria-pressed="true"] { background: var(--signal-tint); border-color: var(--edge); }
+.signal-button[aria-pressed="true"] { box-shadow: inset 2px 0 var(--teal); }
+.signal-icon { display: grid; place-items: center; width: 26px; height: 26px; color: var(--teal); }
+.signal-icon svg { width: 15px; height: 15px; }
+.signal-name { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.signal-name b { font-size: 12px; }
+.signal-name small { color: var(--muted); font: 10px Consolas, monospace; }
+.signal-status { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; color: var(--muted); font-size: 10px; }
+.signal-status::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.signal-status.RUNNING { color: var(--green); }
+.signal-status.ALARM, .signal-status.FAULT, .signal-status.INTERLOCK { color: var(--red); }
+.signal-details { padding: 15px 17px; min-width: 0; border-top: 1px solid var(--edge); background: color-mix(in srgb, var(--panel-raised) 30%, var(--panel)); }
+.signal-details header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.signal-details h3, .operation-section h3, .plc-group h3 { margin: 0; color: var(--ink); font-size: 13px; }
+.signal-details header small { font-size: 11px; color: var(--muted); }
+.reading-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 13px 0 0; }
+.reading-grid > div { min-width: 0; padding: 10px; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); }
+.reading-grid dt { font-size: 11px; color: var(--muted); }
+.reading-grid dd { margin: 5px 0 0; font-size: 13px; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+
+.operation-body { padding: 0 16px 14px; }
+.operation-section { padding-block: 13px; }
+.operation-section + .operation-section { border-top: 1px solid var(--edge); }
+.mode-switch { margin-top: 8px; }
+.mode-switch button { min-width: 58px; }
+.mode-summary, .quiet-text, .mode-notes, .command-feedback p { margin: 7px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.mode-summary span { color: var(--ink); margin-left: 4px; }
+.mode-notes summary { cursor: pointer; color: var(--teal); }
+.mode-notes p { margin-bottom: 0; }
+.event-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 8px; }
+.event-actions .btn { min-width: 0; justify-content: center; padding-inline: 5px; font-size: 11px; gap: 4px; white-space: nowrap; }
+.event-actions svg, .recovery-section svg { width: 14px; height: 14px; }
+.recovery-section { display: flex; flex-wrap: wrap; gap: 9px 14px; align-items: center; justify-content: space-between; }
+.recovery-section .quiet-text { margin-top: 3px; }
+.command-feedback { padding: 8px 10px; border-radius: 6px; border: 1px solid var(--edge); background: var(--surface-tint); overflow-wrap: anywhere; }
+.command-feedback b { color: var(--ink); font-size: 11px; }
+.command-feedback p { margin: 0; }
+
+.safety-disclosure > summary {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px;
+  padding: 10px 17px; list-style: none; color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.safety-disclosure summary::-webkit-details-marker { display: none; }
+.safety-disclosure summary span { display: inline-flex; align-items: center; gap: 8px; }
+.safety-disclosure summary svg { width: 16px; height: 16px; color: var(--teal); }
+.safety-disclosure[open] > summary { border-bottom: 1px solid var(--edge); }
+.safety-disclosure[open] > summary > svg { transform: rotate(180deg); }
+.plc-groups, .strategy-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 16px 18px; }
+.plc-group dl { margin: 9px 0 0; }
+.plc-group dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 10px; padding: 7px 0; border-top: 1px solid var(--edge); }
+.plc-group dt, .strategy-list dd { color: var(--muted); font-size: 12px; }
+.plc-group dd, .strategy-list dd { margin: 0; overflow-wrap: anywhere; }
+.plc-group dd, .strategy-list dt { color: var(--ink); font-size: 12px; font-weight: 600; }
+.strategy-list dd { color: var(--muted); margin-top: 5px; }
+
+.drill-heading p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+.safety-console-frame { display: block; width: 100%; height: clamp(480px, 72vh, 900px); border: 0; background: #0a1522; }
+.safety-page :is(button, summary):focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+@media (max-width: 1220px) {
+  .signal-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .signal-button { grid-template-columns: minmax(0, 1fr) auto; gap: 5px; }
+  .signal-icon { display: none; }
+}
+@media (max-width: 1000px) {
+  .safety-workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "operations" "signals" "reference"; }
+  .safety-overview { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; }
+  .overview-indicators { padding-top: 12px; border-top: 1px solid var(--edge); }
+  .overview-indicators > div:first-child { padding-inline-start: 0; border-inline-start: 0; }
+}
+@media (max-width: 570px) {
+  .safety-page .safety-heading { align-items: flex-start; flex-direction: column; }
+  .safety-heading-tools { gap: 8px; }
+  .signal-details { padding-inline: 10px; }
+  .signal-list { padding: 8px; }
+  .plc-groups, .strategy-list { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 370px) {
+  .event-actions, .reading-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .overview-indicators > div { padding-inline: 6px; }
+  .overview-indicators svg { display: none; }
+  .overview-indicators dd { font-size: 13px; }
+}
+</style>

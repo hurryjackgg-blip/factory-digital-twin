@@ -321,13 +321,13 @@ body {
   transform: translateX(120%) rotate(4deg);
 }
 
-.btn > *,
-.tbtn > *,
-.vbtn > *,
-.header-icon > *,
-.stage-icon > *,
-.menu > *,
-.segmented button > * {
+.btn > :not(.ui-ripple),
+.tbtn > :not(.ui-ripple),
+.vbtn > :not(.ui-ripple),
+.header-icon > :not(.ui-ripple),
+.stage-icon > :not(.ui-ripple),
+.menu > :not(.ui-ripple),
+.segmented button > :not(.ui-ripple) {
   position: relative;
   z-index: 1;
 }

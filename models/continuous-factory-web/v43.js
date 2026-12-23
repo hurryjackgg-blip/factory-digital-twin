@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fitChuckHandoff, fitCncTableSupport, restoreCncMotion, seatCncWorkpiece } from './cnc-motion.mjs';
 import { createRenderFX, configureShadowLight, markShadows, readRenderOptions } from './v43-render-fx.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { installDeliveredRoof, prepareExhaustFans, prepareSchemeBHall } from './hall-layout.js';
+import { installDeliveredFacade, installDeliveredRoof, prepareExhaustFans, prepareSchemeBHall } from './hall-layout.js';
 import { fitReviewedProductionHall } from './hall-production-fit.js';
 import { mountHallSafetySigns } from './hall-safety-signs.js';
 import { prepareHallVisibility, updateHallVisibility } from './hall-visibility.js';
@@ -177,13 +177,8 @@ function prepareProduction(asset, hallAsset) {
   const hasOfficeSign = hallAsset.scene.getObjectByName('Office_sign_lettering')?.userData.Label === '恒智智造工厂';
   for (const root of [...asset.scene.children]) {
     const name = rawName(asset, root);
-    // v43 exports the old lettering as a separate mesh named Text.
-    // v46-blend office/warehouse refinements (S12-S26 prefix groups: canopy, windows,
-    // doors, ceiling, parapet, lamps, signage ...), the roller doors and the S40/S42
-    // wall slogans only exist in the production GLB; the page hall is
-    // factory-hall-active.glb (scaled 0.68/0.70), so keeping them makes old (hall asset)
-    // and new (production) architecture overlap. Slogans ship separately as hall-slogans.glb.
-    // The S43 roof additions also use the production export's unfitted hall coordinates.
+    // Roof and facade are installed in hall coordinates before this pass.
+    // Discard remaining duplicate or unfitted building nodes from production.
     if ((hasOfficeSign && name === 'Text') || hallNames.has(stem(name)) ||
       /^(?:S43_(?:gutter_|monitor_curbs|roof_ribs_))/.test(name) ||
       /^(?:S1[2-9]_|S2[0-6]_|DOOR_PIVOT_S6$|仓门|卷帘门|Slogan_)/.test(name) ||
@@ -1128,6 +1123,7 @@ async function init() {
   processDuration = Math.round((workpiece.duration - FIRST_FRAME) * 24) / 24;
 
   installDeliveredRoof(T, asset.scene, hallAsset.scene);
+  installDeliveredFacade(T, asset.scene, hallAsset.scene);
   prepareProduction(asset, hallAsset);
   production = asset.scene;
   prepareHallVisibility(production);

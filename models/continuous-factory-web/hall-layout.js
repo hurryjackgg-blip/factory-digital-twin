@@ -26,7 +26,7 @@ const EXHAUST_PART = /^(?:RF3|EM5)_Fan_02_/;
 const EXHAUST_ROTOR = /^RF3_Fan_(\d{2})_(?:Blade_[1-4]|旋转轮盘|浅金饰环|轮盘螺钉_\d+|锥形轴盖)$/;
 
 const MAIN_ROOF_PART = /^(?:hall_roof|fascia|ridge_cap|roof_monitor|monitor_cap|roof_seam|S43_(?:gutter_(?:front|rear)|monitor_curbs|roof_ribs_(?:front|rear)))$/;
-const OFFICE_ROOF_PART = /^(?:office_roof|office_parapet|S12_roof_rib_[1-4])$/;
+const OFFICE_ROOF_PART = /^(?:office_roof|office_parapet|S12_parapet_cap|S12_roof_rib_[1-4])$/;
 const modelName = object => (object.userData.name ?? object.name).replace(/\.\d{3}$/, '');
 
 export function installDeliveredRoof(T, production, hall) {
@@ -62,6 +62,121 @@ export function installDeliveredRoof(T, production, hall) {
   // fitted to the same partition instead of overlapping at the joint.
   replaceRoof(MAIN_ROOF_PART, sourceMain, targetMain);
   replaceRoof(OFFICE_ROOF_PART, sourceOffice, targetOffice);
+}
+
+const DELIVERED_FACADE = /^(?:hall_front|office_block|office_(?:band|base_band|entrance|frame_bottom|frame_top|mullion|window)|window_(?:bottom|top|glass|mullion|sill)|entrance_(?:frame|canopy)|canopy(?:_post|_lip)?|door_(?:frame_l|frame_r|lintel)|wall_light|sign_board|Text|base_band|hall_band|downpipe|ac_(?:unit|grill))$/;
+const DELIVERED_TRIM = /^(?:S12_(?!roof_rib_|parapet_cap$)|S1[3457]_|S2[45]_|卷帘门_新_)/;
+const OLD_FACADE_TRIM = /^(?:slat(?:\.\d{3})?$|Roller_|Office_(?:Door_|Handle|KickPlate|Lock|Keyway|Closer|Threshold|sign_lettering|joint_downpipe|joint_gutter))/;
+const GROUNDED_FACADE = /^(?:entrance_frame$|office_entrance$|canopy_post$|door_frame_[lr]$|卷帘门_新_|S13_门(?:扇_[左右下]|中缝)$)/;
+const FLOOR_TRIM = /^(?:S12_post_base_|S13_门槛$|S14_地弹簧盖板_|S17_入口平台)/;
+
+const WEST_WINDOW_PART = /^(?:side_(?:frame_(?:bottom|top)|glass|mullion)(?:\.00[12])?|S26_W(?:0|00[12])_.+)$/;
+const WEST_WINDOW_TEMPLATE = /^(?:side_(?:frame_(?:bottom|top)|glass|mullion)\.001|S26_W001_.+)$/;
+
+function installWestWindows(T, production, hall, getName, datumOffset) {
+  const template = production.children.filter(object => WEST_WINDOW_TEMPLATE.test(getName(object)));
+  const center = template.find(object => getName(object) === 'side_glass.001');
+  if (!center?.isMesh || template.length < 12) return;
+
+  // Only the complete middle S26 assembly was included in the v46 GLB.
+  // Reuse it at the web hall's flanking positions to preserve fan clearance.
+  const bounds = object => new T.Box3().setFromObject(object, true);
+  const centerZ = bounds(center).getCenter(new T.Vector3()).z;
+  const positions = ['side_glass', 'side_glass001', 'side_glass002'].map(name => hall.getObjectByName(name));
+  if (positions.some(object => !object)) return;
+  const offsets = positions.map(object => bounds(object).getCenter(new T.Vector3()).z - centerZ);
+
+  for (const object of [...hall.children]) {
+    if (WEST_WINDOW_PART.test(getName(object))) object.removeFromParent();
+  }
+  // Move the source to the middle after making both unshifted copies.
+  for (const index of [0, 2, 1]) {
+    for (const source of template) {
+      const object = index === 1 ? source : source.clone();
+      const originalName = getName(source);
+      const suffix = index ? '.' + String(index).padStart(3, '0') : '';
+      const name = originalName.replace(/^S26_W001_/, 'S26_W' + (suffix.slice(1) || '0') + '_')
+        .replace(/\.001$/, suffix);
+      object.name = name;
+      object.userData.name = name;
+      object.userData.Hall_Layer = 'envelope';
+      object.position.y += datumOffset;
+      object.position.z += offsets[index];
+      hall.add(object);
+    }
+  }
+}
+
+function correctDeliveredGlass(hall) {
+  const materials = new Map();
+  const correct = material => {
+    if (material.name !== 'S17_glass_reflective' || !material.emissive) return material;
+    if (!materials.has(material)) {
+      // The export flattened Blender's tinted shader to pure white emission.
+      // Keep the authored base color and reflections without that added light.
+      const glass = material.clone();
+      glass.emissive.setRGB(0, 0, 0);
+      glass.emissiveIntensity = 0;
+      materials.set(material, glass);
+    }
+    return materials.get(material);
+  };
+  hall.traverse(object => {
+    if (!object.isMesh) return;
+    object.material = Array.isArray(object.material) ? object.material.map(correct) : correct(object.material);
+  });
+}
+
+export function installDeliveredFacade(T, production, hall) {
+  const delivered = new Map(production.children.map(object => [object.userData.name ?? object.name, object]));
+  const sourceWall = delivered.get('hall_front');
+  const targetWall = hall.getObjectByName('hall_front');
+  if (!sourceWall || !targetWall || !['S24_W0_固定扇', 'S25_W0_平开扇', 'entrance_frame',
+    '卷帘门_新_05', 'office_block', 'Text'].every(name => delivered.has(name))) return false;
+
+  const bounds = object => new T.Box3().setFromObject(object, true);
+  const datumOffset = bounds(targetWall).max.y - bounds(sourceWall).max.y;
+  const floorY = bounds(targetWall).min.y;
+  const getName = object => object.userData.name ?? object.name;
+  const replaced = new Set([...delivered.keys()].filter(name => DELIVERED_FACADE.test(name.replace(/\.\d{3}$/, ''))));
+  for (const object of [...hall.children]) {
+    const name = object.userData.name ?? object.name;
+    if (replaced.has(name) || OLD_FACADE_TRIM.test(name) || /^downpipe(?:\.\d{3})?$/.test(name)) {
+      object.removeFromParent();
+    }
+  }
+
+  for (const [name, object] of delivered) {
+    const stem = name.replace(/\.\d{3}$/, '');
+    if (!replaced.has(name) && !DELIVERED_TRIM.test(name)) continue;
+
+    hall.add(object);
+    object.userData.Hall_Layer = 'envelope';
+    if (/^S12_(?:ceiling_|led_)/.test(name)) object.userData.Hall_Attached_To_Roof = true;
+
+    if (FLOOR_TRIM.test(name)) {
+      object.position.y += floorY;
+    } else if (GROUNDED_FACADE.test(stem)) {
+      // The GLB uses the Blender floor datum. Keep the top aligned to the
+      // fitted frontage and bring the bottom down to the web walking surface.
+      const box = bounds(object);
+      const height = box.max.y - box.min.y;
+      const fittedHeight = box.max.y + datumOffset - floorY;
+      const clearance = /^office_entrance$|^S13_门/.test(stem) ? .02 : 0;
+      if (height > 0 && fittedHeight > clearance) {
+        const ratio = (fittedHeight - clearance) / height;
+        // Scale along the hall's vertical axis, even for rotated shutter meshes.
+        const fit = new T.Matrix4().makeScale(1, ratio, 1);
+        fit.elements[13] = floorY + clearance - box.min.y * ratio;
+        object.applyMatrix4(fit);
+      }
+    } else {
+      object.position.y += datumOffset;
+    }
+  }
+  installWestWindows(T, production, hall, getName, datumOffset);
+  correctDeliveredGlass(hall);
+  return true;
 }
 
 export function prepareExhaustFans(T, hallRoot, rearWallGeometry, { omitMiddleRearFan = false } = {}) {
