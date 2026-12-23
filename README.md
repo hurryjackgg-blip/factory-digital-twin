@@ -14,6 +14,7 @@ Python 设备模拟器 → MQTT Broker → Spring Boot 后端 → REST/WebSocket
 | --- | --- |
 | 厂房 DWG、设备 STEP/STP、可编辑的建模基线、工艺说明和校验清单 | [三维建模交接包](models/continuous-factory-handoff/00_交接说明.md) |
 | AMR 机器人、货架 STEP 与三视 DXF | [仓储 CAD 图纸](models/continuous-factory-web/warehouse/) |
+| 机器图纸与 CAD 源文件：滚筒输送线、数控机床、六轴机械手、立式铣削中心 BT40、机器人抓手 | [机器图纸 cad/](cad/README.md) |
 | 安装照片、模型验收图与替换前后对照 | [三维验收图片](models/preview/README.md) |
 | 课程设计验收、系统测试与功能检查 | [验收清单](docs/acceptance-checklist.md) · [测试说明](docs/testing.md) |
 | 小组分工、前端交付与协议核对 | [第四阶段任务](docs/stage-4-tasks.md) · [前端交付](docs/frontend-stage4.md) · [协议核对](docs/protocol-field-mapping-review.md) |
@@ -173,3 +174,9 @@ docs: 完善部署文档
 ## 阶段任务说明
 
 - 上阶段工作反馈、第四阶段分工与协作安排见 [第四阶段任务说明书](docs/stage-4-tasks.md)。
+
+## 三维模型与 CAD 资料
+
+- 交付模型（v46 GLB / blend / 导出脚本 / 指纹）：见 [models/README.md](models/README.md)
+- 机器图纸与 CAD 源文件（滚筒输送线、数控机床、六轴机械手、立式铣削中心 BT40、机器人抓手）：见 [cad/README.md](cad/README.md)
+- 仓储 CAD（AMR / 货架 STEP、DXF）：见 [models/continuous-factory-web/warehouse/](models/continuous-factory-web/warehouse/)
